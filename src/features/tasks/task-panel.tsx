@@ -7,9 +7,11 @@ import { MoreHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
 import { deleteTaskAction, updateTaskAction } from "./actions";
+import { DescriptionField } from "./description-field";
 import { AssigneePicker, DuePicker, PriorityPicker, StatusPicker, type Person } from "./task-property-pills";
 import { useToday } from "./use-today";
 
@@ -25,6 +27,7 @@ const iconButtonClass =
 export function TaskPanel({
   projectUuid,
   task,
+  description,
   statuses,
   people,
   serverToday,
@@ -32,6 +35,7 @@ export function TaskPanel({
 }: {
   projectUuid: string;
   task: TaskRow;
+  description: RichText | null;
   statuses: StatusSummary[];
   people: Person[];
   serverToday: string;
@@ -51,7 +55,7 @@ export function TaskPanel({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
       if (document.querySelector('[role="menu"], [role="dialog"]')) return;
       router.push(closeHref, { scroll: false });
     }
@@ -67,6 +71,12 @@ export function TaskPanel({
       const result = await updateTaskAction(projectUuid, task.uuid, send);
       if (!result.ok) setError(result.error);
     });
+  }
+
+  /** Saves the description in the background (it is typed in place, so there is nothing to show at once). */
+  async function saveDescription(next: RichText | null) {
+    const result = await updateTaskAction(projectUuid, task.uuid, { description: next });
+    setError(result.ok ? null : result.error);
   }
 
   function remove() {
@@ -124,6 +134,8 @@ export function TaskPanel({
           <DuePicker value={shown.dueDate} today={today} onChange={(dueDate) => change({ dueDate }, { dueDate })} />
           <PriorityPicker value={shown.priority} onChange={(priority: Priority) => change({ priority }, { priority })} />
         </div>
+
+        <DescriptionField initial={description} onSave={saveDescription} />
 
         <p role="status" className="mt-3 min-h-4 text-xs text-danger-text">
           {error}

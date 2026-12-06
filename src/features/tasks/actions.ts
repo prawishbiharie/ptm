@@ -11,6 +11,7 @@ import { createTask } from "@/server/tasks/create-task";
 import { moveTask } from "@/server/tasks/move-task";
 import { setTaskDone } from "@/server/tasks/set-task-done";
 import { deleteTask, updateTask, type TaskPatch } from "@/server/tasks/update-task";
+import { MAX_RICH_TEXT_LENGTH } from "@/lib/rich-text";
 import { priorities } from "@/lib/task-fields";
 
 const newTaskSchema = z.object({
@@ -71,8 +72,13 @@ export async function setTaskDoneAction(projectUuid: string, taskUuid: string, d
   }
 }
 
+const richTextSchema = z
+  .object({ type: z.literal("doc"), content: z.array(z.unknown()).optional() })
+  .refine((doc) => JSON.stringify(doc).length <= MAX_RICH_TEXT_LENGTH);
+
 const patchSchema = z.object({
   title: z.string().trim().min(1).max(500).optional(),
+  description: richTextSchema.nullable().optional(),
   priority: z.enum(priorities).optional(),
   dueDate: z.iso.date().nullable().optional(),
   statusUuid: z.uuid().optional(),
@@ -89,7 +95,10 @@ export async function updateTaskAction(
 ): Promise<UpdateTaskResult> {
   const ids = z.object({ projectUuid: z.uuid(), taskUuid: z.uuid() }).safeParse({ projectUuid, taskUuid });
   const fields = patchSchema.safeParse(patch);
-  if (!ids.success || !fields.success) return { ok: false, error: "That change is not valid." };
+  if (!ids.success || !fields.success) {
+    const tooLong = !fields.success && fields.error.issues.some((issue) => issue.path[0] === "description");
+    return { ok: false, error: tooLong ? "The description is too long to save." : "That change is not valid." };
+  }
 
   const user = await requireUser();
   const found = await findProjectForUser(user, ids.data.projectUuid);
@@ -98,6 +107,7 @@ export async function updateTaskAction(
 
   const resolved: TaskPatch = {
     title: fields.data.title,
+    description: fields.data.description,
     priority: fields.data.priority,
     dueDate: fields.data.dueDate,
   };

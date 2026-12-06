@@ -121,3 +121,75 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Rich text (the task description): the editor's own markup, styled to match the app. */
+.rich-text > * + * {
+  margin-top: 0.5rem;
+}
+.rich-text p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--fg-3);
+  pointer-events: none;
+}
+.rich-text h1,
+.rich-text h2,
+.rich-text h3 {
+  color: var(--fg);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.rich-text h1 {
+  font-size: 1.125rem;
+}
+.rich-text h2 {
+  font-size: 1rem;
+}
+.rich-text h3 {
+  font-size: 0.9375rem;
+}
+.rich-text ul,
+.rich-text ol {
+  padding-left: 1.25rem;
+}
+.rich-text ul {
+  list-style: disc;
+}
+.rich-text ol {
+  list-style: decimal;
+}
+.rich-text li > p {
+  margin: 0;
+}
+.rich-text blockquote {
+  border-left: 3px solid var(--line-strong);
+  padding-left: 0.75rem;
+  color: var(--fg-3);
+}
+.rich-text code {
+  border-radius: 6px;
+  background: var(--neutral-tint);
+  padding: 0.1rem 0.3rem;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.875em;
+}
+.rich-text pre {
+  overflow-x: auto;
+  border-radius: 10px;
+  background: var(--neutral-tint);
+  padding: 0.625rem 0.75rem;
+}
+.rich-text pre code {
+  background: none;
+  padding: 0;
+}
+.rich-text a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.rich-text hr {
+  border: 0;
+  border-top: 1px solid var(--line-strong);
+}
