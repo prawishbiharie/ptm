@@ -2,12 +2,15 @@ import "server-only";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
+import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 /** The fields the task panel can change. Missing means unchanged; `null` clears due date and assignee. */
 export type TaskPatch = {
   title?: string;
+  /** The rich-text description, or null to clear it. */
+  description?: RichText | null;
   priority?: Priority;
   /** Calendar day ("YYYY-MM-DD") or null. Stored as UTC midnight with no time part. */
   dueDate?: string | null;
@@ -30,6 +33,7 @@ export async function updateTask(ws: WorkspaceContext, projectId: number, taskUu
 
     const set: Partial<typeof tasks.$inferInsert> = {};
     if (patch.title !== undefined) set.title = patch.title;
+    if (patch.description !== undefined) set.description = patch.description;
     if (patch.priority !== undefined) set.priority = patch.priority;
     if (patch.assigneeMemberId !== undefined) set.assigneeMemberId = patch.assigneeMemberId;
     if (patch.dueDate !== undefined) {

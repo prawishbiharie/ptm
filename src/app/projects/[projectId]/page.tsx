@@ -10,7 +10,7 @@ import { VisitTracker } from "@/features/projects/visit-tracker";
 import { AppShell } from "@/features/shell/app-shell";
 import { requireUser } from "@/server/auth/session";
 import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
-import { listProjectStatuses, listProjectTasks } from "@/server/tasks/queries";
+import { getTaskDescription, listProjectStatuses, listProjectTasks } from "@/server/tasks/queries";
 
 async function ProjectPage({
   params,
@@ -28,10 +28,13 @@ async function ProjectPage({
   const found = await findProjectForUser(user, parsed.data);
   if (!found) notFound();
 
-  const [members, statuses, tasks] = await Promise.all([
+  // The description is only needed for the task whose panel is open.
+  const openTaskUuid = z.uuid().safeParse(taskParam);
+  const [members, statuses, tasks, description] = await Promise.all([
     listWorkspaceMembers(found.workspace),
     listProjectStatuses(found.workspace, found.project.id),
     listProjectTasks(found.workspace, found.project),
+    openTaskUuid.success ? getTaskDescription(found.workspace, found.project.id, openTaskUuid.data) : null,
   ]);
 
   // "Today" is the UTC date for now; a per-user time zone comes with user settings.
@@ -76,6 +79,7 @@ async function ProjectPage({
             key={selectedTask.uuid}
             projectUuid={found.project.uuid}
             task={selectedTask}
+            description={description}
             statuses={statuses}
             people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
             serverToday={today}

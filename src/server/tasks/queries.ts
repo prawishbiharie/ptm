@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
+import type { RichText } from "@/lib/rich-text";
 import type { Priority, StatusCategory } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -82,6 +83,15 @@ export async function listProjectTasks(ws: WorkspaceContext, project: { id: numb
     subtaskTotal: subtaskCounts.get(r.id)?.total ?? 0,
     subtaskDone: subtaskCounts.get(r.id)?.done ?? 0,
   }));
+}
+
+/** The description of one task of a project, or null when it has none. Loaded only for the open task panel. */
+export async function getTaskDescription(ws: WorkspaceContext, projectId: number, taskUuid: string): Promise<RichText | null> {
+  const [row] = await db
+    .select({ description: tasks.description })
+    .from(tasks)
+    .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
+  return (row?.description as RichText | null | undefined) ?? null;
 }
 
 /** Subtask totals and done counts per parent task id. */
