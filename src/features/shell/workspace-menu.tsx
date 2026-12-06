@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, ChevronsUpDown } from "lucide-react";
-import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
+import { useRouter } from "next/navigation";
+import { Check, ChevronsUpDown, Users } from "lucide-react";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { switchWorkspaceAction } from "./actions";
 
 type WorkspaceOption = { uuid: string; name: string };
@@ -20,6 +21,7 @@ function WorkspaceTile({ name, size = 22 }: { name: string; size?: number }) {
 
 /** The Workspace switcher in the sidebar header. */
 export function WorkspaceMenu({ current, all }: { current: WorkspaceOption; all: WorkspaceOption[] }) {
+  const router = useRouter();
   return (
     <Menu>
       <MenuTrigger
@@ -39,6 +41,11 @@ export function WorkspaceMenu({ current, all }: { current: WorkspaceOption; all:
             {workspace.uuid === current.uuid && <Check size={14} strokeWidth={2} className="text-accent" aria-hidden="true" />}
           </MenuItem>
         ))}
+        <MenuSeparator />
+        <MenuItem onClick={() => router.push("/members")}>
+          <Users size={16} strokeWidth={1.75} aria-hidden="true" />
+          Members
+        </MenuItem>
       </MenuContent>
     </Menu>
   );

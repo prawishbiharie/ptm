@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Columns3, List } from "lucide-react";
 import { AvatarStack } from "@/components/ui/avatar";
 import { ProjectIcon } from "@/components/ui/project-icon";
+import type { WorkspaceRole } from "@/lib/roles";
+import { InviteButton } from "@/features/members/invite-dialog";
 import { ShowSidebarButton } from "@/features/shell/sidebar-toggle";
 import { FavoriteButton } from "./favorite-button";
 
@@ -12,6 +14,7 @@ export function ProjectHeader({
   members,
   view = "list",
   overdueCount = 0,
+  inviteRoles = [],
 }: {
   project: { uuid: string; name: string };
   isFavorite: boolean;
@@ -19,6 +22,8 @@ export function ProjectHeader({
   /** Which view is open: List is the default and has no query, Board is `?view=board`. */
   view?: "list" | "board";
   overdueCount?: number;
+  /** The roles the signed-in member may invite with; empty hides the Invite button. */
+  inviteRoles?: WorkspaceRole[];
 }) {
   return (
     <header className="flex-none border-b border-line px-8 @max-[600px]:px-5">
@@ -30,8 +35,9 @@ export function ProjectHeader({
         {overdueCount > 0 && (
           <span className="rounded-full bg-danger-tint px-2.5 py-0.5 text-xs text-danger-text">{overdueCount} overdue</span>
         )}
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-3">
           <AvatarStack people={members} />
+          {inviteRoles.length > 0 && <InviteButton roles={inviteRoles} iconOnly />}
         </div>
       </div>
       <nav aria-label="Views" className="mt-3 flex gap-5">

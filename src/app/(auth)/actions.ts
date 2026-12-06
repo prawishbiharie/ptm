@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
+import { safeNext } from "@/lib/safe-next";
 import { auth } from "@/server/auth";
 import { rateLimit } from "@/server/auth/rate-limit";
 import { createWorkspace } from "@/server/workspaces/create-workspace";
@@ -64,7 +65,7 @@ export async function signUpAction(_previous: FormState, formData: FormData): Pr
     }
     throw error;
   }
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 export async function signInAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -82,7 +83,7 @@ export async function signInAction(_previous: FormState, formData: FormData): Pr
     if (error instanceof APIError) return { error: "Incorrect email or password.", values: raw };
     throw error;
   }
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 export async function signOutAction() {
