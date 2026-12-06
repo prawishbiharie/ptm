@@ -48,3 +48,12 @@ export function localToday() {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+/** A day as a list heading: "Today", "Tomorrow", otherwise "Wed, Dec 9". */
+export function formatDayHeading(date: string, today: string) {
+  const diff = daysBetween(today, date);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  const day = parseDay(date);
+  return `${WEEKDAYS[day.getUTCDay()]}, ${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}`;
+}
