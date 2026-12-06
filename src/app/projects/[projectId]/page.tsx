@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { rolesAssignableBy } from "@/lib/roles";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProjectHeader } from "@/features/projects/project-header";
 import { TaskBoard } from "@/features/tasks/task-board";
@@ -61,6 +62,7 @@ async function ProjectPage({
             members={members.map((m) => ({ id: m.uuid, name: m.name }))}
             view={view}
             overdueCount={overdueCount}
+            inviteRoles={rolesAssignableBy(found.workspace.role)}
           />
           {view === "board" ? (
             <TaskBoard

@@ -13,7 +13,7 @@ async function cleanBody(ws: WorkspaceContext, body: RichText): Promise<RichText
   const found = await db
     .select({ uuid: workspaceMembers.uuid })
     .from(workspaceMembers)
-    .where(and(eq(workspaceMembers.workspaceId, ws.id), inArray(workspaceMembers.uuid, ids)));
+    .where(and(eq(workspaceMembers.workspaceId, ws.id), inArray(workspaceMembers.uuid, ids), isNull(workspaceMembers.removedAt)));
   return keepOnlyMentionsOf(body, new Set(found.map((m) => m.uuid)));
 }
 

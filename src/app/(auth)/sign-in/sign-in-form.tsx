@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { signInAction, type FormState } from "../actions";
 
-export function SignInForm() {
+export function SignInForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(signInAction, {});
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
+      {next && <input type="hidden" name="next" value={next} />}
       <h1 className="text-xl font-medium text-fg">Sign in</h1>
       {state.error && (
         <p role="alert" className="rounded-lg bg-danger-tint px-3 py-2 text-[13px] text-danger-text">
@@ -23,7 +24,7 @@ export function SignInForm() {
       </Button>
       <p className="text-center text-[13px] text-fg-2">
         New to PTM?{" "}
-        <Link href="/sign-up" className="font-medium text-accent-text hover:underline">
+        <Link href={next ? `/sign-up?next=${encodeURIComponent(next)}` : "/sign-up"} className="font-medium text-accent-text hover:underline">
           Create an account
         </Link>
       </p>

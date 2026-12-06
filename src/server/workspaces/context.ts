@@ -33,7 +33,7 @@ export const listUserWorkspaces = cache(async (userId: number): Promise<Workspac
     })
     .from(workspaceMembers)
     .innerJoin(workspaces, and(eq(workspaces.id, workspaceMembers.workspaceId), isNull(workspaces.deletedAt)))
-    .where(eq(workspaceMembers.userId, userId))
+    .where(and(eq(workspaceMembers.userId, userId), isNull(workspaceMembers.removedAt)))
     .orderBy(asc(workspaceMembers.joinedAt), asc(workspaceMembers.id));
 });
 
@@ -56,7 +56,7 @@ export const getActiveWorkspace = cache(async (user: CurrentUser): Promise<Works
       })
       .from(workspaceMembers)
       .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
-      .where(eq(workspaceMembers.userId, user.id));
+      .where(and(eq(workspaceMembers.userId, user.id), isNull(workspaceMembers.removedAt)));
   }
   const preferred = (await cookies()).get(ACTIVE_WORKSPACE_COOKIE)?.value;
   return all.find((w) => w.uuid === preferred) ?? all[0];

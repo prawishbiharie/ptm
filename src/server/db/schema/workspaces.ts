@@ -33,6 +33,9 @@ export const workspaceMembers = pgTable(
       .references(() => users.id),
     role: workspaceRoleEnum().notNull(),
     joinedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    // Set when the member leaves or is removed. The row stays so their past work (comments,
+    // history, tasks they created) keeps pointing at them; joining again clears it.
+    removedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (t) => [

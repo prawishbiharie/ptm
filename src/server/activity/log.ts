@@ -20,6 +20,23 @@ export async function recordTaskActivity(tx: Writer, ws: WorkspaceContext, taskI
   });
 }
 
+/** Writes one history entry about the Workspace itself (people joining, leaving, role changes). */
+export async function recordWorkspaceActivity(
+  tx: Writer,
+  ws: { id: number; memberId: number },
+  action: string,
+  changes?: Record<string, unknown>,
+) {
+  await tx.insert(activityLog).values({
+    workspaceId: ws.id,
+    entityType: "workspace",
+    entityId: ws.id,
+    actorMemberId: ws.memberId,
+    action,
+    changes: changes ?? null,
+  });
+}
+
 /** Writes a "status changed" entry unless the status is the same. The names are stored as they read now. */
 export async function recordStatusChange(tx: Writer, ws: WorkspaceContext, taskId: number, fromStatusId: number, toStatusId: number) {
   if (fromStatusId === toStatusId) return;

@@ -40,7 +40,7 @@ export async function createTaskAction(input: z.input<typeof newTaskSchema>): Pr
     const [member] = await db
       .select({ id: workspaceMembers.id })
       .from(workspaceMembers)
-      .where(and(eq(workspaceMembers.uuid, assigneeUuid), eq(workspaceMembers.workspaceId, found.workspace.id)));
+      .where(and(eq(workspaceMembers.uuid, assigneeUuid), eq(workspaceMembers.workspaceId, found.workspace.id), isNull(workspaceMembers.removedAt)));
     if (!member) return { ok: false, error: "That person is not in this Workspace." };
     assigneeMemberId = member.id;
   }
@@ -157,7 +157,7 @@ export async function updateTaskAction(
       const [member] = await db
         .select({ id: workspaceMembers.id })
         .from(workspaceMembers)
-        .where(and(eq(workspaceMembers.uuid, fields.data.assigneeUuid), eq(workspaceMembers.workspaceId, workspace.id)));
+        .where(and(eq(workspaceMembers.uuid, fields.data.assigneeUuid), eq(workspaceMembers.workspaceId, workspace.id), isNull(workspaceMembers.removedAt)));
       if (!member) return { ok: false, error: "That person is not in this Workspace." };
       resolved.assigneeMemberId = member.id;
     }

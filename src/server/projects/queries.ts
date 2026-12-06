@@ -125,7 +125,7 @@ export const findProjectForUser = cache(async (user: CurrentUser, projectUuid: s
     })
     .from(projects)
     .innerJoin(workspaces, and(eq(workspaces.id, projects.workspaceId), isNull(workspaces.deletedAt)))
-    .innerJoin(workspaceMembers, and(eq(workspaceMembers.workspaceId, workspaces.id), eq(workspaceMembers.userId, user.id)))
+    .innerJoin(workspaceMembers, and(eq(workspaceMembers.workspaceId, workspaces.id), eq(workspaceMembers.userId, user.id), isNull(workspaceMembers.removedAt)))
     .leftJoin(
       projectUserState,
       and(
@@ -159,7 +159,7 @@ export const listWorkspaceMembers = cache(async (ws: WorkspaceContext) => {
     .select({ uuid: workspaceMembers.uuid, name: users.name })
     .from(workspaceMembers)
     .innerJoin(users, eq(users.id, workspaceMembers.userId))
-    .where(eq(workspaceMembers.workspaceId, ws.id))
+    .where(and(eq(workspaceMembers.workspaceId, ws.id), isNull(workspaceMembers.removedAt)))
     .orderBy(asc(workspaceMembers.joinedAt), asc(workspaceMembers.id));
 });
 
