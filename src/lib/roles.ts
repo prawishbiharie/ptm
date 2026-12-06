@@ -8,6 +8,14 @@ export function canManageMembers(role: WorkspaceRole) {
   return role === "owner" || role === "admin";
 }
 
+/** Owners and Admins may change the Workspace's name and settings (docs/permissions.md). */
+export function canEditWorkspace(role: WorkspaceRole) {
+  return role === "owner" || role === "admin";
+}
+
+/** The longest Workspace name, in characters. */
+export const MAX_WORKSPACE_NAME_LENGTH = 80;
+
 /** The roles `actor` may hand out, by inviting or by changing someone's role. Guests arrive in v2. */
 export function rolesAssignableBy(actor: WorkspaceRole): WorkspaceRole[] {
   if (actor === "owner") return ["admin", "member"];

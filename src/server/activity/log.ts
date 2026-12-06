@@ -112,3 +112,31 @@ export async function listTaskActivity(ws: WorkspaceContext, projectId: number, 
     at: r.at.toISOString(),
   }));
 }
+
+/** One entry of the Workspace's own history (people and settings), with the details as stored. */
+export type WorkspaceActivityRow = {
+  action: string;
+  changes: Record<string, unknown> | null;
+  actor: { name: string };
+  /** ISO timestamp. */
+  at: string;
+};
+
+/** The Workspace's latest history, newest first. Callers decide who may see it (Owner and Admin). */
+export async function listWorkspaceActivity(ws: WorkspaceContext, limit = 50): Promise<WorkspaceActivityRow[]> {
+  const rows = await db
+    .select({ action: activityLog.action, changes: activityLog.changes, actorName: users.name, at: activityLog.createdAt })
+    .from(activityLog)
+    .innerJoin(workspaceMembers, and(eq(workspaceMembers.id, activityLog.actorMemberId), eq(workspaceMembers.workspaceId, activityLog.workspaceId)))
+    .innerJoin(users, eq(users.id, workspaceMembers.userId))
+    .where(and(eq(activityLog.workspaceId, ws.id), eq(activityLog.entityType, "workspace"), eq(activityLog.entityId, ws.id)))
+    .orderBy(desc(activityLog.createdAt), desc(activityLog.id))
+    .limit(limit);
+
+  return rows.map((r) => ({
+    action: r.action,
+    changes: r.changes as Record<string, unknown> | null,
+    actor: { name: r.actorName },
+    at: r.at.toISOString(),
+  }));
+}
