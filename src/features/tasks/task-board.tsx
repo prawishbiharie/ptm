@@ -218,6 +218,8 @@ export function TaskBoard({
 
   return (
     <DndContext
+      // A fixed id keeps the generated accessibility ids the same on the server and in the browser.
+      id="board"
       sensors={sensors}
       collisionDetection={detectCollision}
       onDragStart={onDragStart}
