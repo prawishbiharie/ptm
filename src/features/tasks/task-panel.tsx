@@ -10,8 +10,10 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
-import { deleteTaskAction, updateTaskAction } from "./actions";
+import { deleteTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
 import { DescriptionField } from "./description-field";
+import { OpenSubtasksDialog } from "./open-subtasks-dialog";
+import { SubtasksSection } from "./subtasks-section";
 import { AssigneePicker, DuePicker, PriorityPicker, StatusPicker, type Person } from "./task-property-pills";
 import { useToday } from "./use-today";
 
@@ -28,6 +30,9 @@ export function TaskPanel({
   projectUuid,
   task,
   description,
+  subtasks,
+  parent,
+  taskHrefBase,
   statuses,
   people,
   serverToday,
@@ -36,6 +41,12 @@ export function TaskPanel({
   projectUuid: string;
   task: TaskRow;
   description: RichText | null;
+  /** This task's subtasks (always empty for a subtask itself). */
+  subtasks: TaskRow[];
+  /** The parent task when this is a subtask. */
+  parent: { uuid: string; key: string; title: string } | null;
+  /** The panel link of a task is this followed by its id. */
+  taskHrefBase: string;
   statuses: StatusSummary[];
   people: Person[];
   serverToday: string;
@@ -45,6 +56,11 @@ export function TaskPanel({
   const today = useToday(serverToday);
   const [, startTransition] = useTransition();
   const [shown, applyPatch] = useOptimistic(task, (current, patch: Patch) => ({ ...current, ...patch }));
+  const [shownSubtasks, applySubtaskStatus] = useOptimistic(subtasks, (current, change: { uuid: string; statusUuid: string }) =>
+    current.map((t) => (t.uuid === change.uuid ? { ...t, statusUuid: change.statusUuid } : t)),
+  );
+  // A status change to Done that waits for the answer about open subtasks.
+  const [confirmDoneStatus, setConfirmDoneStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, startDelete] = useTransition();
@@ -73,6 +89,31 @@ export function TaskPanel({
     });
   }
 
+  const categoryOf = (statusUuid: string) => statuses.find((s) => s.uuid === statusUuid)?.category ?? "not_started";
+  const openSubtasks = shownSubtasks.filter((t) => {
+    const category = categoryOf(t.statusUuid);
+    return category === "not_started" || category === "active";
+  }).length;
+
+  /** Changes the status, asking first when it would mark a task Done while subtasks are open. */
+  function changeStatus(statusUuid: string) {
+    if (categoryOf(statusUuid) === "done" && categoryOf(shown.statusUuid) !== "done" && openSubtasks > 0) {
+      setConfirmDoneStatus(statusUuid);
+      return;
+    }
+    change({ statusUuid }, { statusUuid });
+  }
+
+  /** Completes or reopens a subtask from the list; the parent's progress follows at once. */
+  function toggleSubtask(subtask: TaskRow, done: boolean) {
+    const target = done ? statuses.find((s) => s.category === "done") : statuses.find((s) => s.isDefault);
+    if (!target) return;
+    startTransition(async () => {
+      applySubtaskStatus({ uuid: subtask.uuid, statusUuid: target.uuid });
+      await setTaskDoneAction(projectUuid, subtask.uuid, done);
+    });
+  }
+
   /** Saves the description in the background (it is typed in place, so there is nothing to show at once). */
   async function saveDescription(next: RichText | null) {
     const result = await updateTaskAction(projectUuid, task.uuid, { description: next });
@@ -95,6 +136,16 @@ export function TaskPanel({
   return (
     <aside aria-label="Task details" className="flex w-[420px] flex-none flex-col overflow-y-auto border-l border-line bg-s1 @max-[900px]:w-[360px]">
       <div className="flex items-center gap-1 px-5 pt-4">
+        {parent && (
+          <>
+            <Link href={`${taskHrefBase}${parent.uuid}`} scroll={false} title={parent.title} className="font-mono text-xs text-fg-3 hover:text-fg hover:underline">
+              {parent.key}
+            </Link>
+            <span className="text-xs text-fg-3" aria-hidden="true">
+              ›
+            </span>
+          </>
+        )}
         <span className="font-mono text-xs text-fg-3">{shown.key}</span>
         <div className="ml-auto flex items-center gap-0.5">
           <Menu>
@@ -124,7 +175,7 @@ export function TaskPanel({
           <StatusPicker
             statuses={statuses}
             value={shown.statusUuid}
-            onChange={(statusUuid) => change({ statusUuid }, { statusUuid })}
+            onChange={changeStatus}
           />
           <AssigneePicker
             people={people}
@@ -137,10 +188,29 @@ export function TaskPanel({
 
         <DescriptionField initial={description} onSave={saveDescription} />
 
+        {!parent && (
+          <SubtasksSection
+            projectUuid={projectUuid}
+            parentUuid={task.uuid}
+            subtasks={shownSubtasks}
+            categoryOf={categoryOf}
+            taskHrefBase={taskHrefBase}
+            onToggleDone={toggleSubtask}
+          />
+        )}
+
         <p role="status" className="mt-3 min-h-4 text-xs text-danger-text">
           {error}
         </p>
       </div>
+
+      <OpenSubtasksDialog
+        prompt={confirmDoneStatus ? { title: shown.title, count: openSubtasks } : null}
+        onResolve={(confirmed) => {
+          if (confirmed && confirmDoneStatus) change({ statusUuid: confirmDoneStatus }, { statusUuid: confirmDoneStatus });
+          setConfirmDoneStatus(null);
+        }}
+      />
 
       <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
         <DialogContent className="max-w-sm p-5">

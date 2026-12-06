@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, max, sql } from "drizzle-orm";
+import { and, eq, isNull, max, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { projects, statuses, tasks } from "@/server/db/schema";
 import type { Priority } from "@/lib/task-fields";
@@ -14,10 +14,12 @@ export type NewTask = {
   assigneeMemberId?: number | null;
   /** Internal id of one of the project's statuses; the project's default status when omitted. */
   statusId?: number;
+  /** Internal id of the parent task, making this a subtask. The caller has checked it is a live top-level task of the project. */
+  parentTaskId?: number;
 };
 
 /**
- * Creates a task at the end of its project's list, in the given status or else the project's default.
+ * Creates a task (or a subtask, with `parentTaskId`) at the end of its project's list (or of its parent's subtasks), in the given status or else the project's default.
  * The task number comes from the project's counter, incremented in the same transaction.
  * The caller has already checked that the member may use the project.
  */
@@ -45,7 +47,13 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
     const [last] = await tx
       .select({ position: max(tasks.position) })
       .from(tasks)
-      .where(and(eq(tasks.workspaceId, ws.id), eq(tasks.projectId, input.projectId)));
+      .where(
+        and(
+          eq(tasks.workspaceId, ws.id),
+          eq(tasks.projectId, input.projectId),
+          input.parentTaskId ? eq(tasks.parentTaskId, input.parentTaskId) : isNull(tasks.parentTaskId),
+        ),
+      );
 
     const [task] = await tx
       .insert(tasks)
@@ -53,6 +61,7 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
         workspaceId: ws.id,
         projectId: input.projectId,
         number: project.number,
+        parentTaskId: input.parentTaskId ?? null,
         statusId: status.id,
         completedAt: status.category === "done" ? new Date() : null,
         title: input.title,

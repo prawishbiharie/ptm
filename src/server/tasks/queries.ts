@@ -1,5 +1,6 @@
 import "server-only";
-import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
 import { statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
 import type { RichText } from "@/lib/rich-text";
@@ -14,7 +15,7 @@ export type StatusSummary = {
   isDefault: boolean;
 };
 
-/** One top-level task of a project list. Public ids only. */
+/** One task of a project (top-level or subtask). Public ids only. */
 export type TaskRow = {
   uuid: string;
   /** Human key such as `GEN-4`. Display only. */
@@ -25,8 +26,12 @@ export type TaskRow = {
   dueDate: string | null;
   statusUuid: string;
   assignee: { uuid: string; name: string } | null;
+  /** The parent task's id when this is a subtask, else null. */
+  parentUuid: string | null;
   subtaskTotal: number;
   subtaskDone: number;
+  /** Subtasks that are still open (neither Done nor Canceled). */
+  subtaskOpen: number;
 };
 
 /** The project's statuses in workflow order. */
@@ -38,8 +43,10 @@ export async function listProjectStatuses(ws: WorkspaceContext, projectId: numbe
     .orderBy(asc(statuses.position), asc(statuses.id));
 }
 
-/** The project's top-level tasks (subtasks only show as progress counts), in manual order. */
-export async function listProjectTasks(ws: WorkspaceContext, project: { id: number; key: string }): Promise<TaskRow[]> {
+const parentTask = alias(tasks, "parent_task");
+
+/** Tasks of a project that match `scope`, with assignee, status and subtask counts, in manual order. */
+async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: string }, scope: ReturnType<typeof and>): Promise<TaskRow[]> {
   const rows = await db
     .select({
       id: tasks.id,
@@ -49,22 +56,16 @@ export async function listProjectTasks(ws: WorkspaceContext, project: { id: numb
       priority: tasks.priority,
       dueAt: tasks.dueAt,
       statusUuid: statuses.uuid,
+      parentUuid: parentTask.uuid,
       assigneeUuid: workspaceMembers.uuid,
       assigneeName: users.name,
     })
     .from(tasks)
     .innerJoin(statuses, and(eq(statuses.id, tasks.statusId), eq(statuses.projectId, tasks.projectId)))
+    .leftJoin(parentTask, eq(parentTask.id, tasks.parentTaskId))
     .leftJoin(workspaceMembers, and(eq(workspaceMembers.id, tasks.assigneeMemberId), eq(workspaceMembers.workspaceId, tasks.workspaceId)))
     .leftJoin(users, eq(users.id, workspaceMembers.userId))
-    .where(
-      and(
-        eq(tasks.workspaceId, ws.id),
-        eq(tasks.projectId, project.id),
-        isNull(tasks.parentTaskId),
-        isNull(tasks.deletedAt),
-        isNull(tasks.archivedAt),
-      ),
-    )
+    .where(and(eq(tasks.workspaceId, ws.id), eq(tasks.projectId, project.id), isNull(tasks.deletedAt), isNull(tasks.archivedAt), scope))
     .orderBy(asc(tasks.position), asc(tasks.id));
 
   const subtaskCounts = await countSubtasks(
@@ -80,9 +81,21 @@ export async function listProjectTasks(ws: WorkspaceContext, project: { id: numb
     dueDate: r.dueAt ? r.dueAt.toISOString().slice(0, 10) : null,
     statusUuid: r.statusUuid,
     assignee: r.assigneeUuid && r.assigneeName ? { uuid: r.assigneeUuid, name: r.assigneeName } : null,
+    parentUuid: r.parentUuid,
     subtaskTotal: subtaskCounts.get(r.id)?.total ?? 0,
     subtaskDone: subtaskCounts.get(r.id)?.done ?? 0,
+    subtaskOpen: subtaskCounts.get(r.id)?.open ?? 0,
   }));
+}
+
+/** The project's top-level tasks (subtasks only show as progress counts), in manual order. */
+export async function listProjectTasks(ws: WorkspaceContext, project: { id: number; key: string }): Promise<TaskRow[]> {
+  return selectTaskRows(ws, project, isNull(tasks.parentTaskId));
+}
+
+/** Every subtask of the project, in manual order. Group them by `parentUuid`. */
+export async function listProjectSubtasks(ws: WorkspaceContext, project: { id: number; key: string }): Promise<TaskRow[]> {
+  return selectTaskRows(ws, project, isNotNull(tasks.parentTaskId));
 }
 
 /** The description of one task of a project, or null when it has none. Loaded only for the open task panel. */
@@ -94,9 +107,9 @@ export async function getTaskDescription(ws: WorkspaceContext, projectId: number
   return (row?.description as RichText | null | undefined) ?? null;
 }
 
-/** Subtask totals and done counts per parent task id. */
+/** Subtask totals, done and open counts per parent task id. */
 async function countSubtasks(ws: WorkspaceContext, parentIds: number[]) {
-  const result = new Map<number, { total: number; done: number }>();
+  const result = new Map<number, { total: number; done: number; open: number }>();
   if (parentIds.length === 0) return result;
 
   const rows = await db
@@ -108,9 +121,10 @@ async function countSubtasks(ws: WorkspaceContext, parentIds: number[]) {
 
   for (const row of rows) {
     if (row.parentId === null) continue;
-    const entry = result.get(row.parentId) ?? { total: 0, done: 0 };
+    const entry = result.get(row.parentId) ?? { total: 0, done: 0, open: 0 };
     entry.total += row.n;
     if (row.category === "done") entry.done += row.n;
+    if (row.category === "not_started" || row.category === "active") entry.open += row.n;
     result.set(row.parentId, entry);
   }
   return result;

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { DueChip } from "@/components/ui/due-chip";
 import { PriorityFlag } from "@/components/ui/priority-flag";
@@ -17,6 +17,8 @@ export function TaskRow({
   today,
   href,
   selected,
+  expanded,
+  onToggleExpanded,
   onToggleDone,
 }: {
   task: Task;
@@ -25,6 +27,9 @@ export function TaskRow({
   /** Opens the task in the side panel. */
   href: string;
   selected: boolean;
+  /** Whether the subtasks are shown under this row. */
+  expanded: boolean;
+  onToggleExpanded: () => void;
   onToggleDone: (done: boolean) => void;
 }) {
   const done = category === "done";
@@ -56,15 +61,67 @@ export function TaskRow({
         {task.title}
       </Link>
       {task.subtaskTotal > 0 && (
-        <span
-          className="inline-flex flex-none items-center gap-0.5 rounded-md bg-neutral-tint px-1.5 py-0.5 text-xs text-fg-2"
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={`${expanded ? "Hide" : "Show"} subtasks of ${task.title}`}
           title={`${task.subtaskDone} of ${task.subtaskTotal} subtasks done`}
+          onClick={onToggleExpanded}
+          className="relative z-10 inline-flex flex-none items-center gap-0.5 rounded-md bg-neutral-tint px-1.5 py-0.5 text-xs text-fg-2 hover:text-fg"
         >
-          <ChevronRight size={12} strokeWidth={1.75} aria-hidden="true" />
+          {expanded ? <ChevronDown size={12} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={12} strokeWidth={1.75} aria-hidden="true" />}
           {task.subtaskDone}/{task.subtaskTotal}
-        </span>
+        </button>
       )}
       <PriorityFlag priority={task.priority} />
+      {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
+      <Avatar name={task.assignee?.name ?? null} id={task.assignee?.uuid} size={24} />
+    </li>
+  );
+}
+
+/** One subtask in the List view, indented under its parent: checkbox, key, title, due date, assignee. */
+export function SubtaskRow({
+  task,
+  category,
+  today,
+  href,
+  selected,
+  onToggleDone,
+}: {
+  task: Task;
+  category: StatusCategory;
+  today: string;
+  href: string;
+  selected: boolean;
+  onToggleDone: (done: boolean) => void;
+}) {
+  const done = category === "done";
+  const closed = done || category === "canceled";
+
+  return (
+    <li className={cn("group relative flex min-h-10 items-center gap-3 rounded-control py-0.5 pr-2 pl-9", selected ? "bg-accent-tint" : "hover:bg-hover")}>
+      <button
+        type="button"
+        aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
+        title={done ? "Reopen" : "Complete"}
+        onClick={() => onToggleDone(!done)}
+        className="relative z-10 -m-1 flex size-8 flex-none items-center justify-center rounded-full"
+      >
+        <StatusGlyph category={category} size={16} />
+      </button>
+      <span className="w-16 flex-none truncate font-mono text-xs text-fg-3 @max-[560px]:hidden">{task.key}</span>
+      <Link
+        href={href}
+        scroll={false}
+        aria-current={selected ? "true" : undefined}
+        className={cn(
+          "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent",
+          closed && "text-fg-3 line-through",
+        )}
+      >
+        {task.title}
+      </Link>
       {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
       <Avatar name={task.assignee?.name ?? null} id={task.assignee?.uuid} size={24} />
     </li>

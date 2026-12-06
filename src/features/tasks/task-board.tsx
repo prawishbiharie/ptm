@@ -26,6 +26,7 @@ import { StatusPill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
 import { moveTaskAction } from "./actions";
+import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { BoardCard } from "./board-card";
 import { useQuickAdd } from "./quick-add";
 import { useToday } from "./use-today";
@@ -147,6 +148,8 @@ export function TaskBoard({
   const [error, setError] = useState<string | null>(null);
   const dropRef = useRef<Drop | null>(null);
   const [moveText, setMoveText] = useState("");
+  // A move into Done that waits for the answer about open subtasks.
+  const [pendingMove, setPendingMove] = useState<{ task: TaskRow; target: Drop } | null>(null);
 
   const sensors = useSensors(
     // A small distance keeps a plain click a click (it opens the card) instead of starting a drag.
@@ -193,6 +196,16 @@ export function TaskBoard({
     const nextSibling = at === -1 ? undefined : (column[at + 1]?.uuid ?? null);
     if (nextSibling !== undefined && nextSibling === target.beforeUuid) return;
 
+    // Marking a task Done while it has open subtasks needs a yes first.
+    const entersDone = statusOf.get(target.statusUuid)?.category === "done" && statusOf.get(task.statusUuid)?.category !== "done";
+    if (entersDone && task.subtaskOpen > 0) {
+      setPendingMove({ task, target });
+      return;
+    }
+    move(task, target);
+  }
+
+  function move(task: TaskRow, target: Drop) {
     startTransition(async () => {
       applyChange({ taskUuid: task.uuid, statusUuid: target.statusUuid, beforeUuid: target.beforeUuid });
       const result = await moveTaskAction(projectUuid, task.uuid, { statusUuid: target.statusUuid, beforeTaskUuid: target.beforeUuid });
@@ -270,6 +283,13 @@ export function TaskBoard({
           );
         })}
       </div>
+      <OpenSubtasksDialog
+        prompt={pendingMove ? { title: pendingMove.task.title, count: pendingMove.task.subtaskOpen } : null}
+        onResolve={(confirmed) => {
+          if (confirmed && pendingMove) move(pendingMove.task, pendingMove.target);
+          setPendingMove(null);
+        }}
+      />
       <DragOverlay dropAnimation={null}>
         {activeTask && (
           <BoardCard task={activeTask} category={statusOf.get(activeTask.statusUuid)?.category ?? "not_started"} today={today} className="rotate-1 shadow-lg shadow-black/15" />
