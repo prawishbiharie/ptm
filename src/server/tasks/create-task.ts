@@ -1,0 +1,60 @@
+import "server-only";
+import { and, eq, max, sql } from "drizzle-orm";
+import { db } from "@/server/db";
+import { projects, statuses, tasks } from "@/server/db/schema";
+import type { Priority } from "@/lib/task-fields";
+import type { WorkspaceContext } from "@/server/workspaces/context";
+
+export type NewTask = {
+  projectId: number;
+  title: string;
+  priority?: Priority;
+  /** Calendar day ("YYYY-MM-DD"). Stored as UTC midnight with `dueHasTime` false. */
+  dueDate?: string | null;
+  assigneeMemberId?: number | null;
+};
+
+/**
+ * Creates a task at the end of its project's list, in the project's default status.
+ * The task number comes from the project's counter, incremented in the same transaction.
+ * The caller has already checked that the member may use the project.
+ */
+export async function createTask(ws: WorkspaceContext, input: NewTask) {
+  return db.transaction(async (tx) => {
+    const [project] = await tx
+      .update(projects)
+      .set({ nextTaskNumber: sql`${projects.nextTaskNumber} + 1` })
+      .where(and(eq(projects.id, input.projectId), eq(projects.workspaceId, ws.id)))
+      .returning({ number: sql<number>`${projects.nextTaskNumber} - 1` });
+    if (!project) throw new Error("Project not found in this Workspace");
+
+    const [status] = await tx
+      .select({ id: statuses.id })
+      .from(statuses)
+      .where(and(eq(statuses.workspaceId, ws.id), eq(statuses.projectId, input.projectId), eq(statuses.isDefault, true)));
+    if (!status) throw new Error("Project has no default status");
+
+    const [last] = await tx
+      .select({ position: max(tasks.position) })
+      .from(tasks)
+      .where(and(eq(tasks.workspaceId, ws.id), eq(tasks.projectId, input.projectId)));
+
+    const [task] = await tx
+      .insert(tasks)
+      .values({
+        workspaceId: ws.id,
+        projectId: input.projectId,
+        number: project.number,
+        statusId: status.id,
+        title: input.title,
+        priority: input.priority ?? "none",
+        assigneeMemberId: input.assigneeMemberId ?? null,
+        dueAt: input.dueDate ? new Date(`${input.dueDate}T00:00:00Z`) : null,
+        dueHasTime: false,
+        position: (last?.position ?? 0) + 1000,
+        createdByMemberId: ws.memberId,
+      })
+      .returning({ uuid: tasks.uuid, number: tasks.number });
+    return task;
+  });
+}

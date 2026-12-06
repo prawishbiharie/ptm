@@ -144,15 +144,24 @@ export const findProjectForUser = cache(async (user: CurrentUser, projectUuid: s
   return { project: row.project, workspace: ws, isFavorite: row.isFavorite ?? false };
 });
 
-/** The Workspace's members, for avatar stacks. */
-export async function listWorkspaceMembers(ws: WorkspaceContext) {
+/** Id, name and key of every project the member can see: what quick-add needs to resolve `#project`. */
+export const listProjectOptions = cache(async (ws: WorkspaceContext) => {
+  return db
+    .select({ uuid: projects.uuid, name: projects.name, key: projects.key })
+    .from(projects)
+    .where(visibleProjects(ws))
+    .orderBy(asc(projects.name));
+});
+
+/** The Workspace's members, for avatar stacks and quick-add's `+person`. */
+export const listWorkspaceMembers = cache(async (ws: WorkspaceContext) => {
   return db
     .select({ uuid: workspaceMembers.uuid, name: users.name })
     .from(workspaceMembers)
     .innerJoin(users, eq(users.id, workspaceMembers.userId))
     .where(eq(workspaceMembers.workspaceId, ws.id))
     .orderBy(asc(workspaceMembers.joinedAt), asc(workspaceMembers.id));
-}
+});
 
 /** Marks a project as a favorite (or not) for one member. */
 export async function setProjectFavorite(ws: WorkspaceContext, projectId: number, isFavorite: boolean) {

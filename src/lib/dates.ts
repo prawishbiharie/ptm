@@ -31,3 +31,20 @@ export function formatDue(date: string, today: string): { label: string; tone: D
   if (diff < 7) return { label: WEEKDAYS[day.getUTCDay()], tone: "neutral" };
   return { label: short, tone: "neutral" };
 }
+
+/** Adds days to a calendar date ("YYYY-MM-DD"), ignoring time zones and DST. */
+export function addDays(date: string, days: number) {
+  return new Date(parseDay(date).getTime() + days * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+/** Day of the week for a calendar date: 0 is Sunday. */
+export function weekdayOf(date: string) {
+  return parseDay(date).getUTCDay();
+}
+
+/** Today in the browser's local time zone as "YYYY-MM-DD". Call it on the client, at event time. */
+export function localToday() {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
