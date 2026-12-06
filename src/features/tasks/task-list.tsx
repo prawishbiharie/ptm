@@ -2,7 +2,11 @@
 
 import { Fragment, useOptimistic, useState, useTransition } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { StatusCategory } from "@/lib/task-fields";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { priorityLabel, type StatusCategory } from "@/lib/task-fields";
+import { filterCount, isClosed, priorityOrder, visibleTasks } from "@/lib/view-prefs";
+import { useViewPrefs } from "@/features/projects/view-prefs";
 import type { StatusSummary, TaskRow as Task } from "@/server/tasks/queries";
 import { setTaskDoneAction } from "./actions";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
@@ -11,9 +15,13 @@ import { useToday } from "./use-today";
 
 type Change = { taskUuid: string; statusUuid: string };
 
+/** One heading of the List and the tasks under it. */
+type Group = { key: string; label: string; tasks: Task[] };
+
 /**
- * The List view: tasks grouped by status in workflow order. Empty groups are hidden; Done and
- * Canceled start collapsed so the list stays about what is still open.
+ * The List view: tasks grouped as the member chose (status in workflow order by default, or
+ * assignee, priority, or no groups), after their filters. Empty groups are hidden; with status
+ * groups, Done and Canceled start collapsed so the list stays about what is still open.
  * Completing a task moves it right away and syncs with the server in the background.
  */
 export function TaskList({
@@ -35,6 +43,7 @@ export function TaskList({
   selectedTaskUuid: string | null;
 }) {
   const today = useToday(serverToday);
+  const { prefs, update } = useViewPrefs();
   const [, startTransition] = useTransition();
   const [shown, applyChange] = useOptimistic(tasks, (current, change: Change) =>
     current.map((t) => (t.uuid === change.taskUuid ? { ...t, statusUuid: change.statusUuid } : t)),
@@ -45,7 +54,8 @@ export function TaskList({
   const [collapsed, setCollapsed] = useState<Set<string>>(
     () => new Set(statuses.filter((s) => s.category === "done" || s.category === "canceled").map((s) => s.uuid)),
   );
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  // Tasks whose subtasks were flipped by hand; "Expand subtasks" in Display sets the starting point.
+  const [flipped, setFlipped] = useState<Set<string>>(() => new Set());
   const [prompt, setPrompt] = useState<Task | null>(null);
 
   const firstDone = statuses.find((s) => s.category === "done");
@@ -70,6 +80,27 @@ export function TaskList({
     };
   }
 
+  const visible = visibleTasks(shown, prefs, today, categoryOf);
+  const groups = buildGroups();
+
+  function buildGroups(): Group[] {
+    if (prefs.group === "none") return [{ key: "all", label: "", tasks: visible }];
+    if (prefs.group === "priority") {
+      return priorityOrder.map((p) => ({ key: p, label: priorityLabel[p], tasks: visible.filter((t) => t.priority === p) }));
+    }
+    if (prefs.group === "assignee") {
+      const people = new Map<string, string>();
+      for (const t of visible) if (t.assignee) people.set(t.assignee.uuid, t.assignee.name);
+      const named = [...people].sort((a, b) => a[1].localeCompare(b[1])).map(([uuid, name]) => ({
+        key: uuid,
+        label: name,
+        tasks: visible.filter((t) => t.assignee?.uuid === uuid),
+      }));
+      return [...named, { key: "unassigned", label: "Unassigned", tasks: visible.filter((t) => !t.assignee) }];
+    }
+    return statuses.map((s) => ({ key: s.uuid, label: s.name, tasks: visible.filter((t) => t.statusUuid === s.uuid) }));
+  }
+
   function toggleDone(task: Task, done: boolean, confirmed = false) {
     const target = done ? firstDone : defaultStatus;
     if (!target) return;
@@ -84,7 +115,7 @@ export function TaskList({
   }
 
   function toggleExpanded(uuid: string) {
-    setExpanded((current) => {
+    setFlipped((current) => {
       const next = new Set(current);
       if (!next.delete(uuid)) next.add(uuid);
       return next;
@@ -101,30 +132,47 @@ export function TaskList({
 
   return (
     <div className="w-full max-w-[1000px] px-8 pt-4 pb-16 @max-[600px]:px-3">
-      {statuses.map((status) => {
-        const group = shown.filter((t) => t.statusUuid === status.uuid);
-        if (group.length === 0) return null;
-        const isCollapsed = collapsed.has(status.uuid);
+      {visible.length === 0 && (
+        <EmptyState
+          title="No tasks match"
+          description={
+            filterCount(prefs) > 0 ? "Nothing in this project fits the current filters." : "Everything here is Done or Canceled. Turn it on under Display."
+          }
+          action={
+            filterCount(prefs) > 0 ? (
+              <Button onClick={() => update({ assignees: [], statuses: [], priorities: [], due: [] })}>Clear filters</Button>
+            ) : undefined
+          }
+        />
+      )}
+      {groups.map((group) => {
+        if (group.tasks.length === 0) return null;
+        const isCollapsed = prefs.group !== "none" && collapsed.has(group.key);
         const Chevron = isCollapsed ? ChevronRight : ChevronDown;
         return (
-          <section key={status.uuid} className="mb-4">
-            <h2 className="m-0">
-              <button
-                type="button"
-                aria-expanded={!isCollapsed}
-                onClick={() => toggleGroup(status.uuid)}
-                className="flex h-9 w-full items-center gap-2 rounded-control px-2 text-left text-[13px] font-medium text-fg hover:bg-hover"
-              >
-                <Chevron size={14} strokeWidth={1.75} className="text-fg-3" aria-hidden="true" />
-                {status.name}
-                <span className="font-normal text-fg-3">{group.length}</span>
-              </button>
-            </h2>
+          <section key={group.key} className="mb-4">
+            {prefs.group !== "none" && (
+              <h2 className="m-0">
+                <button
+                  type="button"
+                  aria-expanded={!isCollapsed}
+                  onClick={() => toggleGroup(group.key)}
+                  className="flex h-9 w-full items-center gap-2 rounded-control px-2 text-left text-[13px] font-medium text-fg hover:bg-hover"
+                >
+                  <Chevron size={14} strokeWidth={1.75} className="text-fg-3" aria-hidden="true" />
+                  {group.label}
+                  <span className="font-normal text-fg-3">{group.tasks.length}</span>
+                </button>
+              </h2>
+            )}
             {!isCollapsed && (
               <ul className="m-0 list-none p-0">
-                {group.map((parent) => {
+                {group.tasks.map((parent) => {
                   const task = withProgress(parent);
-                  const isExpanded = expanded.has(task.uuid) || selectedParentUuid === task.uuid;
+                  const isExpanded = prefs.expandSubtasks !== flipped.has(task.uuid) || selectedParentUuid === task.uuid;
+                  const children = (subtasksOf.get(task.uuid) ?? []).filter(
+                    (t) => prefs.showClosed || !isClosed(categoryOf.get(t.statusUuid)),
+                  );
                   return (
                     <Fragment key={task.uuid}>
                       <TaskRow
@@ -138,7 +186,7 @@ export function TaskList({
                         onToggleDone={(done) => toggleDone(task, done)}
                       />
                       {isExpanded &&
-                        (subtasksOf.get(task.uuid) ?? []).map((subtask) => (
+                        children.map((subtask) => (
                           <SubtaskRow
                             key={subtask.uuid}
                             task={subtask}

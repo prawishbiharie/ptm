@@ -3,6 +3,7 @@ import { cache } from "react";
 import { and, asc, count, desc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { projects, projectMembers, projectUserState, statuses, tasks, users, workspaceMembers, workspaces } from "@/server/db/schema";
+import { parseViewPrefs, type ViewPrefs } from "@/lib/view-prefs";
 import type { CurrentUser } from "@/server/auth/session";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -122,6 +123,7 @@ export const findProjectForUser = cache(async (user: CurrentUser, projectUuid: s
         role: workspaceMembers.role,
       },
       isFavorite: projectUserState.isFavorite,
+      viewPrefs: projectUserState.viewPrefs,
     })
     .from(projects)
     .innerJoin(workspaces, and(eq(workspaces.id, projects.workspaceId), isNull(workspaces.deletedAt)))
@@ -141,7 +143,7 @@ export const findProjectForUser = cache(async (user: CurrentUser, projectUuid: s
   const ws: WorkspaceContext = row.workspace;
   const [visible] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, row.project.id), visibleProjects(ws)));
   if (!visible) return null;
-  return { project: row.project, workspace: ws, isFavorite: row.isFavorite ?? false };
+  return { project: row.project, workspace: ws, isFavorite: row.isFavorite ?? false, viewPrefs: parseViewPrefs(row.viewPrefs) };
 });
 
 /** Id, name and key of every project the member can see: what quick-add needs to resolve `#project`. */
@@ -162,6 +164,17 @@ export const listWorkspaceMembers = cache(async (ws: WorkspaceContext) => {
     .where(and(eq(workspaceMembers.workspaceId, ws.id), isNull(workspaceMembers.removedAt)))
     .orderBy(asc(workspaceMembers.joinedAt), asc(workspaceMembers.id));
 });
+
+/** Remembers one member's filters, grouping and display choices for a project. */
+export async function saveViewPrefs(ws: WorkspaceContext, projectId: number, viewPrefs: ViewPrefs) {
+  await db
+    .insert(projectUserState)
+    .values({ workspaceId: ws.id, workspaceMemberId: ws.memberId, projectId, viewPrefs })
+    .onConflictDoUpdate({
+      target: [projectUserState.workspaceMemberId, projectUserState.projectId],
+      set: { viewPrefs },
+    });
+}
 
 /** Marks a project as a favorite (or not) for one member. */
 export async function setProjectFavorite(ws: WorkspaceContext, projectId: number, isFavorite: boolean) {

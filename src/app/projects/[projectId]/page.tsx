@@ -7,6 +7,7 @@ import { ProjectHeader } from "@/features/projects/project-header";
 import { TaskBoard } from "@/features/tasks/task-board";
 import { TaskList } from "@/features/tasks/task-list";
 import { TaskPanel } from "@/features/tasks/task-panel";
+import { ViewPrefsProvider } from "@/features/projects/view-prefs";
 import { VisitTracker } from "@/features/projects/visit-tracker";
 import { AppShell } from "@/features/shell/app-shell";
 import { requireUser } from "@/server/auth/session";
@@ -54,57 +55,60 @@ async function ProjectPage({
 
   return (
     <AppShell user={user} workspace={found.workspace} projectUuid={found.project.uuid}>
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
-          <ProjectHeader
-            project={found.project}
-            isFavorite={found.isFavorite}
-            members={members.map((m) => ({ id: m.uuid, name: m.name }))}
-            view={view}
-            overdueCount={overdueCount}
-            inviteRoles={rolesAssignableBy(found.workspace.role)}
-          />
-          {view === "board" ? (
-            <TaskBoard
-              projectUuid={found.project.uuid}
+      <ViewPrefsProvider key={found.project.uuid} projectUuid={found.project.uuid} initial={found.viewPrefs}>
+        <div className="flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+            <ProjectHeader
+              project={found.project}
+              isFavorite={found.isFavorite}
+              members={members.map((m) => ({ id: m.uuid, name: m.name }))}
+              view={view}
+              overdueCount={overdueCount}
+              inviteRoles={rolesAssignableBy(found.workspace.role)}
               statuses={statuses}
-              tasks={tasks}
-              serverToday={today}
-              selectedTaskUuid={selectedTask?.uuid ?? null}
             />
-          ) : tasks.length === 0 ? (
-            <EmptyState title="No tasks yet" description="Tasks you add to this project will show up here." />
-          ) : (
-            <TaskList
+            {view === "board" ? (
+              <TaskBoard
+                projectUuid={found.project.uuid}
+                statuses={statuses}
+                tasks={tasks}
+                serverToday={today}
+                selectedTaskUuid={selectedTask?.uuid ?? null}
+              />
+            ) : tasks.length === 0 ? (
+              <EmptyState title="No tasks yet" description="Tasks you add to this project will show up here." />
+            ) : (
+              <TaskList
+                projectUuid={found.project.uuid}
+                statuses={statuses}
+                tasks={tasks}
+                subtasks={subtasks}
+                serverToday={today}
+                selectedTaskUuid={selectedTask?.uuid ?? null}
+              />
+            )}
+          </div>
+          {selectedTask && (
+            <TaskPanel
+              key={selectedTask.uuid}
               projectUuid={found.project.uuid}
+              task={selectedTask}
+              description={description}
+              comments={comments}
+              activity={activity}
+              currentMemberUuid={found.workspace.memberUuid}
+              canModerate={found.workspace.role === "owner" || found.workspace.role === "admin"}
+              subtasks={subtasks.filter((t) => t.parentUuid === selectedTask.uuid)}
+              parent={parentTask ? { uuid: parentTask.uuid, key: parentTask.key, title: parentTask.title } : null}
+              taskHrefBase={baseHref}
               statuses={statuses}
-              tasks={tasks}
-              subtasks={subtasks}
+              people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
               serverToday={today}
-              selectedTaskUuid={selectedTask?.uuid ?? null}
+              closeHref={`/projects/${found.project.uuid}${view === "board" ? "?view=board" : ""}`}
             />
           )}
         </div>
-        {selectedTask && (
-          <TaskPanel
-            key={selectedTask.uuid}
-            projectUuid={found.project.uuid}
-            task={selectedTask}
-            description={description}
-            comments={comments}
-            activity={activity}
-            currentMemberUuid={found.workspace.memberUuid}
-            canModerate={found.workspace.role === "owner" || found.workspace.role === "admin"}
-            subtasks={subtasks.filter((t) => t.parentUuid === selectedTask.uuid)}
-            parent={parentTask ? { uuid: parentTask.uuid, key: parentTask.key, title: parentTask.title } : null}
-            taskHrefBase={baseHref}
-            statuses={statuses}
-            people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
-            serverToday={today}
-            closeHref={`/projects/${found.project.uuid}${view === "board" ? "?view=board" : ""}`}
-          />
-        )}
-      </div>
+      </ViewPrefsProvider>
       <VisitTracker uuid={found.project.uuid} />
     </AppShell>
   );

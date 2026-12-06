@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
 import { isValidProjectKey } from "@/lib/project-key";
+import { viewPrefsSchema } from "@/lib/view-prefs";
 import { createProject, type CreateProjectResult } from "@/server/projects/create-project";
-import { findProjectForUser, recordProjectVisit, setProjectFavorite } from "@/server/projects/queries";
+import { findProjectForUser, recordProjectVisit, saveViewPrefs, setProjectFavorite } from "@/server/projects/queries";
 import { listUserWorkspaces } from "@/server/workspaces/context";
 
 const projectUuid = z.uuid();
@@ -29,6 +30,17 @@ export async function visitProjectAction(uuid: string) {
   const found = await findProjectForUser(user, parsed.data);
   if (!found) return;
   await recordProjectVisit(found.workspace, found.project.id);
+}
+
+/** Remembers the signed-in member's filters, grouping and display choices for a project. */
+export async function saveViewPrefsAction(uuid: string, prefs: unknown) {
+  const parsedUuid = projectUuid.safeParse(uuid);
+  const parsedPrefs = viewPrefsSchema.safeParse(prefs);
+  if (!parsedUuid.success || !parsedPrefs.success) return;
+  const user = await requireUser();
+  const found = await findProjectForUser(user, parsedUuid.data);
+  if (!found) return;
+  await saveViewPrefs(found.workspace, found.project.id, parsedPrefs.data);
 }
 
 const newProjectSchema = z.object({
