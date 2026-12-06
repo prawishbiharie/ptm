@@ -9,7 +9,14 @@ import { Menu, MenuContent, MenuItem, MenuRadioGroup, MenuRadioItem, MenuTrigger
 import { canChangeMember, canManageMembers, roleLabel, rolesAssignableBy, type WorkspaceRole } from "@/lib/roles";
 import type { MemberRow } from "@/server/workspaces/members";
 import type { PendingInvitation } from "@/server/workspaces/invitations";
-import { changeRoleAction, inviteAction, leaveWorkspaceAction, removeMemberAction, revokeInvitationAction } from "./actions";
+import {
+  changeRoleAction,
+  inviteAction,
+  leaveWorkspaceAction,
+  removeMemberAction,
+  revokeInvitationAction,
+  transferOwnershipAction,
+} from "./actions";
 import { InviteDialog, type NewInvite } from "./invite-dialog";
 
 const iconButtonClass = "inline-flex size-8 flex-none items-center justify-center rounded-lg text-fg-3 hover:bg-hover hover:text-fg";
@@ -31,6 +38,7 @@ export function MembersList({
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<MemberRow | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [handingOver, setHandingOver] = useState<MemberRow | null>(null);
   const [link, setLink] = useState<NewInvite | null>(null);
   const [busy, startTransition] = useTransition();
 
@@ -94,6 +102,7 @@ export function MembersList({
                       <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
                     </MenuTrigger>
                     <MenuContent align="end">
+                      {myRole === "owner" && member.role !== "guest" && <MenuItem onClick={() => setHandingOver(member)}>Make Owner…</MenuItem>}
                       <MenuItem destructive onClick={() => setRemoving(member)}>
                         Remove from Workspace
                       </MenuItem>
@@ -145,12 +154,16 @@ export function MembersList({
         </section>
       )}
 
-      {myRole !== "owner" && (
+      {myRole !== "owner" ? (
         <div className="mt-10">
           <Button variant="secondary" onClick={() => setLeaving(true)}>
             Leave Workspace
           </Button>
         </div>
+      ) : (
+        <p className="mt-10 max-w-md text-xs text-fg-3">
+          The Owner cannot leave. To step down, choose Make Owner… from someone else&apos;s “…” menu first.
+        </p>
       )}
 
       <InviteDialog open={link !== null} onOpenChange={(open) => !open && setLink(null)} roles={roles} initial={link} />
@@ -169,6 +182,26 @@ export function MembersList({
               onClick={() => removing && run(() => removeMemberAction(removing.uuid), () => setRemoving(null))}
             >
               Remove
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={handingOver !== null} onOpenChange={(open) => !open && setHandingOver(null)}>
+        <DialogContent className="max-w-sm p-5">
+          <DialogTitle>Make {handingOver?.name} the Owner?</DialogTitle>
+          <DialogDescription className="mt-1.5">
+            {handingOver?.name} becomes the Owner and you become an Admin. Only the Owner can hand the Workspace over, so
+            you cannot undo this yourself.
+          </DialogDescription>
+          <div className="mt-5 flex justify-end gap-2">
+            <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={() => handingOver && run(() => transferOwnershipAction(handingOver.uuid), () => setHandingOver(null))}
+            >
+              Make Owner
             </Button>
           </div>
         </DialogContent>

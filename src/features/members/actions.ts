@@ -8,7 +8,7 @@ import { workspaceRoles } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import { ACTIVE_WORKSPACE_COOKIE, getActiveWorkspace } from "@/server/workspaces/context";
 import { acceptInvitation, createInvitation, revokeInvitation } from "@/server/workspaces/invitations";
-import { changeMemberRole, leaveWorkspace, removeMember } from "@/server/workspaces/members";
+import { changeMemberRole, leaveWorkspace, removeMember, transferOwnership } from "@/server/workspaces/members";
 
 export type InviteActionResult = { ok: true; token: string; email: string } | { ok: false; error: string };
 export type MemberActionResult = { ok: true } | { ok: false; error: string };
@@ -48,6 +48,17 @@ export async function changeRoleAction(memberUuid: string, role: string): Promis
   if (!id.success || !parsedRole.success) return { ok: false, error: "That change is not valid." };
   const workspace = await getActiveWorkspace(await requireUser());
   const result = await changeMemberRole(workspace, id.data, parsedRole.data);
+  if (result.ok) refresh();
+  return result;
+}
+
+/** The Owner makes another member the Owner and becomes an Admin. */
+export async function transferOwnershipAction(memberUuid: string): Promise<MemberActionResult> {
+  const id = z.uuid().safeParse(memberUuid);
+  if (!id.success) return { ok: false, error: "That person is not valid." };
+  const workspace = await getActiveWorkspace(await requireUser());
+  const result = await transferOwnership(workspace, id.data);
+  // Roles show in the sidebar menu, the Members page and the settings page.
   if (result.ok) refresh();
   return result;
 }
