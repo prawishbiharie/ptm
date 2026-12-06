@@ -12,10 +12,12 @@ export type NewTask = {
   /** Calendar day ("YYYY-MM-DD"). Stored as UTC midnight with `dueHasTime` false. */
   dueDate?: string | null;
   assigneeMemberId?: number | null;
+  /** Internal id of one of the project's statuses; the project's default status when omitted. */
+  statusId?: number;
 };
 
 /**
- * Creates a task at the end of its project's list, in the project's default status.
+ * Creates a task at the end of its project's list, in the given status or else the project's default.
  * The task number comes from the project's counter, incremented in the same transaction.
  * The caller has already checked that the member may use the project.
  */
@@ -29,10 +31,16 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
     if (!project) throw new Error("Project not found in this Workspace");
 
     const [status] = await tx
-      .select({ id: statuses.id })
+      .select({ id: statuses.id, category: statuses.category })
       .from(statuses)
-      .where(and(eq(statuses.workspaceId, ws.id), eq(statuses.projectId, input.projectId), eq(statuses.isDefault, true)));
-    if (!status) throw new Error("Project has no default status");
+      .where(
+        and(
+          eq(statuses.workspaceId, ws.id),
+          eq(statuses.projectId, input.projectId),
+          input.statusId ? eq(statuses.id, input.statusId) : eq(statuses.isDefault, true),
+        ),
+      );
+    if (!status) throw new Error(input.statusId ? "Status not found in this project" : "Project has no default status");
 
     const [last] = await tx
       .select({ position: max(tasks.position) })
@@ -46,6 +54,7 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
         projectId: input.projectId,
         number: project.number,
         statusId: status.id,
+        completedAt: status.category === "done" ? new Date() : null,
         title: input.title,
         priority: input.priority ?? "none",
         assigneeMemberId: input.assigneeMemberId ?? null,

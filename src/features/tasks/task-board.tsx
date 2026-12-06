@@ -2,6 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -25,6 +26,7 @@ import { cn } from "@/lib/cn";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
 import { updateTaskAction } from "./actions";
 import { BoardCard } from "./board-card";
+import { useQuickAdd } from "./quick-add";
 import { useToday } from "./use-today";
 
 type Change = { taskUuid: string; statusUuid: string };
@@ -144,7 +146,7 @@ export function TaskBoard({
       </p>
       <div className="flex min-h-0 flex-1 items-start gap-4 overflow-x-auto px-8 pt-4 pb-8 @max-[600px]:px-4">
         {statuses.map((status) => (
-          <Column key={status.uuid} status={status} count={shown.filter((t) => t.statusUuid === status.uuid).length}>
+          <Column key={status.uuid} projectUuid={projectUuid} status={status} count={shown.filter((t) => t.statusUuid === status.uuid).length}>
             {shown
               .filter((t) => t.statusUuid === status.uuid)
               .map((task) => (
@@ -169,8 +171,19 @@ export function TaskBoard({
   );
 }
 
-function Column({ status, count, children }: { status: StatusSummary; count: number; children: React.ReactNode }) {
+function Column({
+  projectUuid,
+  status,
+  count,
+  children,
+}: {
+  projectUuid: string;
+  status: StatusSummary;
+  count: number;
+  children: React.ReactNode;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: status.uuid });
+  const { open } = useQuickAdd();
   return (
     <section
       ref={setNodeRef}
@@ -180,6 +193,18 @@ function Column({ status, count, children }: { status: StatusSummary; count: num
       <h2 className="m-0 flex items-center gap-2 px-1 pb-1 text-xs font-normal text-fg-3">
         <StatusPill category={status.category} name={status.name} />
         {count}
+        {/* Canceled is not a place to start work, so it has no add button. */}
+        {status.category !== "canceled" && (
+          <button
+            type="button"
+            aria-label={`Add task to ${status.name}`}
+            title={`Add task to ${status.name}`}
+            onClick={() => open({ projectUuid, statusUuid: status.uuid, statusName: status.name })}
+            className="ml-auto inline-flex size-7 items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        )}
       </h2>
       {count === 0 ? (
         <div className="rounded-card border border-dashed border-line-strong px-3 py-5 text-center text-[13px] text-fg-3">
