@@ -18,7 +18,7 @@ export type ProjectSummary = {
  * Projects the member can see in a Workspace: not deleted or archived, and open ones for everyone;
  * private ones only for project members, Owners and Admins (docs/permissions.md).
  */
-function visibleProjects(ws: WorkspaceContext) {
+export function visibleProjects(ws: WorkspaceContext) {
   const seesPrivate = ws.role === "owner" || ws.role === "admin";
   return and(
     eq(projects.workspaceId, ws.id),

@@ -1,26 +1,29 @@
 import { Suspense } from "react";
-import { Check } from "lucide-react";
-import { EmptyState } from "@/components/ui/empty-state";
+import { SquareCheckBig } from "lucide-react";
+import { MyTasks } from "@/features/tasks/my-tasks";
 import { AppShell } from "@/features/shell/app-shell";
 import { ShowSidebarButton } from "@/features/shell/sidebar-toggle";
 import { requireUser } from "@/server/auth/session";
+import { listMyTasks } from "@/server/tasks/my-tasks";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 
 export const metadata = { title: "My Tasks · PTM" };
 
-async function MyTasks() {
+async function MyTasksPage() {
   const user = await requireUser();
   const workspace = await getActiveWorkspace(user);
+  const tasks = await listMyTasks(workspace);
+  // The browser's own date takes over right after the first paint (see useToday).
+  const serverToday = new Date().toISOString().slice(0, 10);
 
   return (
     <AppShell user={user} workspace={workspace}>
-      <header className="flex-none border-b border-line px-8 pb-4 pt-6 @max-[600px]:px-5">
-        <div className="flex items-center gap-3">
-          <ShowSidebarButton className="-ml-2" />
-          <h1 className="text-xl font-medium text-fg">My Tasks</h1>
-        </div>
+      <header className="flex flex-none items-center gap-3 px-8 pt-6 @max-[600px]:px-5">
+        <ShowSidebarButton className="-ml-2" />
+        <SquareCheckBig size={20} strokeWidth={1.75} className="text-fg-2" aria-hidden="true" />
+        <h1 className="text-xl font-medium text-fg">My Tasks</h1>
       </header>
-      <EmptyState icon={<Check size={22} strokeWidth={1.75} aria-hidden="true" />} title="All clear" description="Tasks assigned to you will show up here." />
+      <MyTasks tasks={tasks} serverToday={serverToday} />
     </AppShell>
   );
 }
@@ -28,7 +31,7 @@ async function MyTasks() {
 export default function Page() {
   return (
     <Suspense>
-      <MyTasks />
+      <MyTasksPage />
     </Suspense>
   );
 }
