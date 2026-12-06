@@ -2,8 +2,10 @@ import { ChevronRight, SquareCheckBig } from "lucide-react";
 import { ProjectIcon } from "@/components/ui/project-icon";
 import type { CurrentUser } from "@/server/auth/session";
 import { getSidebarProjects } from "@/server/projects/queries";
+import { listMyTaskDueCounts } from "@/server/tasks/my-tasks";
 import { listUserWorkspaces, type WorkspaceContext } from "@/server/workspaces/context";
 import { NewProjectIconButton } from "@/features/projects/new-project";
+import { MyTasksCount } from "@/features/tasks/my-tasks-count";
 import { SearchButton } from "@/features/search/command-palette";
 import { AccountMenu } from "./account-menu";
 import { NavLink } from "./nav-link";
@@ -16,7 +18,13 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 
 /** The left sidebar: Workspace switcher, My Tasks, Favorites, Recent, All projects, account. */
 export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser; workspace: WorkspaceContext; newTask: React.ReactNode }) {
-  const [{ favorites, recent, total }, workspaces] = await Promise.all([getSidebarProjects(workspace), listUserWorkspaces(user.id)]);
+  const [{ favorites, recent, total }, workspaces, dueCounts] = await Promise.all([
+    getSidebarProjects(workspace),
+    listUserWorkspaces(user.id),
+    listMyTaskDueCounts(workspace),
+  ]);
+  // The browser's own date takes over right after the first paint (see useToday).
+  const serverToday = new Date().toISOString().slice(0, 10);
 
   return (
     <aside aria-label="Sidebar" className="flex w-[232px] flex-none flex-col border-r border-line bg-s0 p-3 sidebar-closed:hidden">
@@ -35,6 +43,7 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
         <NavLink href="/my-tasks">
           <SquareCheckBig size={16} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
           <span className="flex-1">My Tasks</span>
+          <MyTasksCount dueCounts={dueCounts} serverToday={serverToday} />
         </NavLink>
 
         {favorites.length > 0 && (
