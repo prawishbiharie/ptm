@@ -15,6 +15,7 @@ import { cn } from "@/lib/cn";
 import { formatDayHeading } from "@/lib/dates";
 import type { MyTask } from "@/server/tasks/my-tasks";
 import { setTaskDoneAction } from "./actions";
+import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { useToday } from "./use-today";
 
 type TabId = "today" | "upcoming" | "overdue";
@@ -46,7 +47,14 @@ export function MyTasks({ tasks, serverToday }: { tasks: MyTask[]; serverToday: 
     current.map((t) => (t.uuid === change.uuid ? { ...t, done: change.done } : t)),
   );
 
-  function toggleDone(task: MyTask, done: boolean) {
+  const [prompt, setPrompt] = useState<MyTask | null>(null);
+
+  function toggleDone(task: MyTask, done: boolean, confirmed = false) {
+    // Marking a task Done while it has open subtasks needs a yes first.
+    if (done && !confirmed && task.subtaskOpen > 0) {
+      setPrompt(task);
+      return;
+    }
     startTransition(async () => {
       applyChange({ uuid: task.uuid, done });
       await setTaskDoneAction(task.project.uuid, task.uuid, done);
@@ -108,6 +116,13 @@ export function MyTasks({ tasks, serverToday }: { tasks: MyTask[]; serverToday: 
           )}
         </TabsPanel>
       ))}
+      <OpenSubtasksDialog
+        prompt={prompt ? { title: prompt.title, count: prompt.subtaskOpen } : null}
+        onResolve={(confirmed) => {
+          if (confirmed && prompt) toggleDone(prompt, true, true);
+          setPrompt(null);
+        }}
+      />
     </Tabs>
   );
 }
@@ -196,6 +211,11 @@ function Row({ task, today, onToggleDone }: { task: MyTask; today: string; onTog
       >
         {task.title}
       </Link>
+      {task.parent && (
+        <span className="max-w-[30%] flex-none truncate text-xs text-fg-3 @max-[700px]:hidden" title={`Subtask of ${task.parent.key} ${task.parent.title}`}>
+          in {task.parent.title}
+        </span>
+      )}
       <span className="flex w-40 flex-none items-center gap-1.5 truncate text-xs text-fg-2 @max-[700px]:hidden">
         <ProjectIcon id={task.project.uuid} name={task.project.name} size={16} />
         <span className="truncate">{task.project.name}</span>

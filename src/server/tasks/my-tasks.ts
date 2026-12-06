@@ -1,9 +1,11 @@
 import "server-only";
 import { and, asc, count, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
 import { projects, statuses, tasks } from "@/server/db/schema";
 import type { Priority } from "@/lib/task-fields";
 import { visibleProjects } from "@/server/projects/queries";
+import { countSubtasks } from "./queries";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 /** A task assigned to the signed-in member, with the project it belongs to. Public ids only. */
@@ -17,7 +19,13 @@ export type MyTask = {
   dueDate: string | null;
   done: boolean;
   project: { uuid: string; name: string };
+  /** The parent task when this is a subtask assigned to the member. */
+  parent: { key: string; title: string } | null;
+  /** Subtasks of this task that are still open; completing the task asks first when above zero. */
+  subtaskOpen: number;
 };
+
+const parentTask = alias(tasks, "parent_task");
 
 const COMPLETED_DAYS = 30;
 
@@ -31,6 +39,7 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
   const since = new Date(Date.now() - COMPLETED_DAYS * 86_400_000);
   const rows = await db
     .select({
+      id: tasks.id,
       uuid: tasks.uuid,
       number: tasks.number,
       title: tasks.title,
@@ -40,10 +49,13 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
       projectUuid: projects.uuid,
       projectName: projects.name,
       projectKey: projects.key,
+      parentNumber: parentTask.number,
+      parentTitle: parentTask.title,
     })
     .from(tasks)
     .innerJoin(statuses, and(eq(statuses.id, tasks.statusId), eq(statuses.projectId, tasks.projectId)))
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), visibleProjects(ws)))
+    .leftJoin(parentTask, eq(parentTask.id, tasks.parentTaskId))
     .where(
       and(
         eq(tasks.workspaceId, ws.id),
@@ -56,6 +68,11 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
     )
     .orderBy(sql`${tasks.dueAt} asc nulls last`, asc(tasks.position), asc(tasks.id));
 
+  const subtaskCounts = await countSubtasks(
+    ws,
+    rows.map((r) => r.id),
+  );
+
   return rows.map((r) => ({
     uuid: r.uuid,
     key: `${r.projectKey}-${r.number}`,
@@ -64,6 +81,8 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
     dueDate: r.dueAt ? r.dueAt.toISOString().slice(0, 10) : null,
     done: r.category === "done",
     project: { uuid: r.projectUuid, name: r.projectName },
+    parent: r.parentNumber && r.parentTitle ? { key: `${r.projectKey}-${r.parentNumber}`, title: r.parentTitle } : null,
+    subtaskOpen: subtaskCounts.get(r.id)?.open ?? 0,
   }));
 }
 
