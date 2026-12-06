@@ -30,10 +30,12 @@
   --accent-tint: light-dark(rgba(75, 87, 214, 0.1), rgba(138, 148, 255, 0.18));
   --accent-text: light-dark(#3a45b8, #a9b0ff);
 
-  /* status and feedback: success (Done), warning (due today, High), danger (overdue, Urgent) */
+  /* status and feedback: success (Done), warning (due today, High), danger (overdue, Urgent).
+     The solid warning/danger colors are for icons (3:1); use the -text variants for text. */
   --success: light-dark(#2f9e6a, #4cc38a);
   --success-tint: light-dark(rgba(47, 158, 106, 0.12), rgba(76, 195, 138, 0.18));
   --success-text: light-dark(#1f7a50, #6fd6a4);
+  --warning: light-dark(#bd7506, #f0aa3c);
   --warning-tint: light-dark(rgba(214, 140, 20, 0.14), rgba(240, 170, 60, 0.19));
   --warning-text: light-dark(#8a5208, #f0b85a);
   --danger: light-dark(#d64545, #ef6b6b);
@@ -70,6 +72,7 @@
   --color-success: var(--success);
   --color-success-tint: var(--success-tint);
   --color-success-text: var(--success-text);
+  --color-warning: var(--warning);
   --color-warning-tint: var(--warning-tint);
   --color-warning-text: var(--warning-text);
   --color-danger: var(--danger);
