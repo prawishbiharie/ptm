@@ -3,13 +3,14 @@
 import { Button as BaseButton } from "@base-ui/react/button";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "secondary" | "ghost";
+type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "md" | "lg";
 
 const variantClass: Record<Variant, string> = {
   primary: "bg-accent text-accent-fg hover:opacity-90",
   secondary: "border border-line bg-neutral-tint text-fg hover:border-line-strong",
   ghost: "text-fg-2 hover:bg-hover hover:text-fg",
+  danger: "border border-danger/40 bg-danger-tint text-danger-text hover:border-danger",
 };
 
 const sizeClass: Record<Size, string> = {
@@ -18,8 +19,9 @@ const sizeClass: Record<Size, string> = {
 };
 
 /**
- * The three button styles. There is one primary button per view (the sidebar's "New task",
- * the "+" in the phone bottom bar); everything else is secondary or ghost.
+ * The button styles. There is one primary button per view (the sidebar's "New task",
+ * the "+" in the phone bottom bar); everything else is secondary or ghost. `danger` is for the
+ * confirm button of a destructive action inside a dialog.
  */
 export function Button({
   variant = "secondary",

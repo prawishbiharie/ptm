@@ -84,7 +84,7 @@ export function MenuRadioItem({
   children: React.ReactNode;
 }) {
   return (
-    <BaseMenu.RadioItem value={value} className={menuRowClass}>
+    <BaseMenu.RadioItem value={value} closeOnClick className={menuRowClass}>
       {children}
       <span className="ml-auto flex items-center gap-3 pl-4">
         {shortcut && <span className="font-mono text-[11px] text-fg-3">{shortcut}</span>}

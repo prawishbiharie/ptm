@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { workspaceMembers } from "@/server/db/schema";
+import { statuses, workspaceMembers } from "@/server/db/schema";
 import { requireUser } from "@/server/auth/session";
 import { findProjectForUser } from "@/server/projects/queries";
 import { createTask } from "@/server/tasks/create-task";
 import { setTaskDone } from "@/server/tasks/set-task-done";
+import { deleteTask, updateTask, type TaskPatch } from "@/server/tasks/update-task";
 import { priorities } from "@/lib/task-fields";
 
 const newTaskSchema = z.object({
@@ -56,4 +57,73 @@ export async function setTaskDoneAction(projectUuid: string, taskUuid: string, d
   if (await setTaskDone(found.workspace, found.project.id, ids.data.taskUuid, done)) {
     revalidatePath(`/projects/${ids.data.projectUuid}`);
   }
+}
+
+const patchSchema = z.object({
+  title: z.string().trim().min(1).max(500).optional(),
+  priority: z.enum(priorities).optional(),
+  dueDate: z.iso.date().nullable().optional(),
+  statusUuid: z.uuid().optional(),
+  assigneeUuid: z.uuid().nullable().optional(),
+});
+
+export type UpdateTaskResult = { ok: true } | { ok: false; error: string };
+
+/** Changes the title, status, priority, due date or assignee of a task. Only the fields sent change. */
+export async function updateTaskAction(
+  projectUuid: string,
+  taskUuid: string,
+  patch: z.input<typeof patchSchema>,
+): Promise<UpdateTaskResult> {
+  const ids = z.object({ projectUuid: z.uuid(), taskUuid: z.uuid() }).safeParse({ projectUuid, taskUuid });
+  const fields = patchSchema.safeParse(patch);
+  if (!ids.success || !fields.success) return { ok: false, error: "That change is not valid." };
+
+  const user = await requireUser();
+  const found = await findProjectForUser(user, ids.data.projectUuid);
+  if (!found) return { ok: false, error: "That project is not available." };
+  const { workspace, project } = found;
+
+  const resolved: TaskPatch = {
+    title: fields.data.title,
+    priority: fields.data.priority,
+    dueDate: fields.data.dueDate,
+  };
+
+  if (fields.data.statusUuid) {
+    const [status] = await db
+      .select({ id: statuses.id })
+      .from(statuses)
+      .where(and(eq(statuses.uuid, fields.data.statusUuid), eq(statuses.workspaceId, workspace.id), eq(statuses.projectId, project.id)));
+    if (!status) return { ok: false, error: "That status is not in this project." };
+    resolved.statusId = status.id;
+  }
+
+  if (fields.data.assigneeUuid !== undefined) {
+    if (fields.data.assigneeUuid === null) resolved.assigneeMemberId = null;
+    else {
+      const [member] = await db
+        .select({ id: workspaceMembers.id })
+        .from(workspaceMembers)
+        .where(and(eq(workspaceMembers.uuid, fields.data.assigneeUuid), eq(workspaceMembers.workspaceId, workspace.id)));
+      if (!member) return { ok: false, error: "That person is not in this Workspace." };
+      resolved.assigneeMemberId = member.id;
+    }
+  }
+
+  if (!(await updateTask(workspace, project.id, ids.data.taskUuid, resolved))) return { ok: false, error: "That task no longer exists." };
+  revalidatePath(`/projects/${ids.data.projectUuid}`);
+  return { ok: true };
+}
+
+/** Removes a task (and its subtasks) from the project. */
+export async function deleteTaskAction(projectUuid: string, taskUuid: string): Promise<UpdateTaskResult> {
+  const ids = z.object({ projectUuid: z.uuid(), taskUuid: z.uuid() }).safeParse({ projectUuid, taskUuid });
+  if (!ids.success) return { ok: false, error: "That task is not valid." };
+  const user = await requireUser();
+  const found = await findProjectForUser(user, ids.data.projectUuid);
+  if (!found) return { ok: false, error: "That project is not available." };
+  if (!(await deleteTask(found.workspace, found.project.id, ids.data.taskUuid))) return { ok: false, error: "That task no longer exists." };
+  revalidatePath(`/projects/${ids.data.projectUuid}`);
+  return { ok: true };
 }

@@ -4,14 +4,21 @@ import { z } from "zod";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProjectHeader } from "@/features/projects/project-header";
 import { TaskList } from "@/features/tasks/task-list";
+import { TaskPanel } from "@/features/tasks/task-panel";
 import { VisitTracker } from "@/features/projects/visit-tracker";
 import { AppShell } from "@/features/shell/app-shell";
 import { requireUser } from "@/server/auth/session";
 import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
 import { listProjectStatuses, listProjectTasks } from "@/server/tasks/queries";
 
-async function ProjectPage({ params }: { params: Promise<{ projectId: string }> }) {
-  const { projectId } = await params;
+async function ProjectPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ projectId: string }>;
+  searchParams: Promise<{ task?: string }>;
+}) {
+  const [{ projectId }, { task: taskParam }] = await Promise.all([params, searchParams]);
   const parsed = z.uuid().safeParse(projectId);
   if (!parsed.success) notFound();
 
@@ -28,30 +35,52 @@ async function ProjectPage({ params }: { params: Promise<{ projectId: string }> 
   // "Today" is the UTC date for now; a per-user time zone comes with user settings.
   const today = new Date().toISOString().slice(0, 10);
   const closed = new Set(statuses.filter((s) => s.category === "done" || s.category === "canceled").map((s) => s.uuid));
+  const selectedTask = tasks.find((t) => t.uuid === taskParam) ?? null;
   const overdueCount = tasks.filter((t) => t.dueDate && t.dueDate < today && !closed.has(t.statusUuid)).length;
 
   return (
     <AppShell user={user} workspace={found.workspace} projectUuid={found.project.uuid}>
-      <ProjectHeader
-        project={found.project}
-        isFavorite={found.isFavorite}
-        members={members.map((m) => ({ id: m.uuid, name: m.name }))}
-        overdueCount={overdueCount}
-      />
-      {tasks.length === 0 ? (
-        <EmptyState title="No tasks yet" description="Tasks you add to this project will show up here." />
-      ) : (
-        <TaskList projectUuid={found.project.uuid} statuses={statuses} tasks={tasks} serverToday={today} />
-      )}
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          <ProjectHeader
+            project={found.project}
+            isFavorite={found.isFavorite}
+            members={members.map((m) => ({ id: m.uuid, name: m.name }))}
+            overdueCount={overdueCount}
+          />
+          {tasks.length === 0 ? (
+            <EmptyState title="No tasks yet" description="Tasks you add to this project will show up here." />
+          ) : (
+            <TaskList
+              projectUuid={found.project.uuid}
+              statuses={statuses}
+              tasks={tasks}
+              serverToday={today}
+              selectedTaskUuid={selectedTask?.uuid ?? null}
+            />
+          )}
+        </div>
+        {selectedTask && (
+          <TaskPanel
+            key={selectedTask.uuid}
+            projectUuid={found.project.uuid}
+            task={selectedTask}
+            statuses={statuses}
+            people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
+            serverToday={today}
+            closeHref={`/projects/${found.project.uuid}`}
+          />
+        )}
+      </div>
       <VisitTracker uuid={found.project.uuid} />
     </AppShell>
   );
 }
 
-export default function Page(props: { params: Promise<{ projectId: string }> }) {
+export default function Page(props: { params: Promise<{ projectId: string }>; searchParams: Promise<{ task?: string }> }) {
   return (
     <Suspense>
-      <ProjectPage params={props.params} />
+      <ProjectPage params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }
