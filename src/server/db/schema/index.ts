@@ -1,3 +1,9 @@
-// Tables are exported from here as they are added (see docs/data-model.md).
-// Each table lives in its own file in this folder and is re-exported below.
-export {};
+// Every table is re-exported from here (see docs/data-model.md). Add new table files below.
+export * from "./enums";
+export * from "./users";
+export * from "./workspaces";
+export * from "./projects";
+export * from "./sections";
+export * from "./statuses";
+export * from "./tasks";
+export * from "./labels";

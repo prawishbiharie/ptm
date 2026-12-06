@@ -1,0 +1,120 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  check,
+  doublePrecision,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
+import { archivable, idColumn, publicId, softDelete, timestamps } from "../columns";
+import { taskPriorityEnum } from "./enums";
+import { projects } from "./projects";
+import { sections } from "./sections";
+import { statuses } from "./statuses";
+import { workspaceIdColumn, workspaceMembers } from "./workspaces";
+
+/**
+ * Every task, including subtasks (a task with a parent). Subtasks are one level only:
+ * the composite foreign keys keep a subtask in its parent's project, and the
+ * `tasks_subtask_depth` trigger (see the migrations) rejects a parent that is itself a subtask.
+ * The human key shown to users is `<project key>-<number>`; the public id is `uuid`.
+ */
+export const tasks = pgTable(
+  "tasks",
+  {
+    ...idColumn,
+    ...publicId(),
+    workspaceId: workspaceIdColumn(),
+    projectId: bigint({ mode: "number" }).notNull(),
+    number: integer().notNull(),
+    parentTaskId: bigint({ mode: "number" }),
+    sectionId: bigint({ mode: "number" }),
+    statusId: bigint({ mode: "number" }).notNull(),
+    title: text().notNull(),
+    // Rich-text document (Tiptap JSON).
+    description: jsonb(),
+    priority: taskPriorityEnum().notNull().default("none"),
+    assigneeMemberId: bigint({ mode: "number" }),
+    dueAt: timestamp({ withTimezone: true }),
+    // False means a date-only due date (the time part of dueAt is not meaningful).
+    dueHasTime: boolean().notNull().default(false),
+    // Fractional position for manual ordering within a section or list.
+    position: doublePrecision().notNull(),
+    createdByMemberId: bigint({ mode: "number" }).notNull(),
+    completedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+    ...archivable,
+    ...softDelete,
+  },
+  (t) => [
+    unique("tasks_project_number_unique").on(t.projectId, t.number),
+    unique("tasks_id_workspace_unique").on(t.id, t.workspaceId),
+    unique("tasks_id_project_unique").on(t.id, t.projectId),
+    foreignKey({
+      name: "tasks_project_fk",
+      columns: [t.projectId, t.workspaceId],
+      foreignColumns: [projects.id, projects.workspaceId],
+    }),
+    foreignKey({
+      name: "tasks_parent_fk",
+      columns: [t.parentTaskId, t.projectId],
+      foreignColumns: [t.id, t.projectId],
+    }),
+    foreignKey({
+      name: "tasks_section_fk",
+      columns: [t.sectionId, t.projectId],
+      foreignColumns: [sections.id, sections.projectId],
+    }),
+    foreignKey({
+      name: "tasks_status_fk",
+      columns: [t.statusId, t.projectId],
+      foreignColumns: [statuses.id, statuses.projectId],
+    }),
+    foreignKey({
+      name: "tasks_assignee_fk",
+      columns: [t.assigneeMemberId, t.workspaceId],
+      foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
+    }),
+    foreignKey({
+      name: "tasks_created_by_fk",
+      columns: [t.createdByMemberId, t.workspaceId],
+      foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
+    }),
+    check("tasks_number_positive", sql`${t.number} >= 1`),
+    check("tasks_not_own_parent", sql`${t.parentTaskId} is null or ${t.parentTaskId} <> ${t.id}`),
+    check("tasks_due_time_needs_date", sql`not ${t.dueHasTime} or ${t.dueAt} is not null`),
+    index("tasks_project_status_idx").on(t.workspaceId, t.projectId, t.statusId),
+    index("tasks_assignee_due_idx").on(t.workspaceId, t.assigneeMemberId, t.dueAt),
+    index("tasks_parent_idx").on(t.parentTaskId),
+    index("tasks_section_idx").on(t.sectionId),
+  ],
+);
+
+/** Old `KEY-N` references of tasks that moved to another project; they keep redirecting to the task. */
+export const taskKeyAliases = pgTable(
+  "task_key_aliases",
+  {
+    ...idColumn,
+    workspaceId: workspaceIdColumn(),
+    key: text().notNull(),
+    number: integer().notNull(),
+    taskId: bigint({ mode: "number" }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("task_key_aliases_workspace_key_number_unique").on(t.workspaceId, t.key, t.number),
+    foreignKey({
+      name: "task_key_aliases_task_fk",
+      columns: [t.taskId, t.workspaceId],
+      foreignColumns: [tasks.id, tasks.workspaceId],
+    }),
+    index("task_key_aliases_task_idx").on(t.taskId),
+  ],
+);
