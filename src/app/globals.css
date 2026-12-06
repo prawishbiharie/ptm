@@ -55,6 +55,9 @@
   color-scheme: dark;
 }
 
+/* Variant for styling when the user has hidden the sidebar (the attribute is set before first paint, see layout.tsx). */
+@custom-variant sidebar-closed (html[data-sidebar="closed"] &);
+
 @theme inline {
   --color-s0: var(--surface-0);
   --color-s1: var(--surface-1);
