@@ -17,7 +17,10 @@ import { createTaskAction } from "./actions";
 /** Where a task opened from a Board column should land: that project, in that status. */
 export type QuickAddTarget = { projectUuid: string; statusUuid: string; statusName: string };
 
-const QuickAddContext = createContext<{ open: (target?: QuickAddTarget) => void } | null>(null);
+/** What to open the box with: a column's project and status, and/or some text already typed. */
+export type QuickAddOptions = { target?: QuickAddTarget; text?: string };
+
+const QuickAddContext = createContext<{ open: (options?: QuickAddOptions) => void } | null>(null);
 
 /** Opens the quick-add box from anywhere inside the app shell. */
 export function useQuickAdd() {
@@ -50,12 +53,17 @@ export function QuickAddProvider({
   const [isOpen, setIsOpen] = useState(false);
   const [today, setToday] = useState("");
   const [target, setTarget] = useState<QuickAddTarget | null>(null);
+  const [initialText, setInitialText] = useState("");
+  // Each opening gets a fresh dialog, so the text it starts with is simply its initial state.
+  const [session, setSession] = useState(0);
 
   const value = useMemo(
     () => ({
-      open: (next?: QuickAddTarget) => {
+      open: (options?: QuickAddOptions) => {
         setToday(localToday());
-        setTarget(next ?? null);
+        setTarget(options?.target ?? null);
+        setInitialText(options?.text ?? "");
+        setSession((n) => n + 1);
         setIsOpen(true);
       },
     }),
@@ -78,6 +86,8 @@ export function QuickAddProvider({
     <QuickAddContext.Provider value={value}>
       {children}
       <QuickAddDialog
+        key={session}
+        initialText={initialText}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         projects={projects}
@@ -103,6 +113,7 @@ export function NewTaskButton() {
 }
 
 function QuickAddDialog({
+  initialText,
   isOpen,
   onOpenChange,
   projects,
@@ -111,6 +122,7 @@ function QuickAddDialog({
   today,
   target,
 }: {
+  initialText: string;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   projects: QuickAddProject[];
@@ -119,7 +131,7 @@ function QuickAddDialog({
   today: string;
   target: QuickAddTarget | null;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
