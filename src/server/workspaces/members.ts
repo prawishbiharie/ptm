@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
-import { tasks, users, workspaceMembers } from "@/server/db/schema";
+import { tasks, users, workspaceMembers, workspaces } from "@/server/db/schema";
 import { canChangeMember, rolesAssignableBy, type WorkspaceRole } from "@/lib/roles";
 import { recordWorkspaceActivity } from "@/server/activity/log";
 import type { WorkspaceContext } from "./context";
@@ -51,6 +51,39 @@ export async function changeMemberRole(ws: WorkspaceContext, memberUuid: string,
     await recordWorkspaceActivity(tx, ws, "member.role_changed", { member: target.name, from: target.role, to: role });
   });
   return { ok: true };
+}
+
+/**
+ * The Owner hands the Workspace to another member and becomes an Admin. A Workspace has exactly one
+ * Owner, so the old Owner is demoted before the new one is promoted, inside one transaction. The
+ * Workspace row is locked first so two transfers at once cannot both succeed, and the caller's
+ * role is read again here rather than trusted from the request.
+ */
+export async function transferOwnership(ws: WorkspaceContext, memberUuid: string): Promise<MemberResult> {
+  return db.transaction(async (tx) => {
+    await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, ws.id)).for("update");
+
+    const [actor] = await tx
+      .select({ role: workspaceMembers.role, name: users.name })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(and(eq(workspaceMembers.id, ws.memberId), eq(workspaceMembers.workspaceId, ws.id), isNull(workspaceMembers.removedAt)));
+    if (!actor || actor.role !== "owner") return { ok: false, error: "Only the Owner can transfer ownership." } as const;
+
+    const [target] = await tx
+      .select({ id: workspaceMembers.id, role: workspaceMembers.role, name: users.name })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(and(eq(workspaceMembers.uuid, memberUuid), eq(workspaceMembers.workspaceId, ws.id), isNull(workspaceMembers.removedAt)));
+    if (!target) return { ok: false, error: "That person is not in this Workspace." } as const;
+    if (target.id === ws.memberId) return { ok: false, error: "You are already the Owner." } as const;
+    if (target.role === "guest") return { ok: false, error: "A Guest cannot own the Workspace." } as const;
+
+    await tx.update(workspaceMembers).set({ role: "admin" }).where(eq(workspaceMembers.id, ws.memberId));
+    await tx.update(workspaceMembers).set({ role: "owner" }).where(eq(workspaceMembers.id, target.id));
+    await recordWorkspaceActivity(tx, ws, "workspace.ownership_transferred", { from: actor.name, to: target.name });
+    return { ok: true } as const;
+  });
 }
 
 /**
