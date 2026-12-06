@@ -18,6 +18,7 @@ const newTaskSchema = z.object({
   priority: z.enum(priorities).default("none"),
   dueDate: z.iso.date().nullable().default(null),
   assigneeUuid: z.uuid().nullable().default(null),
+  statusUuid: z.uuid().nullable().default(null),
 });
 
 export type CreateTaskResult = { ok: true; key: string } | { ok: false; error: string };
@@ -26,7 +27,7 @@ export type CreateTaskResult = { ok: true; key: string } | { ok: false; error: s
 export async function createTaskAction(input: z.input<typeof newTaskSchema>): Promise<CreateTaskResult> {
   const parsed = newTaskSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Enter a task title." };
-  const { projectUuid, title, priority, dueDate, assigneeUuid } = parsed.data;
+  const { projectUuid, title, priority, dueDate, assigneeUuid, statusUuid } = parsed.data;
 
   const user = await requireUser();
   const found = await findProjectForUser(user, projectUuid);
@@ -42,7 +43,17 @@ export async function createTaskAction(input: z.input<typeof newTaskSchema>): Pr
     assigneeMemberId = member.id;
   }
 
-  const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, assigneeMemberId });
+  let statusId: number | undefined;
+  if (statusUuid) {
+    const [status] = await db
+      .select({ id: statuses.id })
+      .from(statuses)
+      .where(and(eq(statuses.uuid, statusUuid), eq(statuses.projectId, found.project.id), eq(statuses.workspaceId, found.workspace.id)));
+    if (!status) return { ok: false, error: "That status is not in this project." };
+    statusId = status.id;
+  }
+
+  const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, assigneeMemberId, statusId });
   revalidatePath(`/projects/${projectUuid}`);
   return { ok: true, key: `${found.project.key}-${task.number}` };
 }

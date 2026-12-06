@@ -14,7 +14,10 @@ import { parseQuickAdd, type QuickAddPerson, type QuickAddProject } from "@/lib/
 import { priorityLabel } from "@/lib/task-fields";
 import { createTaskAction } from "./actions";
 
-const QuickAddContext = createContext<{ open: () => void } | null>(null);
+/** Where a task opened from a Board column should land: that project, in that status. */
+export type QuickAddTarget = { projectUuid: string; statusUuid: string; statusName: string };
+
+const QuickAddContext = createContext<{ open: (target?: QuickAddTarget) => void } | null>(null);
 
 /** Opens the quick-add box from anywhere inside the app shell. */
 export function useQuickAdd() {
@@ -46,11 +49,13 @@ export function QuickAddProvider({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [today, setToday] = useState("");
+  const [target, setTarget] = useState<QuickAddTarget | null>(null);
 
   const value = useMemo(
     () => ({
-      open: () => {
+      open: (next?: QuickAddTarget) => {
         setToday(localToday());
+        setTarget(next ?? null);
         setIsOpen(true);
       },
     }),
@@ -79,6 +84,7 @@ export function QuickAddProvider({
         people={people}
         defaultProjectUuid={defaultProjectUuid}
         today={today}
+        target={target}
       />
     </QuickAddContext.Provider>
   );
@@ -88,7 +94,7 @@ export function QuickAddProvider({
 export function NewTaskButton() {
   const { open } = useQuickAdd();
   return (
-    <Button variant="primary" size="lg" onClick={open} className="w-full justify-start">
+    <Button variant="primary" size="lg" onClick={() => open()} className="w-full justify-start">
       <Plus size={16} strokeWidth={2} aria-hidden="true" />
       <span className="flex-1 text-left">New task</span>
       <kbd className="font-mono text-[11px] opacity-80">C</kbd>
@@ -103,6 +109,7 @@ function QuickAddDialog({
   people,
   defaultProjectUuid,
   today,
+  target,
 }: {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
@@ -110,14 +117,17 @@ function QuickAddDialog({
   people: QuickAddPerson[];
   defaultProjectUuid: string | null;
   today: string;
+  target: QuickAddTarget | null;
 }) {
   const [text, setText] = useState("");
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   const parsed = useMemo(() => parseQuickAdd(text, { projects, people, today: today || "1970-01-01" }), [text, projects, people, today]);
-  const fallback = projects.find((p) => p.uuid === defaultProjectUuid) ?? projects.find((p) => p.key === "GEN") ?? projects[0];
+  const fallback = projects.find((p) => p.uuid === target?.projectUuid) ?? projects.find((p) => p.uuid === defaultProjectUuid) ?? projects.find((p) => p.key === "GEN") ?? projects[0];
   const project = parsed.project ?? fallback;
+  // The column's status only applies while the task still goes to that column's project (`#other` overrides it).
+  const status = target && project?.uuid === target.projectUuid ? target : null;
 
   function submit(keepOpen: boolean) {
     if (pending) return;
@@ -131,6 +141,7 @@ function QuickAddDialog({
         priority: parsed.priority ?? "none",
         dueDate: parsed.dueDate,
         assigneeUuid: parsed.assignee?.uuid ?? null,
+        statusUuid: status?.statusUuid ?? null,
       });
       if (!result.ok) return setMessage({ kind: "error", text: result.error });
       setText("");
@@ -186,6 +197,7 @@ function QuickAddDialog({
                   {project.name}
                 </Chip>
               )}
+              {status && <Chip>{status.statusName}</Chip>}
               {parsed.priority && (
                 <Chip>
                   <PriorityFlag priority={parsed.priority} variant="full" />
