@@ -9,8 +9,10 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
+import type { CommentRow } from "@/server/comments/queries";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
 import { deleteTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
+import { CommentsSection } from "./comments-section";
 import { DescriptionField } from "./description-field";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { SubtasksSection } from "./subtasks-section";
@@ -31,6 +33,9 @@ export function TaskPanel({
   task,
   description,
   subtasks,
+  comments,
+  currentMemberUuid,
+  canModerate,
   parent,
   taskHrefBase,
   statuses,
@@ -43,6 +48,11 @@ export function TaskPanel({
   description: RichText | null;
   /** This task's subtasks (always empty for a subtask itself). */
   subtasks: TaskRow[];
+  comments: CommentRow[];
+  /** The signed-in member, to tell which comments are theirs. */
+  currentMemberUuid: string;
+  /** Owners and Admins may delete anyone's comment. */
+  canModerate: boolean;
   /** The parent task when this is a subtask. */
   parent: { uuid: string; key: string; title: string } | null;
   /** The panel link of a task is this followed by its id. */
@@ -202,6 +212,15 @@ export function TaskPanel({
         <p role="status" className="mt-3 min-h-4 text-xs text-danger-text">
           {error}
         </p>
+
+        <CommentsSection
+          projectUuid={projectUuid}
+          taskUuid={task.uuid}
+          comments={comments}
+          people={people}
+          currentMemberUuid={currentMemberUuid}
+          canModerate={canModerate}
+        />
       </div>
 
       <OpenSubtasksDialog

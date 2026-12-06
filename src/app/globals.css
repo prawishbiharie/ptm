@@ -193,3 +193,12 @@
   border: 0;
   border-top: 1px solid var(--line-strong);
 }
+
+/* An @mention inside rich text: a quiet accent chip. */
+.rich-text [data-type="mention"] {
+  border-radius: 6px;
+  background: var(--accent-tint);
+  padding: 0.05rem 0.3rem;
+  color: var(--accent-text);
+  font-weight: 500;
+}
