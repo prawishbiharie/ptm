@@ -9,9 +9,11 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
+import type { ActivityRow } from "@/server/activity/log";
 import type { CommentRow } from "@/server/comments/queries";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
 import { deleteTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
+import { ActivitySection } from "./activity-section";
 import { CommentsSection } from "./comments-section";
 import { DescriptionField } from "./description-field";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
@@ -34,6 +36,7 @@ export function TaskPanel({
   description,
   subtasks,
   comments,
+  activity,
   currentMemberUuid,
   canModerate,
   parent,
@@ -49,6 +52,7 @@ export function TaskPanel({
   /** This task's subtasks (always empty for a subtask itself). */
   subtasks: TaskRow[];
   comments: CommentRow[];
+  activity: ActivityRow[];
   /** The signed-in member, to tell which comments are theirs. */
   currentMemberUuid: string;
   /** Owners and Admins may delete anyone's comment. */
@@ -221,6 +225,8 @@ export function TaskPanel({
           currentMemberUuid={currentMemberUuid}
           canModerate={canModerate}
         />
+
+        <ActivitySection activity={activity} />
       </div>
 
       <OpenSubtasksDialog

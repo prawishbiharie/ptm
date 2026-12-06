@@ -9,6 +9,7 @@ import { TaskPanel } from "@/features/tasks/task-panel";
 import { VisitTracker } from "@/features/projects/visit-tracker";
 import { AppShell } from "@/features/shell/app-shell";
 import { requireUser } from "@/server/auth/session";
+import { listTaskActivity } from "@/server/activity/log";
 import { listTaskComments } from "@/server/comments/queries";
 import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
 import { getTaskDescription, listProjectStatuses, listProjectSubtasks, listProjectTasks } from "@/server/tasks/queries";
@@ -31,13 +32,14 @@ async function ProjectPage({
 
   // The description is only needed for the task whose panel is open.
   const openTaskUuid = z.uuid().safeParse(taskParam);
-  const [members, statuses, tasks, subtasks, description, comments] = await Promise.all([
+  const [members, statuses, tasks, subtasks, description, comments, activity] = await Promise.all([
     listWorkspaceMembers(found.workspace),
     listProjectStatuses(found.workspace, found.project.id),
     listProjectTasks(found.workspace, found.project),
     listProjectSubtasks(found.workspace, found.project),
     openTaskUuid.success ? getTaskDescription(found.workspace, found.project.id, openTaskUuid.data) : null,
     openTaskUuid.success ? listTaskComments(found.workspace, found.project.id, openTaskUuid.data) : [],
+    openTaskUuid.success ? listTaskActivity(found.workspace, found.project.id, openTaskUuid.data) : [],
   ]);
 
   // "Today" is the UTC date for now; a per-user time zone comes with user settings.
@@ -88,6 +90,7 @@ async function ProjectPage({
             task={selectedTask}
             description={description}
             comments={comments}
+            activity={activity}
             currentMemberUuid={found.workspace.memberUuid}
             canModerate={found.workspace.role === "owner" || found.workspace.role === "admin"}
             subtasks={subtasks.filter((t) => t.parentUuid === selectedTask.uuid)}

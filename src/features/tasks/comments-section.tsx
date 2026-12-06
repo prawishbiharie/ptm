@@ -7,19 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { RichText } from "@/lib/rich-text";
+import { timeAgo } from "@/lib/time-ago";
 import type { CommentRow } from "@/server/comments/queries";
 import { addCommentAction, deleteCommentAction, editCommentAction } from "./comment-actions";
 import { CommentBody, CommentComposer } from "./comment-editor";
 import type { Person } from "./task-property-pills";
-
-/** "just now", "5 min ago", "3 h ago", or the date for anything older than a day. */
-function ago(iso: string): string {
-  const seconds = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return "just now";
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
 
 /**
  * The "Comments" block of the task panel: the conversation oldest first, then a box to add to it.
@@ -82,7 +74,7 @@ export function CommentsSection({
                   <div className="flex items-center gap-2">
                     <span className="truncate text-[13px] font-medium text-fg">{comment.author.name}</span>
                     <time dateTime={comment.createdAt} suppressHydrationWarning className="flex-none text-xs text-fg-3">
-                      {ago(comment.createdAt)}
+                      {timeAgo(comment.createdAt)}
                     </time>
                     {comment.editedAt && <span className="text-xs text-fg-3">edited</span>}
                     {(mine || canModerate) && (

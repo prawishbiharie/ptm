@@ -1,7 +1,8 @@
 import "server-only";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/server/db";
-import { statuses, tasks } from "@/server/db/schema";
+import { statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
+import { recordDescriptionEdit, recordStatusChange, recordTaskActivity } from "@/server/activity/log";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
@@ -26,7 +27,15 @@ export type TaskPatch = {
 export async function updateTask(ws: WorkspaceContext, projectId: number, taskUuid: string, patch: TaskPatch) {
   return db.transaction(async (tx) => {
     const [task] = await tx
-      .select({ id: tasks.id, completedAt: tasks.completedAt })
+      .select({
+        id: tasks.id,
+        completedAt: tasks.completedAt,
+        title: tasks.title,
+        priority: tasks.priority,
+        dueAt: tasks.dueAt,
+        statusId: tasks.statusId,
+        assigneeMemberId: tasks.assigneeMemberId,
+      })
       .from(tasks)
       .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
     if (!task) return false;
@@ -51,6 +60,27 @@ export async function updateTask(ws: WorkspaceContext, projectId: number, taskUu
     }
 
     if (Object.keys(set).length > 0) await tx.update(tasks).set(set).where(eq(tasks.id, task.id));
+
+    // History: one entry for each field that really changed.
+    const day = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
+    if (patch.title !== undefined && patch.title !== task.title) {
+      await recordTaskActivity(tx, ws, task.id, "task.title_changed", { from: task.title, to: patch.title });
+    }
+    if (patch.statusId !== undefined) await recordStatusChange(tx, ws, task.id, task.statusId, patch.statusId);
+    if (patch.assigneeMemberId !== undefined && patch.assigneeMemberId !== task.assigneeMemberId) {
+      const names = await memberNames(tx, ws, [task.assigneeMemberId, patch.assigneeMemberId]);
+      await recordTaskActivity(tx, ws, task.id, "task.assignee_changed", {
+        from: task.assigneeMemberId ? (names.get(task.assigneeMemberId) ?? null) : null,
+        to: patch.assigneeMemberId ? (names.get(patch.assigneeMemberId) ?? null) : null,
+      });
+    }
+    if (patch.dueDate !== undefined && patch.dueDate !== day(task.dueAt)) {
+      await recordTaskActivity(tx, ws, task.id, "task.due_changed", { from: day(task.dueAt), to: patch.dueDate });
+    }
+    if (patch.priority !== undefined && patch.priority !== task.priority) {
+      await recordTaskActivity(tx, ws, task.id, "task.priority_changed", { from: task.priority, to: patch.priority });
+    }
+    if (patch.description !== undefined) await recordDescriptionEdit(tx, ws, task.id);
     return true;
   });
 }
@@ -64,10 +94,23 @@ export async function deleteTask(ws: WorkspaceContext, projectId: number, taskUu
       .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
     if (!task) return false;
 
+    await recordTaskActivity(tx, ws, task.id, "task.deleted");
     await tx
       .update(tasks)
       .set({ deletedAt: new Date() })
       .where(and(eq(tasks.workspaceId, ws.id), isNull(tasks.deletedAt), or(eq(tasks.id, task.id), eq(tasks.parentTaskId, task.id))));
     return true;
   });
+}
+
+/** Display names of workspace members by internal id (ids that are null are skipped). */
+async function memberNames(tx: Pick<typeof db, "select">, ws: WorkspaceContext, ids: (number | null)[]) {
+  const wanted = ids.filter((id): id is number => id !== null);
+  if (wanted.length === 0) return new Map<number, string>();
+  const rows = await tx
+    .select({ id: workspaceMembers.id, name: users.name })
+    .from(workspaceMembers)
+    .innerJoin(users, eq(users.id, workspaceMembers.userId))
+    .where(and(eq(workspaceMembers.workspaceId, ws.id), inArray(workspaceMembers.id, wanted)));
+  return new Map(rows.map((r) => [r.id, r.name]));
 }

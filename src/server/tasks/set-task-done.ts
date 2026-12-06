@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
+import { recordStatusChange } from "@/server/activity/log";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 /**
@@ -12,7 +13,7 @@ import type { WorkspaceContext } from "@/server/workspaces/context";
 export async function setTaskDone(ws: WorkspaceContext, projectId: number, taskUuid: string, done: boolean) {
   return db.transaction(async (tx) => {
     const [task] = await tx
-      .select({ id: tasks.id, projectId: tasks.projectId })
+      .select({ id: tasks.id, projectId: tasks.projectId, statusId: tasks.statusId })
       .from(tasks)
       .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
     if (!task) return false;
@@ -35,6 +36,7 @@ export async function setTaskDone(ws: WorkspaceContext, projectId: number, taskU
       .update(tasks)
       .set({ statusId: target.id, completedAt: done ? new Date() : null })
       .where(eq(tasks.id, task.id));
+    await recordStatusChange(tx, ws, task.id, task.statusId, target.id);
     return true;
   });
 }
