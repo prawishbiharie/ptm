@@ -8,6 +8,7 @@ import { statuses, workspaceMembers } from "@/server/db/schema";
 import { requireUser } from "@/server/auth/session";
 import { findProjectForUser } from "@/server/projects/queries";
 import { createTask } from "@/server/tasks/create-task";
+import { moveTask } from "@/server/tasks/move-task";
 import { setTaskDone } from "@/server/tasks/set-task-done";
 import { deleteTask, updateTask, type TaskPatch } from "@/server/tasks/update-task";
 import { priorities } from "@/lib/task-fields";
@@ -124,6 +125,37 @@ export async function updateTaskAction(
 
   if (!(await updateTask(workspace, project.id, ids.data.taskUuid, resolved))) return { ok: false, error: "That task no longer exists." };
   revalidatePath(`/projects/${ids.data.projectUuid}`);
+  return { ok: true };
+}
+
+/** Moves a task into a status column, above `beforeTaskUuid` (or at the end when that is null). */
+export async function moveTaskAction(
+  projectUuid: string,
+  taskUuid: string,
+  target: { statusUuid: string; beforeTaskUuid: string | null },
+): Promise<UpdateTaskResult> {
+  const parsed = z
+    .object({ projectUuid: z.uuid(), taskUuid: z.uuid(), statusUuid: z.uuid(), beforeTaskUuid: z.uuid().nullable() })
+    .safeParse({ projectUuid, taskUuid, ...target });
+  if (!parsed.success) return { ok: false, error: "That move is not valid." };
+
+  const user = await requireUser();
+  const found = await findProjectForUser(user, parsed.data.projectUuid);
+  if (!found) return { ok: false, error: "That project is not available." };
+  const { workspace, project } = found;
+
+  const [status] = await db
+    .select({ id: statuses.id })
+    .from(statuses)
+    .where(and(eq(statuses.uuid, parsed.data.statusUuid), eq(statuses.workspaceId, workspace.id), eq(statuses.projectId, project.id)));
+  if (!status) return { ok: false, error: "That status is not in this project." };
+
+  const moved = await moveTask(workspace, project.id, parsed.data.taskUuid, {
+    statusId: status.id,
+    beforeTaskUuid: parsed.data.beforeTaskUuid,
+  });
+  if (!moved) return { ok: false, error: "That task no longer exists." };
+  revalidatePath(`/projects/${parsed.data.projectUuid}`);
   return { ok: true };
 }
 

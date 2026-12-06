@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import {
@@ -17,6 +17,7 @@ import {
   type Announcements,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragStartEvent,
   type KeyboardCoordinateGetter,
   type UniqueIdentifier,
@@ -24,12 +25,52 @@ import {
 import { StatusPill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
-import { updateTaskAction } from "./actions";
+import { moveTaskAction } from "./actions";
 import { BoardCard } from "./board-card";
 import { useQuickAdd } from "./quick-add";
 import { useToday } from "./use-today";
 
-type Change = { taskUuid: string; statusUuid: string };
+/** A task moves into a status column, right above `beforeUuid` or at the end when that is null. */
+type Change = { taskUuid: string; statusUuid: string; beforeUuid: string | null };
+
+/** Where a dragged card would land: the column, the card it goes above, and its place for announcements. */
+type Drop = { statusUuid: string; beforeUuid: string | null; place: number; total: number };
+
+/** The vertical spot the drag is at: the pointer when dragging with a mouse, else the dragged card's center. */
+function dragY(event: DragMoveEvent | DragEndEvent): number | null {
+  const start = event.activatorEvent;
+  if ("clientY" in start && typeof start.clientY === "number") return start.clientY + event.delta.y;
+  const rect = event.active.rect.current.translated;
+  return rect ? rect.top + rect.height / 2 : null;
+}
+
+/** The cards of a column as they are on screen right now, without the one being dragged. */
+function columnCards(column: ParentNode, activeId: UniqueIdentifier | null) {
+  return [...column.querySelectorAll<HTMLElement>("[data-task-uuid]")].filter((el) => el.dataset.taskUuid !== String(activeId));
+}
+
+const middleOf = (el: HTMLElement) => {
+  const rect = el.getBoundingClientRect();
+  return rect.top + rect.height / 2;
+};
+
+/** Finds the column under the drag and the first card whose middle is below the drag spot: the card goes above it. */
+function dropFor(event: DragMoveEvent | DragEndEvent): Drop | null {
+  const y = dragY(event);
+  if (!event.over || y === null) return null;
+  const column = document.querySelector<HTMLElement>(`[data-status-uuid="${event.over.id}"]`);
+  if (!column) return null;
+
+  const cards = columnCards(column, event.active.id);
+  const next = cards.findIndex((card) => middleOf(card) > y);
+  const index = next === -1 ? cards.length : next;
+  return {
+    statusUuid: String(event.over.id),
+    beforeUuid: next === -1 ? null : (cards[next].dataset.taskUuid ?? null),
+    place: index + 1,
+    total: cards.length + 1,
+  };
+}
 
 /** The pointer decides which column a card is over; with the keyboard there is no pointer, so use overlap. */
 const detectCollision: CollisionDetection = (args) => {
@@ -37,23 +78,40 @@ const detectCollision: CollisionDetection = (args) => {
   return underPointer.length > 0 ? underPointer : rectIntersection(args);
 };
 
-/** Left and right arrows jump a picked-up card to the neighboring column; up and down do nothing. */
-const moveBetweenColumns: KeyboardCoordinateGetter = (event, { context: { droppableRects, droppableContainers, collisionRect } }) => {
-  if (!collisionRect || (event.code !== "ArrowRight" && event.code !== "ArrowLeft")) return undefined;
+/**
+ * Left and right arrows jump a picked-up card to the neighboring column; up and down move it past
+ * the next card in its column. The drop spot follows from where the card ends up, as with a mouse.
+ */
+const moveOnBoard: KeyboardCoordinateGetter = (event, { active, context: { droppableRects, droppableContainers, collisionRect } }) => {
+  const horizontal = event.code === "ArrowRight" || event.code === "ArrowLeft";
+  const vertical = event.code === "ArrowDown" || event.code === "ArrowUp";
+  if (!collisionRect || (!horizontal && !vertical)) return undefined;
   event.preventDefault();
 
   const columns = droppableContainers
     .getEnabled()
-    .map((container) => ({ rect: droppableRects.get(container.id) }))
-    .filter((column): column is { rect: NonNullable<typeof column.rect> } => !!column.rect)
+    .map((container) => ({ rect: droppableRects.get(container.id), node: container.node.current }))
+    .filter((column): column is { rect: NonNullable<typeof column.rect>; node: HTMLElement } => !!column.rect && !!column.node)
     .sort((a, b) => a.rect.left - b.rect.left);
 
   const centerX = collisionRect.left + collisionRect.width / 2;
   const current = columns.findIndex((column) => centerX >= column.rect.left && centerX <= column.rect.right);
-  const target = columns[current + (event.code === "ArrowRight" ? 1 : -1)];
-  if (!target) return undefined;
 
-  return { x: target.rect.left + (target.rect.width - collisionRect.width) / 2, y: collisionRect.top };
+  if (horizontal) {
+    const target = columns[current + (event.code === "ArrowRight" ? 1 : -1)];
+    if (!target) return undefined;
+    return { x: target.rect.left + (target.rect.width - collisionRect.width) / 2, y: collisionRect.top };
+  }
+
+  const column = columns[current];
+  if (!column) return undefined;
+  const centerY = collisionRect.top + collisionRect.height / 2;
+  const middles = columnCards(column.node, active).map(middleOf);
+  // Land just past the middle of the neighboring card, which puts the dragged card on its far side.
+  const down = event.code === "ArrowDown";
+  const middle = down ? middles.find((m) => m > centerY + 1) : middles.findLast((m) => m < centerY - 1);
+  if (middle === undefined) return undefined;
+  return { x: collisionRect.left, y: middle + (down ? 1 : -1) - collisionRect.height / 2 };
 };
 
 /**
@@ -77,11 +135,18 @@ export function TaskBoard({
 }) {
   const today = useToday(serverToday);
   const [, startTransition] = useTransition();
-  const [shown, applyChange] = useOptimistic(tasks, (current, change: Change) =>
-    current.map((t) => (t.uuid === change.taskUuid ? { ...t, statusUuid: change.statusUuid } : t)),
-  );
+  const [shown, applyChange] = useOptimistic(tasks, (current, change: Change) => {
+    const moved = current.find((t) => t.uuid === change.taskUuid);
+    if (!moved) return current;
+    const rest = current.filter((t) => t !== moved);
+    const at = change.beforeUuid ? rest.findIndex((t) => t.uuid === change.beforeUuid) : -1;
+    return rest.toSpliced(at === -1 ? rest.length : at, 0, { ...moved, statusUuid: change.statusUuid });
+  });
   const [activeUuid, setActiveUuid] = useState<UniqueIdentifier | null>(null);
+  const [drop, setDrop] = useState<Drop | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const dropRef = useRef<Drop | null>(null);
+  const [moveText, setMoveText] = useState("");
 
   const sensors = useSensors(
     // A small distance keeps a plain click a click (it opens the card) instead of starting a drag.
@@ -89,7 +154,7 @@ export function TaskBoard({
     // Space starts and ends a drag, so Enter stays free to open the card.
     useSensor(KeyboardSensor, {
       keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] },
-      coordinateGetter: moveBetweenColumns,
+      coordinateGetter: moveOnBoard,
     }),
   );
 
@@ -101,28 +166,53 @@ export function TaskBoard({
   function onDragStart(event: DragStartEvent) {
     setActiveUuid(event.active.id);
     setError(null);
+    dropRef.current = null;
+    setMoveText("");
+  }
+
+  function onDragMove(event: DragMoveEvent) {
+    const next = dropFor(event);
+    dropRef.current = next;
+    setMoveText(next ? `${taskOf(event.active.id)?.title ?? "Task"}, position ${next.place} of ${next.total} in ${nameOf(next.statusUuid)}.` : "");
+    setDrop((prev) =>
+      prev?.statusUuid === next?.statusUuid && prev?.beforeUuid === next?.beforeUuid && prev?.place === next?.place ? prev : next,
+    );
   }
 
   function onDragEnd(event: DragEndEvent) {
     setActiveUuid(null);
+    setDrop(null);
+    setMoveText("");
     const task = taskOf(event.active.id);
-    const target = event.over ? String(event.over.id) : null;
-    if (!task || !target || target === task.statusUuid || !statusOf.has(target)) return;
+    const target = dropFor(event);
+    if (!task || !target || !statusOf.has(target.statusUuid)) return;
+
+    // Dropping a card back where it already is changes nothing.
+    const column = shown.filter((t) => t.statusUuid === target.statusUuid);
+    const at = column.indexOf(task);
+    const nextSibling = at === -1 ? undefined : (column[at + 1]?.uuid ?? null);
+    if (nextSibling !== undefined && nextSibling === target.beforeUuid) return;
 
     startTransition(async () => {
-      applyChange({ taskUuid: task.uuid, statusUuid: target });
-      const result = await updateTaskAction(projectUuid, task.uuid, { statusUuid: target });
+      applyChange({ taskUuid: task.uuid, statusUuid: target.statusUuid, beforeUuid: target.beforeUuid });
+      const result = await moveTaskAction(projectUuid, task.uuid, { statusUuid: target.statusUuid, beforeTaskUuid: target.beforeUuid });
       if (!result.ok) setError(result.error);
     });
   }
 
-  // Screen readers get task and column names, never ids.
+  // Screen readers get task and column names, never ids. Moves are read out by the live region below.
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${taskOf(active.id)?.title ?? "task"}.`,
-    onDragOver: ({ active, over }) =>
-      over ? `${taskOf(active.id)?.title ?? "Task"} is over ${nameOf(over.id)}.` : `${taskOf(active.id)?.title ?? "Task"} is not over a column.`,
-    onDragEnd: ({ active, over }) =>
-      over ? `Dropped ${taskOf(active.id)?.title ?? "task"} in ${nameOf(over.id)}.` : `${taskOf(active.id)?.title ?? "Task"} was dropped.`,
+    onDragOver: () => undefined,
+    onDragEnd: ({ active, over }) => {
+      const title = taskOf(active.id)?.title ?? "Task";
+      if (!over) return `${title} was dropped.`;
+      // The place from the last move is only trusted when it is in the column the drop landed in.
+      const place = dropRef.current?.statusUuid === String(over.id) ? dropRef.current : null;
+      return place
+        ? `Dropped ${title}, position ${place.place} of ${place.total} in ${nameOf(over.id)}.`
+        : `Dropped ${title} in ${nameOf(over.id)}.`;
+    },
     onDragCancel: ({ active }) => `Cancelled. ${taskOf(active.id)?.title ?? "Task"} was not moved.`,
   };
 
@@ -131,25 +221,39 @@ export function TaskBoard({
       sensors={sensors}
       collisionDetection={detectCollision}
       onDragStart={onDragStart}
+      onDragMove={onDragMove}
+      // Entering another column reports the new column here, a step before the next move event does.
+      onDragOver={onDragMove}
       onDragEnd={onDragEnd}
-      onDragCancel={() => setActiveUuid(null)}
+      onDragCancel={() => {
+        setActiveUuid(null);
+        setDrop(null);
+        setMoveText("");
+      }}
       accessibility={{
         announcements,
         screenReaderInstructions: {
           draggable:
-            "To pick up a task, press Space. Use the left and right arrow keys to move it between columns, then press Space to drop it or Escape to cancel. Press Enter to open the task.",
+            "To pick up a task, press Space. Use the left and right arrow keys to move it between columns and the up and down arrow keys to move it within a column, then press Space to drop it or Escape to cancel. Press Enter to open the task.",
         },
       }}
     >
       <p role="status" className="px-8 pt-2 text-xs text-danger-text empty:hidden">
         {error}
       </p>
+      <p role="status" aria-live="polite" className="sr-only">
+        {moveText}
+      </p>
       <div className="flex min-h-0 flex-1 items-start gap-4 overflow-x-auto px-8 pt-4 pb-8 @max-[600px]:px-4">
-        {statuses.map((status) => (
-          <Column key={status.uuid} projectUuid={projectUuid} status={status} count={shown.filter((t) => t.statusUuid === status.uuid).length}>
-            {shown
-              .filter((t) => t.statusUuid === status.uuid)
-              .map((task) => (
+        {statuses.map((status) => {
+          const inColumn = shown.filter((t) => t.statusUuid === status.uuid);
+          // The line shows where the dragged card would land: above one card, or below the last other card.
+          const others = inColumn.filter((t) => t.uuid !== activeUuid);
+          const landing = drop?.statusUuid === status.uuid ? drop : null;
+          const lineAfter = landing && landing.beforeUuid === null ? (others.at(-1)?.uuid ?? null) : null;
+          return (
+            <Column key={status.uuid} projectUuid={projectUuid} status={status} count={inColumn.length}>
+              {inColumn.map((task) => (
                 <DraggableCard
                   key={task.uuid}
                   task={task}
@@ -157,10 +261,12 @@ export function TaskBoard({
                   today={today}
                   href={`/projects/${projectUuid}?view=board&task=${task.uuid}`}
                   selected={task.uuid === selectedTaskUuid}
+                  line={landing?.beforeUuid === task.uuid ? "above" : lineAfter === task.uuid ? "below" : null}
                 />
               ))}
-          </Column>
-        ))}
+            </Column>
+          );
+        })}
       </div>
       <DragOverlay dropAnimation={null}>
         {activeTask && (
@@ -187,6 +293,7 @@ function Column({
   return (
     <section
       ref={setNodeRef}
+      data-status-uuid={status.uuid}
       aria-label={`${status.name}, ${count} ${count === 1 ? "task" : "tasks"}`}
       className={cn("flex w-[272px] flex-none flex-col gap-2 rounded-card bg-s0 p-3 transition-shadow", isOver && "ring-2 ring-accent")}
     >
@@ -223,12 +330,15 @@ function DraggableCard({
   today,
   href,
   selected,
+  line,
 }: {
   task: TaskRow;
   category: StatusSummary["category"];
   today: string;
   href: string;
   selected: boolean;
+  /** Shows the drop line on this card's top or bottom edge while another card is dragged over. */
+  line: "above" | "below" | null;
 }) {
   const router = useRouter();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.uuid });
@@ -236,6 +346,7 @@ function DraggableCard({
   return (
     <div
       ref={setNodeRef}
+      data-task-uuid={task.uuid}
       {...attributes}
       {...listeners}
       onClick={() => router.push(href, { scroll: false })}
@@ -243,7 +354,14 @@ function DraggableCard({
         listeners?.onKeyDown?.(event);
         if (event.key === "Enter") router.push(href, { scroll: false });
       }}
-      className={cn("cursor-grab touch-manipulation rounded-card outline-none focus-visible:ring-2 focus-visible:ring-accent", isDragging && "opacity-40")}
+      className={cn(
+        "relative cursor-grab touch-manipulation rounded-card outline-none focus-visible:ring-2 focus-visible:ring-accent",
+        isDragging && "opacity-40",
+        // The line sits in the gap between cards, so showing it never moves anything.
+        line && "after:absolute after:inset-x-0 after:h-0.5 after:rounded-full after:bg-accent",
+        line === "above" && "after:-top-[5px]",
+        line === "below" && "after:-bottom-[5px]",
+      )}
     >
       <BoardCard task={task} category={category} today={today} selected={selected} />
     </div>
