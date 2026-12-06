@@ -3,6 +3,7 @@ import { ProjectIcon } from "@/components/ui/project-icon";
 import type { CurrentUser } from "@/server/auth/session";
 import { getSidebarProjects } from "@/server/projects/queries";
 import { listUserWorkspaces, type WorkspaceContext } from "@/server/workspaces/context";
+import { NewProjectIconButton } from "@/features/projects/new-project";
 import { AccountMenu } from "./account-menu";
 import { NavLink } from "./nav-link";
 import { HideSidebarButton } from "./sidebar-toggle";
@@ -59,11 +60,14 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
             ))}
           </>
         )}
-        <NavLink href="/projects" className={recent.length > 0 ? "text-fg-3" : "mt-4 text-fg-3"}>
-          <ChevronRight size={14} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
-          <span className="flex-1">All projects</span>
-          <span className="text-xs">{total}</span>
-        </NavLink>
+        <div className={recent.length > 0 ? "flex items-center gap-0.5" : "mt-4 flex items-center gap-0.5"}>
+          <NavLink href="/projects" className="min-w-0 flex-1 text-fg-3">
+            <ChevronRight size={14} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
+            <span className="flex-1">All projects</span>
+            <span className="text-xs">{total}</span>
+          </NavLink>
+          <NewProjectIconButton className="inline-flex size-7 flex-none items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg" />
+        </div>
       </nav>
 
       <div className="mt-2 border-t border-line pt-2">

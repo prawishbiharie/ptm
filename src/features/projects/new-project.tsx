@@ -1,0 +1,137 @@
+"use client";
+
+import { createContext, useContext, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { TextField } from "@/components/ui/input";
+import { normalizeProjectKey, suggestProjectKey } from "@/lib/project-key";
+import { createProjectAction } from "./actions";
+
+const NewProjectContext = createContext<{ open: () => void } | null>(null);
+
+/** Opens the New project dialog from anywhere inside the app shell. */
+export function useNewProject() {
+  const context = useContext(NewProjectContext);
+  if (!context) throw new Error("useNewProject must be used inside NewProjectProvider");
+  return context;
+}
+
+/** Holds the New project dialog for the shell. `takenKeys` are the keys already used in the Workspace. */
+export function NewProjectProvider({
+  workspaceUuid,
+  takenKeys,
+  children,
+}: {
+  workspaceUuid: string;
+  takenKeys: string[];
+  children: React.ReactNode;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const value = useMemo(() => ({ open: () => setIsOpen(true) }), []);
+
+  return (
+    <NewProjectContext.Provider value={value}>
+      {children}
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="max-w-md">
+          {/* Mounted only while open, so every opening starts with an empty form. */}
+          <NewProjectForm workspaceUuid={workspaceUuid} takenKeys={takenKeys} />
+        </DialogContent>
+      </Dialog>
+    </NewProjectContext.Provider>
+  );
+}
+
+function NewProjectForm({ workspaceUuid, takenKeys }: { workspaceUuid: string; takenKeys: string[] }) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  // Until the user types their own key, it follows the name.
+  const [typedKey, setTypedKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const key = typedKey ?? suggestProjectKey(name, takenKeys);
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    startTransition(async () => {
+      const result = await createProjectAction({ workspaceUuid, name, key });
+      if (!result.ok) return setError(result.error);
+      router.push(`/projects/${result.uuid}`);
+    });
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <div className="flex flex-col gap-4 px-6 pt-6">
+        <DialogTitle className="text-base">New project</DialogTitle>
+        <TextField
+          label="Name"
+          value={name}
+          autoFocus
+          maxLength={80}
+          placeholder="Customer portal"
+          onChange={(event) => {
+            setName(event.target.value);
+            setError(null);
+          }}
+        />
+        <div className="flex items-start gap-4">
+          <TextField
+            label="Key"
+            value={key}
+            maxLength={10}
+            autoCapitalize="characters"
+            className="w-28 flex-none"
+            onChange={(event) => {
+              setTypedKey(normalizeProjectKey(event.target.value));
+              setError(null);
+            }}
+          />
+          <p className="mt-7 text-[13px] text-fg-3">
+            Used in task keys, like <span className="font-mono">{key || "KEY"}-1</span>. You can change it later.
+          </p>
+        </div>
+        <p role="status" className="min-h-4 text-xs text-danger-text">
+          {error}
+        </p>
+      </div>
+      <div className="mt-2 flex justify-end gap-2 border-t border-line px-6 py-4">
+        <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
+        <Button type="submit" variant="primary" disabled={pending || !name.trim() || key.length < 2}>
+          Create project
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** A "+" icon button for the sidebar. */
+export function NewProjectIconButton({ className }: { className?: string }) {
+  const { open } = useNewProject();
+  return (
+    <button
+      type="button"
+      onClick={open}
+      aria-label="New project"
+      title="New project"
+      className={className}
+    >
+      <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+    </button>
+  );
+}
+
+/** A secondary "New project" button for page headers. */
+export function NewProjectButton() {
+  const { open } = useNewProject();
+  return (
+    <Button variant="secondary" onClick={open}>
+      <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+      New project
+    </Button>
+  );
+}

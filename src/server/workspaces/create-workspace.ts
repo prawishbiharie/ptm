@@ -1,13 +1,7 @@
 import "server-only";
 import { db } from "@/server/db";
-import { projects, statuses, workspaceMembers, workspaces } from "@/server/db/schema";
-
-const DEFAULT_STATUSES = [
-  { name: "To do", category: "not_started", isDefault: true },
-  { name: "In progress", category: "active", isDefault: false },
-  { name: "Done", category: "done", isDefault: false },
-  { name: "Canceled", category: "canceled", isDefault: false },
-] as const;
+import { workspaceMembers, workspaces } from "@/server/db/schema";
+import { insertProject } from "@/server/projects/create-project";
 
 /**
  * Creates a Workspace for a user: the user becomes its owner, and it starts with the default
@@ -22,26 +16,7 @@ export async function createWorkspace({ userId, name }: { userId: number; name: 
       .values({ workspaceId: workspace.id, userId, role: "owner" })
       .returning();
 
-    const [project] = await tx
-      .insert(projects)
-      .values({
-        workspaceId: workspace.id,
-        name: "General",
-        key: "GEN",
-        createdByMemberId: member.id,
-      })
-      .returning();
-
-    await tx.insert(statuses).values(
-      DEFAULT_STATUSES.map((status, index) => ({
-        workspaceId: workspace.id,
-        projectId: project.id,
-        name: status.name,
-        category: status.category,
-        isDefault: status.isDefault,
-        position: (index + 1) * 1000,
-      })),
-    );
+    const project = await insertProject(tx, { workspaceId: workspace.id, memberId: member.id, name: "General", key: "GEN" });
 
     return { workspace, member, project };
   });
