@@ -1,0 +1,41 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ProjectHeader } from "@/features/projects/project-header";
+import { VisitTracker } from "@/features/projects/visit-tracker";
+import { AppShell } from "@/features/shell/app-shell";
+import { requireUser } from "@/server/auth/session";
+import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
+
+async function ProjectPage({ params }: { params: Promise<{ projectId: string }> }) {
+  const { projectId } = await params;
+  const parsed = z.uuid().safeParse(projectId);
+  if (!parsed.success) notFound();
+
+  const user = await requireUser();
+  const found = await findProjectForUser(user, parsed.data);
+  if (!found) notFound();
+
+  const members = await listWorkspaceMembers(found.workspace);
+
+  return (
+    <AppShell user={user} workspace={found.workspace}>
+      <ProjectHeader
+        project={found.project}
+        isFavorite={found.isFavorite}
+        members={members.map((m) => ({ id: m.uuid, name: m.name }))}
+      />
+      <EmptyState title="No tasks yet" description="Tasks you add to this project will show up here." />
+      <VisitTracker uuid={found.project.uuid} />
+    </AppShell>
+  );
+}
+
+export default function Page(props: { params: Promise<{ projectId: string }> }) {
+  return (
+    <Suspense>
+      <ProjectPage params={props.params} />
+    </Suspense>
+  );
+}
