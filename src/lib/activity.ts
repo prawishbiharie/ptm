@@ -1,3 +1,4 @@
+import { roleLabel, workspaceRoles, type WorkspaceRole } from "./roles";
 import { priorityLabel, type Priority } from "./task-fields";
 
 /** What happened to a task. The values are what the history stores in `activity_log.action`. */
@@ -54,6 +55,32 @@ export function describeActivity(action: string, changes: ActivityChanges | null
       return c.author ? `deleted a comment by ${c.author}` : "deleted a comment";
     case "task.deleted":
       return "deleted this task";
+    default:
+      return "made a change";
+  }
+}
+
+const roleName = (role: unknown) => (workspaceRoles.includes(role as WorkspaceRole) ? roleLabel[role as WorkspaceRole] : "a new role");
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+
+/** The sentence after the person's name for a Workspace history entry: "invited maya@x.com as Member". */
+export function describeWorkspaceActivity(action: string, changes: Record<string, unknown> | null): string {
+  const c = changes ?? {};
+  switch (action) {
+    case "workspace.renamed":
+      return `renamed the Workspace from ${quote(text(c.from))} to ${quote(text(c.to))}`;
+    case "member.invited":
+      return `invited ${text(c.email)} as ${roleName(c.role)}`;
+    case "invitation.revoked":
+      return `withdrew the invitation for ${text(c.email)}`;
+    case "member.joined":
+      return `joined as ${roleName(c.role)}`;
+    case "member.role_changed":
+      return `changed ${text(c.member)} from ${roleName(c.from)} to ${roleName(c.to)}`;
+    case "member.removed":
+      return `removed ${text(c.member)} from the Workspace`;
+    case "member.left":
+      return "left the Workspace";
     default:
       return "made a change";
   }

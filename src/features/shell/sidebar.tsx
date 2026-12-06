@@ -1,5 +1,6 @@
 import { ChevronRight, SquareCheckBig } from "lucide-react";
 import { ProjectIcon } from "@/components/ui/project-icon";
+import { canEditWorkspace } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/session";
 import { getSidebarProjects } from "@/server/projects/queries";
 import { listMyTaskDueCounts } from "@/server/tasks/my-tasks";
@@ -33,6 +34,7 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
         <WorkspaceMenu
           current={{ uuid: workspace.uuid, name: workspace.name }}
           all={workspaces.map((w) => ({ uuid: w.uuid, name: w.name }))}
+          canEdit={canEditWorkspace(workspace.role)}
         />
         <span className="max-md:hidden">
           <SearchButton />

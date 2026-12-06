@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Check, ChevronsUpDown, Users } from "lucide-react";
+import { Check, ChevronsUpDown, Settings, Users } from "lucide-react";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { switchWorkspaceAction } from "./actions";
 
@@ -19,8 +19,8 @@ function WorkspaceTile({ name, size = 22 }: { name: string; size?: number }) {
   );
 }
 
-/** The Workspace switcher in the sidebar header. */
-export function WorkspaceMenu({ current, all }: { current: WorkspaceOption; all: WorkspaceOption[] }) {
+/** The Workspace switcher in the sidebar header. `canEdit` adds the Workspace settings entry. */
+export function WorkspaceMenu({ current, all, canEdit }: { current: WorkspaceOption; all: WorkspaceOption[]; canEdit: boolean }) {
   const router = useRouter();
   return (
     <Menu>
@@ -42,6 +42,12 @@ export function WorkspaceMenu({ current, all }: { current: WorkspaceOption; all:
           </MenuItem>
         ))}
         <MenuSeparator />
+        {canEdit && (
+          <MenuItem onClick={() => router.push("/settings")}>
+            <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
+            Workspace settings
+          </MenuItem>
+        )}
         <MenuItem onClick={() => router.push("/members")}>
           <Users size={16} strokeWidth={1.75} aria-hidden="true" />
           Members
