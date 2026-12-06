@@ -15,6 +15,13 @@
       "when": 1796576071860,
       "tag": "0001_subtask_depth_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796577590521,
+      "tag": "0002_auth_tables",
+      "breakpoints": true
     }
   ]
 }

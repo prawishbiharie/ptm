@@ -1,6 +1,7 @@
 // Every table is re-exported from here (see docs/data-model.md). Add new table files below.
 export * from "./enums";
 export * from "./users";
+export * from "./auth";
 export * from "./workspaces";
 export * from "./projects";
 export * from "./sections";
