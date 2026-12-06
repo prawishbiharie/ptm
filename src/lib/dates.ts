@@ -1,0 +1,33 @@
+export type DueTone = "overdue" | "today" | "neutral";
+
+const MS_PER_DAY = 86_400_000;
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Parses a calendar date ("YYYY-MM-DD") as a UTC day so day math ignores time zones and DST. */
+function parseDay(date: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+export function daysBetween(from: string, to: string) {
+  return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / MS_PER_DAY);
+}
+
+/**
+ * Label and tone for a due date, relative to `today` ("YYYY-MM-DD").
+ * `today` is passed in so this stays pure; callers compute it at the display edge.
+ * Overdue dates show the calendar date ("Dec 3") because a weekday would be ambiguous.
+ */
+export function formatDue(date: string, today: string): { label: string; tone: DueTone } {
+  const diff = daysBetween(today, date);
+  const day = parseDay(date);
+  const short = `${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}`;
+
+  if (diff === 0) return { label: "Today", tone: "today" };
+  if (diff === 1) return { label: "Tomorrow", tone: "neutral" };
+  if (diff === -1) return { label: "Yesterday", tone: "overdue" };
+  if (diff < 0) return { label: short, tone: "overdue" };
+  if (diff < 7) return { label: WEEKDAYS[day.getUTCDay()], tone: "neutral" };
+  return { label: short, tone: "neutral" };
+}
