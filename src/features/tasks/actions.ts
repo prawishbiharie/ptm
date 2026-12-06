@@ -1,10 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { statuses, workspaceMembers } from "@/server/db/schema";
+import { statuses, tasks, workspaceMembers } from "@/server/db/schema";
 import { requireUser } from "@/server/auth/session";
 import { findProjectForUser } from "@/server/projects/queries";
 import { createTask } from "@/server/tasks/create-task";
@@ -57,6 +57,36 @@ export async function createTaskAction(input: z.input<typeof newTaskSchema>): Pr
 
   const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, assigneeMemberId, statusId });
   revalidatePath(`/projects/${projectUuid}`);
+  return { ok: true, key: `${found.project.key}-${task.number}` };
+}
+
+/** Adds a subtask to a top-level task of a project the signed-in member can use. */
+export async function createSubtaskAction(projectUuid: string, parentUuid: string, title: string): Promise<CreateTaskResult> {
+  const parsed = z
+    .object({ projectUuid: z.uuid(), parentUuid: z.uuid(), title: z.string().trim().min(1).max(500) })
+    .safeParse({ projectUuid, parentUuid, title });
+  if (!parsed.success) return { ok: false, error: "Enter a subtask title." };
+
+  const user = await requireUser();
+  const found = await findProjectForUser(user, parsed.data.projectUuid);
+  if (!found) return { ok: false, error: "That project is not available." };
+
+  const [parent] = await db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.uuid, parsed.data.parentUuid),
+        eq(tasks.workspaceId, found.workspace.id),
+        eq(tasks.projectId, found.project.id),
+        isNull(tasks.parentTaskId),
+        isNull(tasks.deletedAt),
+      ),
+    );
+  if (!parent) return { ok: false, error: "That task can no longer have subtasks." };
+
+  const task = await createTask(found.workspace, { projectId: found.project.id, title: parsed.data.title, parentTaskId: parent.id });
+  revalidatePath(`/projects/${parsed.data.projectUuid}`);
   return { ok: true, key: `${found.project.key}-${task.number}` };
 }
 

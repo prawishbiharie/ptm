@@ -10,7 +10,7 @@ import { VisitTracker } from "@/features/projects/visit-tracker";
 import { AppShell } from "@/features/shell/app-shell";
 import { requireUser } from "@/server/auth/session";
 import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
-import { getTaskDescription, listProjectStatuses, listProjectTasks } from "@/server/tasks/queries";
+import { getTaskDescription, listProjectStatuses, listProjectSubtasks, listProjectTasks } from "@/server/tasks/queries";
 
 async function ProjectPage({
   params,
@@ -30,17 +30,21 @@ async function ProjectPage({
 
   // The description is only needed for the task whose panel is open.
   const openTaskUuid = z.uuid().safeParse(taskParam);
-  const [members, statuses, tasks, description] = await Promise.all([
+  const [members, statuses, tasks, subtasks, description] = await Promise.all([
     listWorkspaceMembers(found.workspace),
     listProjectStatuses(found.workspace, found.project.id),
     listProjectTasks(found.workspace, found.project),
+    listProjectSubtasks(found.workspace, found.project),
     openTaskUuid.success ? getTaskDescription(found.workspace, found.project.id, openTaskUuid.data) : null,
   ]);
 
   // "Today" is the UTC date for now; a per-user time zone comes with user settings.
   const today = new Date().toISOString().slice(0, 10);
   const closed = new Set(statuses.filter((s) => s.category === "done" || s.category === "canceled").map((s) => s.uuid));
-  const selectedTask = tasks.find((t) => t.uuid === taskParam) ?? null;
+  // The panel opens for a task or for a subtask; the board shows only the tasks.
+  const selectedTask = tasks.find((t) => t.uuid === taskParam) ?? subtasks.find((t) => t.uuid === taskParam) ?? null;
+  const parentTask = selectedTask?.parentUuid ? tasks.find((t) => t.uuid === selectedTask.parentUuid) : undefined;
+  const baseHref = `/projects/${found.project.uuid}?${view === "board" ? "view=board&" : ""}task=`;
   const overdueCount = tasks.filter((t) => t.dueDate && t.dueDate < today && !closed.has(t.statusUuid)).length;
 
   return (
@@ -69,6 +73,7 @@ async function ProjectPage({
               projectUuid={found.project.uuid}
               statuses={statuses}
               tasks={tasks}
+              subtasks={subtasks}
               serverToday={today}
               selectedTaskUuid={selectedTask?.uuid ?? null}
             />
@@ -80,6 +85,9 @@ async function ProjectPage({
             projectUuid={found.project.uuid}
             task={selectedTask}
             description={description}
+            subtasks={subtasks.filter((t) => t.parentUuid === selectedTask.uuid)}
+            parent={parentTask ? { uuid: parentTask.uuid, key: parentTask.key, title: parentTask.title } : null}
+            taskHrefBase={baseHref}
             statuses={statuses}
             people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
             serverToday={today}

@@ -1,11 +1,12 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { Fragment, useOptimistic, useState, useTransition } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { StatusCategory } from "@/lib/task-fields";
 import type { StatusSummary, TaskRow as Task } from "@/server/tasks/queries";
 import { setTaskDoneAction } from "./actions";
-import { TaskRow } from "./task-row";
+import { OpenSubtasksDialog } from "./open-subtasks-dialog";
+import { SubtaskRow, TaskRow } from "./task-row";
 import { useToday } from "./use-today";
 
 type Change = { taskUuid: string; statusUuid: string };
@@ -19,12 +20,15 @@ export function TaskList({
   projectUuid,
   statuses,
   tasks,
+  subtasks,
   serverToday,
   selectedTaskUuid,
 }: {
   projectUuid: string;
   statuses: StatusSummary[];
   tasks: Task[];
+  /** Every subtask of the project; shown under their parent when it is expanded. */
+  subtasks: Task[];
   /** The server's date, used for the first paint; the browser's own date takes over right after. */
   serverToday: string;
   /** The task open in the side panel, if any. */
@@ -35,19 +39,55 @@ export function TaskList({
   const [shown, applyChange] = useOptimistic(tasks, (current, change: Change) =>
     current.map((t) => (t.uuid === change.taskUuid ? { ...t, statusUuid: change.statusUuid } : t)),
   );
+  const [shownSubtasks, applySubtaskChange] = useOptimistic(subtasks, (current, change: Change) =>
+    current.map((t) => (t.uuid === change.taskUuid ? { ...t, statusUuid: change.statusUuid } : t)),
+  );
   const [collapsed, setCollapsed] = useState<Set<string>>(
     () => new Set(statuses.filter((s) => s.category === "done" || s.category === "canceled").map((s) => s.uuid)),
   );
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [prompt, setPrompt] = useState<Task | null>(null);
 
   const firstDone = statuses.find((s) => s.category === "done");
   const defaultStatus = statuses.find((s) => s.isDefault);
+  const categoryOf = new Map<string, StatusCategory>(statuses.map((s) => [s.uuid, s.category]));
 
-  function toggleDone(task: Task, done: boolean) {
+  // Subtasks by parent, and the parent's progress worked out from them so it follows changes at once.
+  const subtasksOf = new Map<string, Task[]>();
+  for (const subtask of shownSubtasks) {
+    if (subtask.parentUuid) subtasksOf.set(subtask.parentUuid, [...(subtasksOf.get(subtask.parentUuid) ?? []), subtask]);
+  }
+  const selectedParentUuid = shownSubtasks.find((t) => t.uuid === selectedTaskUuid)?.parentUuid ?? null;
+
+  function withProgress(task: Task): Task {
+    const own = subtasksOf.get(task.uuid) ?? [];
+    const cats = own.map((t) => categoryOf.get(t.statusUuid));
+    return {
+      ...task,
+      subtaskTotal: own.length,
+      subtaskDone: cats.filter((c) => c === "done").length,
+      subtaskOpen: cats.filter((c) => c === "not_started" || c === "active").length,
+    };
+  }
+
+  function toggleDone(task: Task, done: boolean, confirmed = false) {
     const target = done ? firstDone : defaultStatus;
     if (!target) return;
+    if (done && !task.parentUuid && !confirmed && task.subtaskOpen > 0) {
+      setPrompt(task);
+      return;
+    }
     startTransition(async () => {
-      applyChange({ taskUuid: task.uuid, statusUuid: target.uuid });
+      (task.parentUuid ? applySubtaskChange : applyChange)({ taskUuid: task.uuid, statusUuid: target.uuid });
       await setTaskDoneAction(projectUuid, task.uuid, done);
+    });
+  }
+
+  function toggleExpanded(uuid: string) {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(uuid)) next.add(uuid);
+      return next;
     });
   }
 
@@ -58,8 +98,6 @@ export function TaskList({
       return next;
     });
   }
-
-  const categoryOf = new Map<string, StatusCategory>(statuses.map((s) => [s.uuid, s.category]));
 
   return (
     <div className="w-full max-w-[1000px] px-8 pt-4 pb-16 @max-[600px]:px-3">
@@ -84,22 +122,48 @@ export function TaskList({
             </h2>
             {!isCollapsed && (
               <ul className="m-0 list-none p-0">
-                {group.map((task) => (
-                  <TaskRow
-                    key={task.uuid}
-                    task={task}
-                    category={categoryOf.get(task.statusUuid) ?? "not_started"}
-                    today={today}
-                    href={`/projects/${projectUuid}?task=${task.uuid}`}
-                    selected={task.uuid === selectedTaskUuid}
-                    onToggleDone={(done) => toggleDone(task, done)}
-                  />
-                ))}
+                {group.map((parent) => {
+                  const task = withProgress(parent);
+                  const isExpanded = expanded.has(task.uuid) || selectedParentUuid === task.uuid;
+                  return (
+                    <Fragment key={task.uuid}>
+                      <TaskRow
+                        task={task}
+                        category={categoryOf.get(task.statusUuid) ?? "not_started"}
+                        today={today}
+                        href={`/projects/${projectUuid}?task=${task.uuid}`}
+                        selected={task.uuid === selectedTaskUuid}
+                        expanded={isExpanded}
+                        onToggleExpanded={() => toggleExpanded(task.uuid)}
+                        onToggleDone={(done) => toggleDone(task, done)}
+                      />
+                      {isExpanded &&
+                        (subtasksOf.get(task.uuid) ?? []).map((subtask) => (
+                          <SubtaskRow
+                            key={subtask.uuid}
+                            task={subtask}
+                            category={categoryOf.get(subtask.statusUuid) ?? "not_started"}
+                            today={today}
+                            href={`/projects/${projectUuid}?task=${subtask.uuid}`}
+                            selected={subtask.uuid === selectedTaskUuid}
+                            onToggleDone={(done) => toggleDone(subtask, done)}
+                          />
+                        ))}
+                    </Fragment>
+                  );
+                })}
               </ul>
             )}
           </section>
         );
       })}
+      <OpenSubtasksDialog
+        prompt={prompt ? { title: prompt.title, count: prompt.subtaskOpen } : null}
+        onResolve={(confirmed) => {
+          if (confirmed && prompt) toggleDone(prompt, true, true);
+          setPrompt(null);
+        }}
+      />
     </div>
   );
 }
