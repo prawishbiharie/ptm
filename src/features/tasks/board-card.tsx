@@ -1,0 +1,58 @@
+import { ChevronRight } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { DueChip } from "@/components/ui/due-chip";
+import { PriorityFlag } from "@/components/ui/priority-flag";
+import { cn } from "@/lib/cn";
+import type { StatusCategory } from "@/lib/task-fields";
+import type { TaskRow } from "@/server/tasks/queries";
+
+/**
+ * The look of one Board card: title, then key, priority and subtask progress on the left and
+ * due date and assignee on the right. Done cards are muted, Canceled ones struck through.
+ * Used for the card in its column and for the copy that follows the pointer while dragging.
+ */
+export function BoardCard({
+  task,
+  category,
+  today,
+  selected = false,
+  className,
+}: {
+  task: TaskRow;
+  category: StatusCategory;
+  today: string;
+  selected?: boolean;
+  className?: string;
+}) {
+  const closed = category === "done" || category === "canceled";
+  return (
+    <div
+      className={cn(
+        "rounded-card border bg-s1 p-3.5 text-left transition-colors",
+        selected ? "border-accent ring-1 ring-accent" : "border-line hover:border-line-strong",
+        className,
+      )}
+    >
+      <p className={cn("text-sm leading-snug font-medium text-fg [overflow-wrap:anywhere]", closed && "text-fg-2", category === "canceled" && "line-through")}>
+        {task.title}
+      </p>
+      <div className="mt-3 flex items-center gap-2">
+        <span className="font-mono text-xs text-fg-3">{task.key}</span>
+        <PriorityFlag priority={task.priority} />
+        {task.subtaskTotal > 0 && (
+          <span
+            className="inline-flex items-center gap-0.5 rounded-md bg-neutral-tint px-1.5 py-0.5 text-xs text-fg-2"
+            title={`${task.subtaskDone} of ${task.subtaskTotal} subtasks done`}
+          >
+            <ChevronRight size={12} strokeWidth={1.75} aria-hidden="true" />
+            {task.subtaskDone}/{task.subtaskTotal}
+          </span>
+        )}
+        <span className="ml-auto flex items-center gap-2">
+          {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
+          <Avatar name={task.assignee?.name ?? null} id={task.assignee?.uuid} size={22} />
+        </span>
+      </div>
+    </div>
+  );
+}
