@@ -1,0 +1,60 @@
+import { priorityLabel, type Priority } from "./task-fields";
+
+/** What happened to a task. The values are what the history stores in `activity_log.action`. */
+export type ActivityAction =
+  | "task.created"
+  | "task.title_changed"
+  | "task.status_changed"
+  | "task.assignee_changed"
+  | "task.due_changed"
+  | "task.priority_changed"
+  | "task.description_changed"
+  | "task.subtask_added"
+  | "task.comment_deleted"
+  | "task.deleted";
+
+/** The stored details of one entry: before and after for a change, or a few labels for the rest. */
+export type ActivityChanges = { from?: string | null; to?: string | null; title?: string; key?: string; author?: string };
+
+const quote = (text: string | undefined) => `“${text ?? ""}”`;
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A calendar date ("YYYY-MM-DD") as "Dec 12, 2026". */
+function day(date: string) {
+  const [year, month, dayOfMonth] = date.split("-").map(Number);
+  return `${MONTHS[month - 1]} ${dayOfMonth}, ${year}`;
+}
+
+/** The sentence after the person's name: "changed status from To do to Done". */
+export function describeActivity(action: string, changes: ActivityChanges | null): string {
+  const c = changes ?? {};
+  switch (action) {
+    case "task.created":
+      return "created this task";
+    case "task.title_changed":
+      return `renamed this from ${quote(c.from ?? "")} to ${quote(c.to ?? "")}`;
+    case "task.status_changed":
+      return `changed status from ${c.from} to ${c.to}`;
+    case "task.assignee_changed":
+      if (!c.from && c.to) return `assigned this to ${c.to}`;
+      if (c.from && !c.to) return `unassigned ${c.from}`;
+      return `changed assignee from ${c.from} to ${c.to}`;
+    case "task.due_changed":
+      if (!c.to) return "removed the due date";
+      if (!c.from) return `set the due date to ${day(c.to)}`;
+      return `changed the due date from ${day(c.from)} to ${day(c.to)}`;
+    case "task.priority_changed":
+      return `changed priority from ${priorityLabel[(c.from ?? "none") as Priority]} to ${priorityLabel[(c.to ?? "none") as Priority]}`;
+    case "task.description_changed":
+      return "edited the description";
+    case "task.subtask_added":
+      return `added subtask ${c.key} ${quote(c.title)}`;
+    case "task.comment_deleted":
+      return c.author ? `deleted a comment by ${c.author}` : "deleted a comment";
+    case "task.deleted":
+      return "deleted this task";
+    default:
+      return "made a change";
+  }
+}

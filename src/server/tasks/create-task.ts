@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, isNull, max, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { projects, statuses, tasks } from "@/server/db/schema";
+import { recordTaskActivity } from "@/server/activity/log";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -29,7 +30,7 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
       .update(projects)
       .set({ nextTaskNumber: sql`${projects.nextTaskNumber} + 1` })
       .where(and(eq(projects.id, input.projectId), eq(projects.workspaceId, ws.id)))
-      .returning({ number: sql<number>`${projects.nextTaskNumber} - 1` });
+      .returning({ number: sql<number>`${projects.nextTaskNumber} - 1`, key: projects.key });
     if (!project) throw new Error("Project not found in this Workspace");
 
     const [status] = await tx
@@ -72,7 +73,12 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
         position: (last?.position ?? 0) + 1000,
         createdByMemberId: ws.memberId,
       })
-      .returning({ uuid: tasks.uuid, number: tasks.number });
+      .returning({ id: tasks.id, uuid: tasks.uuid, number: tasks.number });
+
+    await recordTaskActivity(tx, ws, task.id, "task.created");
+    if (input.parentTaskId) {
+      await recordTaskActivity(tx, ws, input.parentTaskId, "task.subtask_added", { key: `${project.key}-${task.number}`, title: input.title });
+    }
     return task;
   });
 }

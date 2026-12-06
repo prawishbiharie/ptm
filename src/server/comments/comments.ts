@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
-import { comments, tasks, workspaceMembers } from "@/server/db/schema";
+import { comments, tasks, users, workspaceMembers } from "@/server/db/schema";
+import { recordTaskActivity } from "@/server/activity/log";
 import { keepOnlyMentionsOf, mentionedIds, type RichText } from "@/lib/rich-text";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -52,13 +53,21 @@ export async function deleteComment(ws: WorkspaceContext, projectId: number, com
   if (!comment) return false;
   const moderator = ws.role === "owner" || ws.role === "admin";
   if (comment.authorMemberId !== ws.memberId && !moderator) return false;
-  await db.update(comments).set({ deletedAt: new Date() }).where(eq(comments.id, comment.id));
+  const [author] = await db
+    .select({ name: users.name })
+    .from(workspaceMembers)
+    .innerJoin(users, eq(users.id, workspaceMembers.userId))
+    .where(eq(workspaceMembers.id, comment.authorMemberId));
+  await db.transaction(async (tx) => {
+    await tx.update(comments).set({ deletedAt: new Date() }).where(eq(comments.id, comment.id));
+    await recordTaskActivity(tx, ws, comment.taskId, "task.comment_deleted", { author: comment.authorMemberId === ws.memberId ? undefined : author?.name });
+  });
   return true;
 }
 
 function findComment(ws: WorkspaceContext, projectId: number, commentUuid: string) {
   return db
-    .select({ id: comments.id, authorMemberId: comments.authorMemberId })
+    .select({ id: comments.id, taskId: comments.taskId, authorMemberId: comments.authorMemberId })
     .from(comments)
     .innerJoin(tasks, and(eq(tasks.id, comments.taskId), eq(tasks.workspaceId, comments.workspaceId)))
     .where(

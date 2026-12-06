@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
+import { recordStatusChange } from "@/server/activity/log";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 /** Neighbors closer than this are renumbered instead of split again. */
@@ -23,7 +24,7 @@ export async function moveTask(
 ) {
   return db.transaction(async (tx) => {
     const [task] = await tx
-      .select({ id: tasks.id, completedAt: tasks.completedAt })
+      .select({ id: tasks.id, completedAt: tasks.completedAt, statusId: tasks.statusId })
       .from(tasks)
       .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
     if (!task) return false;
@@ -84,6 +85,7 @@ export async function moveTask(
         completedAt: status.category === "done" ? (task.completedAt ?? new Date()) : null,
       })
       .where(eq(tasks.id, task.id));
+    await recordStatusChange(tx, ws, task.id, task.statusId, target.statusId);
     return true;
   });
 }
