@@ -1,0 +1,40 @@
+import "server-only";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { db } from "@/server/db";
+import { statuses, tasks } from "@/server/db/schema";
+import type { WorkspaceContext } from "@/server/workspaces/context";
+
+/**
+ * Completes a task (moves it to the project's first Done status) or reopens it (back to the
+ * default status). `completed_at` is set on entering a Done status and cleared on leaving.
+ * Returns false when the task does not exist in this project.
+ */
+export async function setTaskDone(ws: WorkspaceContext, projectId: number, taskUuid: string, done: boolean) {
+  return db.transaction(async (tx) => {
+    const [task] = await tx
+      .select({ id: tasks.id, projectId: tasks.projectId })
+      .from(tasks)
+      .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
+    if (!task) return false;
+
+    const [target] = await tx
+      .select({ id: statuses.id })
+      .from(statuses)
+      .where(
+        and(
+          eq(statuses.workspaceId, ws.id),
+          eq(statuses.projectId, task.projectId),
+          done ? eq(statuses.category, "done") : eq(statuses.isDefault, true),
+        ),
+      )
+      .orderBy(asc(statuses.position))
+      .limit(1);
+    if (!target) return false;
+
+    await tx
+      .update(tasks)
+      .set({ statusId: target.id, completedAt: done ? new Date() : null })
+      .where(eq(tasks.id, task.id));
+    return true;
+  });
+}
