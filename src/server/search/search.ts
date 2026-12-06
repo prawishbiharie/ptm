@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
 import { projects, statuses, tasks } from "@/server/db/schema";
 import type { StatusCategory } from "@/lib/task-fields";
@@ -12,6 +13,8 @@ export type SearchTask = {
   key: string;
   title: string;
   category: StatusCategory;
+  /** Key of the parent task when this is a subtask, such as `GEN-1`. */
+  parentKey: string | null;
   project: { uuid: string; name: string };
 };
 
@@ -22,12 +25,14 @@ export type SearchResults = { tasks: SearchTask[]; projects: SearchProject[] };
 const MAX_TASKS = 8;
 const MAX_PROJECTS = 5;
 
+const parentTask = alias(tasks, "parent_task");
+
 /** Makes `%`, `_` and `\` in what the user typed match themselves in a LIKE pattern. */
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
 /**
- * Searches the Workspace for the palette: tasks by title or key (`WEB-42`), projects by name or key.
- * Only projects the member can see are searched, and only top-level, live tasks. Matches that
+ * Searches the Workspace for the palette: tasks and subtasks by title or key (`WEB-42`), projects by name or key.
+ * Only projects the member can see are searched, and only live tasks. Matches that
  * start with the text come first, then the most recently changed.
  */
 export async function searchWorkspace(ws: WorkspaceContext, query: string): Promise<SearchResults> {
@@ -49,15 +54,16 @@ export async function searchWorkspace(ws: WorkspaceContext, query: string): Prom
       projectUuid: projects.uuid,
       projectName: projects.name,
       projectKey: projects.key,
+      parentNumber: parentTask.number,
     })
     .from(tasks)
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, tasks.workspaceId)))
     .innerJoin(statuses, and(eq(statuses.id, tasks.statusId), eq(statuses.projectId, tasks.projectId)))
+    .leftJoin(parentTask, eq(parentTask.id, tasks.parentTaskId))
     .where(
       and(
         eq(tasks.workspaceId, ws.id),
         visibleProjects(ws),
-        isNull(tasks.parentTaskId),
         isNull(tasks.deletedAt),
         isNull(tasks.archivedAt),
         or(ilike(tasks.title, pattern), byKey),
@@ -79,6 +85,7 @@ export async function searchWorkspace(ws: WorkspaceContext, query: string): Prom
       key: `${r.projectKey}-${r.number}`,
       title: r.title,
       category: r.category,
+      parentKey: r.parentNumber ? `${r.projectKey}-${r.parentNumber}` : null,
       project: { uuid: r.projectUuid, name: r.projectName },
     })),
     projects: projectRows,

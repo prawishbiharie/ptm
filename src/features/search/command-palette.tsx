@@ -165,7 +165,12 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       group: "Tasks",
       label: t.title,
       icon: <StatusGlyph category={t.category} size={16} />,
-      hint: <span className="font-mono text-xs text-fg-3">{t.key}</span>,
+      hint: (
+        <span className="font-mono text-xs text-fg-3">
+          {t.parentKey ? `${t.parentKey} › ` : ""}
+          {t.key}
+        </span>
+      ),
       run: openTask(t.project.uuid, t.uuid),
     }));
     const projectEntries = (results?.projects ?? []).map((p) => projectEntry(p, "Projects"));
