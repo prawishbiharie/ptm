@@ -56,7 +56,7 @@ async function ProjectPage({
   return (
     <AppShell user={user} workspace={found.workspace} projectUuid={found.project.uuid}>
       <ViewPrefsProvider key={found.project.uuid} projectUuid={found.project.uuid} initial={found.viewPrefs}>
-        <div className="flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
             <ProjectHeader
               project={found.project}

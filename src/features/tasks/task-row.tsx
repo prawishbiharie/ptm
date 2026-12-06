@@ -43,23 +43,26 @@ export function TaskRow({
         aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
         title={done ? "Reopen" : "Complete"}
         onClick={() => onToggleDone(!done)}
-        className="relative z-10 -m-1 flex size-8 flex-none items-center justify-center rounded-full"
+        className="relative z-10 -m-1 flex size-8 flex-none items-center justify-center rounded-full max-md:-m-1.5 max-md:size-11"
       >
         <StatusGlyph category={category} size={18} />
       </button>
       <span className="w-16 flex-none truncate font-mono text-xs text-fg-3 @max-[560px]:hidden">{task.key}</span>
+      {/* On a phone the title sits above its details; from 768 px up they share one line. */}
+      <div className="flex min-w-0 flex-1 items-center gap-3 max-md:flex-col max-md:items-start max-md:gap-0.5 max-md:py-1.5">
       <Link
         href={href}
         scroll={false}
         aria-current={selected ? "true" : undefined}
         className={cn(
-          "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent",
+          "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent max-md:max-w-full max-md:flex-none max-md:text-[15px]",
           closed && "text-fg-3",
           (done || canceled) && "line-through",
         )}
       >
         {task.title}
       </Link>
+      <div className="flex flex-none items-center gap-3 max-md:gap-2.5 max-md:empty:hidden">
       {task.subtaskTotal > 0 && (
         <button
           type="button"
@@ -75,6 +78,8 @@ export function TaskRow({
       )}
       <PriorityFlag priority={task.priority} />
       {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
+      </div>
+      </div>
       <Avatar name={task.assignee?.name ?? null} id={task.assignee?.uuid} size={24} />
     </li>
   );
@@ -106,7 +111,7 @@ export function SubtaskRow({
         aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
         title={done ? "Reopen" : "Complete"}
         onClick={() => onToggleDone(!done)}
-        className="relative z-10 -m-1 flex size-8 flex-none items-center justify-center rounded-full"
+        className="relative z-10 -m-1 flex size-8 flex-none items-center justify-center rounded-full max-md:-m-1.5 max-md:size-11"
       >
         <StatusGlyph category={category} size={16} />
       </button>

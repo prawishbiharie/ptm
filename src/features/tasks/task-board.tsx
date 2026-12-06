@@ -7,7 +7,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   pointerWithin,
   rectIntersection,
   useDraggable,
@@ -161,7 +162,9 @@ export function TaskBoard({
 
   const sensors = useSensors(
     // A small distance keeps a plain click a click (it opens the card) instead of starting a drag.
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // On a touch screen a quick swipe scrolls the board; holding a card for a moment picks it up.
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
     // Space starts and ends a drag, so Enter stays free to open the card.
     useSensor(KeyboardSensor, {
       keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] },
@@ -267,7 +270,7 @@ export function TaskBoard({
       <p role="status" aria-live="polite" className="sr-only">
         {moveText}
       </p>
-      <div className="flex min-h-0 flex-1 items-start gap-4 overflow-x-auto px-8 pt-4 pb-8 @max-[600px]:px-4">
+      <div className="flex min-h-0 flex-1 snap-x snap-mandatory items-start gap-4 overflow-x-auto scroll-px-4 px-8 pt-4 pb-8 @max-[600px]:px-4 md:snap-none">
         {statuses.map((status) => {
           const inColumn = shown.filter((t) => t.statusUuid === status.uuid);
           // The line shows where the dragged card would land: above one card, or below the last other card.
@@ -325,7 +328,7 @@ function Column({
       ref={setNodeRef}
       data-status-uuid={status.uuid}
       aria-label={`${status.name}, ${count} ${count === 1 ? "task" : "tasks"}`}
-      className={cn("flex w-[272px] flex-none flex-col gap-2 rounded-card bg-s0 p-3 transition-shadow", isOver && "ring-2 ring-accent")}
+      className={cn("flex w-[272px] flex-none snap-start flex-col gap-2 rounded-card bg-s0 p-3 transition-shadow max-md:w-[300px]", isOver && "ring-2 ring-accent")}
     >
       <h2 className="m-0 flex items-center gap-2 px-1 pb-1 text-xs font-normal text-fg-3">
         <StatusPill category={status.category} name={status.name} />
@@ -337,7 +340,7 @@ function Column({
             aria-label={`Add task to ${status.name}`}
             title={`Add task to ${status.name}`}
             onClick={() => open({ target: { projectUuid, statusUuid: status.uuid, statusName: status.name } })}
-            className="ml-auto inline-flex size-7 items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+            className="ml-auto inline-flex size-7 items-center justify-center rounded-lg max-md:size-10 text-fg-3 transition-colors hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
             <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
