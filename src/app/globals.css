@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Each token is defined once with light-dark(light, dark).
+ * The theme follows the system by default; set data-theme="light" or
+ * data-theme="dark" on <html> to force one (the user's saved choice).
+ * Every text/background pair was checked against WCAG AA (4.5:1); re-check if you change a value.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* surfaces: s0 app background and board columns, s1 pages, s2 popovers and cards */
+  --surface-0: light-dark(#f6f6f4, #141413);
+  --surface-1: light-dark(#ffffff, #1a1a19);
+  --surface-2: light-dark(#ffffff, #212120);
+  --hover: light-dark(#efefec, #272726);
+
+  /* lines */
+  --line: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.08));
+  --line-strong: light-dark(rgba(0, 0, 0, 0.16), rgba(255, 255, 255, 0.18));
+
+  /* text */
+  --fg: light-dark(#1c1c1a, #ececea);
+  --fg-2: light-dark(#55554f, #b4b4ae);
+  --fg-3: light-dark(#65655f, #9a9a94);
+
+  /* accent (calm indigo) */
+  --accent: light-dark(#4b57d6, #8a94ff);
+  --accent-fg: light-dark(#ffffff, #11121f);
+  --accent-tint: light-dark(rgba(75, 87, 214, 0.1), rgba(138, 148, 255, 0.18));
+  --accent-text: light-dark(#3a45b8, #a9b0ff);
+
+  /* status and feedback: success (Done), warning (due today, High), danger (overdue, Urgent) */
+  --success: light-dark(#2f9e6a, #4cc38a);
+  --success-tint: light-dark(rgba(47, 158, 106, 0.12), rgba(76, 195, 138, 0.18));
+  --success-text: light-dark(#1f7a50, #6fd6a4);
+  --warning-tint: light-dark(rgba(214, 140, 20, 0.14), rgba(240, 170, 60, 0.19));
+  --warning-text: light-dark(#8a5208, #f0b85a);
+  --danger: light-dark(#d64545, #ef6b6b);
+  --danger-tint: light-dark(rgba(214, 69, 69, 0.11), rgba(239, 107, 107, 0.19));
+  --danger-text: light-dark(#b52f2f, #f59090);
+
+  /* neutral pill fill, check mark on a green circle */
+  --neutral-tint: light-dark(rgba(0, 0, 0, 0.055), rgba(255, 255, 255, 0.07));
+  --check: light-dark(#ffffff, #0f1f17);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-s0: var(--surface-0);
+  --color-s1: var(--surface-1);
+  --color-s2: var(--surface-2);
+  --color-hover: var(--hover);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-tint: var(--accent-tint);
+  --color-accent-text: var(--accent-text);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-success-text: var(--success-text);
+  --color-warning-tint: var(--warning-tint);
+  --color-warning-text: var(--warning-text);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-danger-text: var(--danger-text);
+  --color-neutral-tint: var(--neutral-tint);
+  --color-check: var(--check);
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* radii: controls 10, menus and cards 12, dialogs 16, phone sheet top 20 */
+  --radius-control: 10px;
+  --radius-card: 12px;
+  --radius-dialog: 16px;
+  --radius-sheet: 20px;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+  }
+
+  body {
+    background: var(--surface-1);
+    color: var(--fg);
+    font-size: 14px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
