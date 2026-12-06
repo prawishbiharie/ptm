@@ -13,7 +13,7 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 }
 
 /** The left sidebar: Workspace switcher, My Tasks, Favorites, Recent, All projects, account. */
-export async function Sidebar({ user, workspace }: { user: CurrentUser; workspace: WorkspaceContext }) {
+export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser; workspace: WorkspaceContext; newTask: React.ReactNode }) {
   const [{ favorites, recent, total }, workspaces] = await Promise.all([getSidebarProjects(workspace), listUserWorkspaces(user.id)]);
 
   return (
@@ -25,6 +25,8 @@ export async function Sidebar({ user, workspace }: { user: CurrentUser; workspac
         />
         <HideSidebarButton />
       </div>
+
+      <div className="mt-3">{newTask}</div>
 
       <nav aria-label="Projects" className="mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
         <NavLink href="/my-tasks">

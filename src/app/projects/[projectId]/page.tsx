@@ -31,7 +31,7 @@ async function ProjectPage({ params }: { params: Promise<{ projectId: string }> 
   const overdueCount = tasks.filter((t) => t.dueDate && t.dueDate < today && !closed.has(t.statusUuid)).length;
 
   return (
-    <AppShell user={user} workspace={found.workspace}>
+    <AppShell user={user} workspace={found.workspace} projectUuid={found.project.uuid}>
       <ProjectHeader
         project={found.project}
         isFavorite={found.isFavorite}

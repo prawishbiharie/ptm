@@ -1,0 +1,232 @@
+"use client";
+
+import { createContext, useContext, useEffect, useMemo, useState, useTransition } from "react";
+import { Calendar, Plus, User } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { DueChip } from "@/components/ui/due-chip";
+import { Kbd } from "@/components/ui/kbd";
+import { PriorityFlag } from "@/components/ui/priority-flag";
+import { ProjectIcon } from "@/components/ui/project-icon";
+import { localToday } from "@/lib/dates";
+import { parseQuickAdd, type QuickAddPerson, type QuickAddProject } from "@/lib/quick-add";
+import { priorityLabel } from "@/lib/task-fields";
+import { createTaskAction } from "./actions";
+
+const QuickAddContext = createContext<{ open: () => void } | null>(null);
+
+/** Opens the quick-add box from anywhere inside the app shell. */
+export function useQuickAdd() {
+  const context = useContext(QuickAddContext);
+  if (!context) throw new Error("useQuickAdd must be used inside QuickAddProvider");
+  return context;
+}
+
+/** Whether a key press happened while the user is typing, when single-key shortcuts must stay quiet. */
+function isTyping(target: EventTarget | null) {
+  const el = target as HTMLElement | null;
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+}
+
+/**
+ * Holds the quick-add box for the whole shell: `C` or the sidebar's New task button opens it.
+ * Tasks go to the project named with `#project`, else the project on screen, else General.
+ */
+export function QuickAddProvider({
+  projects,
+  people,
+  defaultProjectUuid,
+  children,
+}: {
+  projects: QuickAddProject[];
+  people: QuickAddPerson[];
+  defaultProjectUuid: string | null;
+  children: React.ReactNode;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [today, setToday] = useState("");
+
+  const value = useMemo(
+    () => ({
+      open: () => {
+        setToday(localToday());
+        setIsOpen(true);
+      },
+    }),
+    [],
+  );
+
+  // `C` opens the box, except while typing somewhere or while it is already open.
+  useEffect(() => {
+    if (isOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== "c" || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
+      event.preventDefault();
+      value.open();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, value]);
+
+  return (
+    <QuickAddContext.Provider value={value}>
+      {children}
+      <QuickAddDialog
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        projects={projects}
+        people={people}
+        defaultProjectUuid={defaultProjectUuid}
+        today={today}
+      />
+    </QuickAddContext.Provider>
+  );
+}
+
+/** The sidebar's one primary button. */
+export function NewTaskButton() {
+  const { open } = useQuickAdd();
+  return (
+    <Button variant="primary" size="lg" onClick={open} className="w-full justify-start">
+      <Plus size={16} strokeWidth={2} aria-hidden="true" />
+      <span className="flex-1 text-left">New task</span>
+      <kbd className="font-mono text-[11px] opacity-80">C</kbd>
+    </Button>
+  );
+}
+
+function QuickAddDialog({
+  isOpen,
+  onOpenChange,
+  projects,
+  people,
+  defaultProjectUuid,
+  today,
+}: {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  projects: QuickAddProject[];
+  people: QuickAddPerson[];
+  defaultProjectUuid: string | null;
+  today: string;
+}) {
+  const [text, setText] = useState("");
+  const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const parsed = useMemo(() => parseQuickAdd(text, { projects, people, today: today || "1970-01-01" }), [text, projects, people, today]);
+  const fallback = projects.find((p) => p.uuid === defaultProjectUuid) ?? projects.find((p) => p.key === "GEN") ?? projects[0];
+  const project = parsed.project ?? fallback;
+
+  function submit(keepOpen: boolean) {
+    if (pending) return;
+    if (!project) return setMessage({ kind: "error", text: "There is no project to add this task to." });
+    if (!parsed.title) return setMessage({ kind: "error", text: "Enter a task title." });
+
+    startTransition(async () => {
+      const result = await createTaskAction({
+        projectUuid: project.uuid,
+        title: parsed.title,
+        priority: parsed.priority ?? "none",
+        dueDate: parsed.dueDate,
+        assigneeUuid: parsed.assignee?.uuid ?? null,
+      });
+      if (!result.ok) return setMessage({ kind: "error", text: result.error });
+      setText("");
+      if (keepOpen) setMessage({ kind: "success", text: `Created ${result.key}` });
+      else {
+        setMessage(null);
+        onOpenChange(false);
+      }
+    });
+  }
+
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (!next) {
+          setText("");
+          setMessage(null);
+        }
+      }}
+    >
+      <DialogContent placement="top" className="max-w-xl">
+        <DialogTitle className="sr-only">New task</DialogTitle>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit(false);
+          }}
+        >
+          <div className="px-5 pt-5">
+            <input
+              autoFocus
+              aria-label="Task title"
+              placeholder="Task title, e.g. Fix login bug #web p2 tomorrow"
+              value={text}
+              onChange={(event) => {
+                setText(event.target.value);
+                setMessage(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  submit(true);
+                }
+              }}
+              className="h-10 w-full bg-transparent text-base text-fg outline-none placeholder:text-fg-3"
+            />
+            <div className="mt-3 flex min-h-7 flex-wrap items-center gap-1.5">
+              {project && (
+                <Chip>
+                  <ProjectIcon id={project.uuid} name={project.name} size={16} />
+                  {project.name}
+                </Chip>
+              )}
+              {parsed.priority && (
+                <Chip>
+                  <PriorityFlag priority={parsed.priority} variant="full" />
+                  {priorityLabel[parsed.priority]}
+                </Chip>
+              )}
+              {parsed.dueDate && <DueChip date={parsed.dueDate} today={today} className="h-7 px-2 text-[13px]" />}
+              {parsed.assignee && (
+                <Chip>
+                  <Avatar name={parsed.assignee.name} id={parsed.assignee.uuid} size={16} />
+                  {parsed.assignee.name}
+                </Chip>
+              )}
+              {!parsed.dueDate && !parsed.assignee && !parsed.priority && (
+                <span className="flex items-center gap-1.5 text-xs text-fg-3">
+                  <Calendar size={12} strokeWidth={1.75} aria-hidden="true" />
+                  <User size={12} strokeWidth={1.75} aria-hidden="true" />
+                  Add <code className="font-mono">#project</code> <code className="font-mono">+person</code>{" "}
+                  <code className="font-mono">p1</code> or a date like <code className="font-mono">tomorrow</code>
+                </span>
+              )}
+            </div>
+            <p role="status" className={`mt-2 min-h-4 text-xs ${message?.kind === "error" ? "text-danger-text" : "text-success-text"}`}>
+              {message?.text}
+            </p>
+          </div>
+          <div className="flex items-center gap-3 border-t border-line px-5 py-3">
+            <span className="mr-auto flex items-center gap-1.5 text-xs text-fg-3">
+              <Kbd>Enter</Kbd> create <Kbd>Ctrl Enter</Kbd> create another
+            </span>
+            <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
+            <Button type="submit" variant="primary" disabled={pending}>
+              Create task
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Chip({ children }: { children: React.ReactNode }) {
+  return <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-neutral-tint px-2 text-[13px] text-fg">{children}</span>;
+}
