@@ -62,7 +62,7 @@ export function TaskList({
   const categoryOf = new Map<string, StatusCategory>(statuses.map((s) => [s.uuid, s.category]));
 
   return (
-    <div className="mx-auto w-full max-w-[1000px] px-8 pt-4 pb-16 @max-[600px]:px-3">
+    <div className="w-full max-w-[1000px] px-8 pt-4 pb-16 @max-[600px]:px-3">
       {statuses.map((status) => {
         const group = shown.filter((t) => t.statusUuid === status.uuid);
         if (group.length === 0) return null;
