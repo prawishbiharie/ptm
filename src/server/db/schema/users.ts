@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { idColumn, publicId, timestamps } from "../columns";
 
 export const users = pgTable(
@@ -8,9 +8,7 @@ export const users = pgTable(
     ...idColumn,
     ...publicId(),
     email: text().notNull(),
-    emailVerifiedAt: timestamp({ withTimezone: true }),
-    // Null once sign-in with Google or Microsoft exists (v2) and the user has no password.
-    passwordHash: text(),
+    emailVerified: boolean().notNull().default(false),
     name: text().notNull(),
     avatarUrl: text(),
     ...timestamps,
