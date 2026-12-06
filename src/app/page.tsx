@@ -1,33 +1,22 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { getCurrentUser } from "@/server/auth/session";
-import { getHome } from "@/server/workspaces/get-home";
-import { signOutAction } from "./(auth)/actions";
+import { requireUser } from "@/server/auth/session";
+import { getSidebarProjects } from "@/server/projects/queries";
+import { getActiveWorkspace } from "@/server/workspaces/context";
 
-// Placeholder landing page until the app shell exists: proves sign-up and sign-in work end to end.
-async function Home() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/sign-in");
-  const home = await getHome(user);
-
-  return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-s0">
-      <h1 className="text-xl font-medium text-fg">Welcome, {user.name}</h1>
-      <p className="text-sm text-fg-2">
-        {home.workspaceName} · {home.projectName}
-      </p>
-      <form action={signOutAction}>
-        <Button type="submit">Sign out</Button>
-      </form>
-    </main>
-  );
+// The start page has nothing of its own: it opens the first project of the active Workspace.
+async function Start(): Promise<null> {
+  const user = await requireUser();
+  const workspace = await getActiveWorkspace(user);
+  const { favorites, recent } = await getSidebarProjects(workspace);
+  const first = favorites[0] ?? recent[0];
+  redirect(first ? `/projects/${first.uuid}` : "/projects");
 }
 
 export default function Page() {
   return (
     <Suspense>
-      <Home />
+      <Start />
     </Suspense>
   );
 }

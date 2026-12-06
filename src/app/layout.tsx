@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 
 const inter = Inter({
@@ -17,10 +18,19 @@ export const metadata: Metadata = {
   description: "Project & Task Management",
 };
 
+// Runs before first paint so the saved theme and sidebar state never flash: theme from localStorage
+// (absent means follow the system), sidebar open or closed (default closed on narrow screens).
+const preferencesScript = `(function(){try{var d=document.documentElement;var t=localStorage.getItem("ptm-theme");if(t==="light"||t==="dark")d.dataset.theme=t;var s=localStorage.getItem("ptm-sidebar");d.dataset.sidebar=s==="open"||s==="closed"?s:window.innerWidth<1100?"closed":"open";}catch(e){}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col font-sans">{children}</body>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${geistMono.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col font-sans">
+        <Script id="ptm-preferences" strategy="beforeInteractive">
+          {preferencesScript}
+        </Script>
+        {children}
+      </body>
     </html>
   );
 }

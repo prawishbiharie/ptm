@@ -1,0 +1,72 @@
+import { ChevronRight, SquareCheckBig } from "lucide-react";
+import { ProjectIcon } from "@/components/ui/project-icon";
+import type { CurrentUser } from "@/server/auth/session";
+import { getSidebarProjects } from "@/server/projects/queries";
+import { listUserWorkspaces, type WorkspaceContext } from "@/server/workspaces/context";
+import { AccountMenu } from "./account-menu";
+import { NavLink } from "./nav-link";
+import { HideSidebarButton } from "./sidebar-toggle";
+import { WorkspaceMenu } from "./workspace-menu";
+
+function GroupLabel({ children }: { children: React.ReactNode }) {
+  return <div className="mt-5 flex h-6 items-center px-2.5 text-xs text-fg-3">{children}</div>;
+}
+
+/** The left sidebar: Workspace switcher, My Tasks, Favorites, Recent, All projects, account. */
+export async function Sidebar({ user, workspace }: { user: CurrentUser; workspace: WorkspaceContext }) {
+  const [{ favorites, recent, total }, workspaces] = await Promise.all([getSidebarProjects(workspace), listUserWorkspaces(user.id)]);
+
+  return (
+    <aside aria-label="Sidebar" className="flex w-[232px] flex-none flex-col border-r border-line bg-s0 p-3 sidebar-closed:hidden">
+      <div className="flex items-center gap-1.5">
+        <WorkspaceMenu
+          current={{ uuid: workspace.uuid, name: workspace.name }}
+          all={workspaces.map((w) => ({ uuid: w.uuid, name: w.name }))}
+        />
+        <HideSidebarButton />
+      </div>
+
+      <nav aria-label="Projects" className="mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+        <NavLink href="/my-tasks">
+          <SquareCheckBig size={16} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
+          <span className="flex-1">My Tasks</span>
+        </NavLink>
+
+        {favorites.length > 0 && (
+          <>
+            <GroupLabel>Favorites</GroupLabel>
+            {favorites.map((project) => (
+              <NavLink key={project.uuid} href={`/projects/${project.uuid}`}>
+                <ProjectIcon id={project.uuid} name={project.name} size={18} />
+                <span className="truncate">{project.name}</span>
+              </NavLink>
+            ))}
+          </>
+        )}
+
+        {recent.length > 0 && (
+          <>
+            <div className="mt-4 border-t border-line pt-2">
+              <div className="flex h-6 items-center px-2.5 text-xs text-fg-3">Recent</div>
+            </div>
+            {recent.map((project) => (
+              <NavLink key={project.uuid} href={`/projects/${project.uuid}`}>
+                <ProjectIcon id={project.uuid} name={project.name} size={18} />
+                <span className="truncate">{project.name}</span>
+              </NavLink>
+            ))}
+          </>
+        )}
+        <NavLink href="/projects" className={recent.length > 0 ? "text-fg-3" : "mt-4 text-fg-3"}>
+          <ChevronRight size={14} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
+          <span className="flex-1">All projects</span>
+          <span className="text-xs">{total}</span>
+        </NavLink>
+      </nav>
+
+      <div className="mt-2 border-t border-line pt-2">
+        <AccountMenu user={{ uuid: user.uuid, name: user.name }} />
+      </div>
+    </aside>
+  );
+}

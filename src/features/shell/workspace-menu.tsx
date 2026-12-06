@@ -1,0 +1,45 @@
+"use client";
+
+import { Check, ChevronsUpDown } from "lucide-react";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/ui/menu";
+import { switchWorkspaceAction } from "./actions";
+
+type WorkspaceOption = { uuid: string; name: string };
+
+function WorkspaceTile({ name, size = 22 }: { name: string; size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.55) }}
+      className="inline-flex flex-none items-center justify-center rounded-md bg-accent font-semibold text-accent-fg"
+    >
+      {(name.trim()[0] ?? "?").toUpperCase()}
+    </span>
+  );
+}
+
+/** The Workspace switcher in the sidebar header. */
+export function WorkspaceMenu({ current, all }: { current: WorkspaceOption; all: WorkspaceOption[] }) {
+  return (
+    <Menu>
+      <MenuTrigger
+        aria-label="Workspace menu"
+        className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-control px-2 text-left text-sm font-medium text-fg hover:bg-hover"
+      >
+        <WorkspaceTile name={current.name} />
+        <span className="min-w-0 flex-1 truncate">{current.name}</span>
+        <ChevronsUpDown size={14} strokeWidth={1.75} className="flex-none text-fg-3" aria-hidden="true" />
+      </MenuTrigger>
+      <MenuContent className="w-60">
+        <MenuLabel>Switch Workspace</MenuLabel>
+        {all.map((workspace) => (
+          <MenuItem key={workspace.uuid} onClick={() => switchWorkspaceAction(workspace.uuid)}>
+            <WorkspaceTile name={workspace.name} size={20} />
+            <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
+            {workspace.uuid === current.uuid && <Check size={14} strokeWidth={2} className="text-accent" aria-hidden="true" />}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
+  );
+}
