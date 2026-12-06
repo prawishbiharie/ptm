@@ -1,0 +1,178 @@
+import "server-only";
+import { cache } from "react";
+import { and, asc, count, desc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
+import { db } from "@/server/db";
+import { projects, projectMembers, projectUserState, statuses, tasks, users, workspaceMembers, workspaces } from "@/server/db/schema";
+import type { CurrentUser } from "@/server/auth/session";
+import type { WorkspaceContext } from "@/server/workspaces/context";
+
+/** What the UI may know about a project. Public id only. */
+export type ProjectSummary = {
+  uuid: string;
+  name: string;
+  key: string;
+  isFavorite: boolean;
+};
+
+/**
+ * Projects the member can see in a Workspace: not deleted or archived, and open ones for everyone;
+ * private ones only for project members, Owners and Admins (docs/permissions.md).
+ */
+function visibleProjects(ws: WorkspaceContext) {
+  const seesPrivate = ws.role === "owner" || ws.role === "admin";
+  return and(
+    eq(projects.workspaceId, ws.id),
+    isNull(projects.deletedAt),
+    isNull(projects.archivedAt),
+    seesPrivate
+      ? undefined
+      : or(
+          eq(projects.isPrivate, false),
+          exists(
+            db
+              .select({ one: sql`1` })
+              .from(projectMembers)
+              .where(and(eq(projectMembers.projectId, projects.id), eq(projectMembers.workspaceMemberId, ws.memberId))),
+          ),
+        ),
+  );
+}
+
+const stateJoin = (ws: WorkspaceContext) =>
+  and(
+    eq(projectUserState.projectId, projects.id),
+    eq(projectUserState.workspaceId, ws.id),
+    eq(projectUserState.workspaceMemberId, ws.memberId),
+  );
+
+/** Sidebar data: favorites, the most recently visited other projects, and how many projects there are. */
+export const getSidebarProjects = cache(async (ws: WorkspaceContext) => {
+  const rows = await db
+    .select({
+      uuid: projects.uuid,
+      name: projects.name,
+      key: projects.key,
+      isFavorite: projectUserState.isFavorite,
+      lastVisitedAt: projectUserState.lastVisitedAt,
+    })
+    .from(projects)
+    .leftJoin(projectUserState, stateJoin(ws))
+    .where(visibleProjects(ws))
+    .orderBy(desc(projectUserState.lastVisitedAt), asc(projects.id));
+
+  const toSummary = (r: (typeof rows)[number]): ProjectSummary => ({
+    uuid: r.uuid,
+    name: r.name,
+    key: r.key,
+    isFavorite: r.isFavorite ?? false,
+  });
+  const favorites = rows.filter((r) => r.isFavorite).map(toSummary);
+  // Recent shows visited projects that are not already favorites; a fresh Workspace shows the first few.
+  const others = rows.filter((r) => !r.isFavorite);
+  const visited = others.filter((r) => r.lastVisitedAt);
+  const recent = (visited.length > 0 ? visited : others).slice(0, 5).map(toSummary);
+  return { favorites, recent, total: rows.length };
+});
+
+/** All visible projects with their open-task counts, for the All projects page. */
+export async function listProjects(ws: WorkspaceContext) {
+  const rows = await db
+    .select({
+      uuid: projects.uuid,
+      name: projects.name,
+      key: projects.key,
+      isFavorite: projectUserState.isFavorite,
+      openTasks: count(tasks.id),
+    })
+    .from(projects)
+    .leftJoin(projectUserState, stateJoin(ws))
+    .leftJoin(
+      tasks,
+      and(
+        eq(tasks.projectId, projects.id),
+        isNull(tasks.deletedAt),
+        isNull(tasks.archivedAt),
+        inArray(
+          tasks.statusId,
+          db.select({ id: statuses.id }).from(statuses).where(inArray(statuses.category, ["not_started", "active"])),
+        ),
+      ),
+    )
+    .where(visibleProjects(ws))
+    .groupBy(projects.id, projectUserState.isFavorite)
+    .orderBy(asc(projects.name));
+  return rows.map((r) => ({ ...r, isFavorite: r.isFavorite ?? false }));
+}
+
+/**
+ * Finds a project by its public id for a user, in whichever of their Workspaces it lives.
+ * Returns null when it does not exist or the user cannot see it: callers answer 404 either way,
+ * so a URL never reveals whether a project exists.
+ */
+export const findProjectForUser = cache(async (user: CurrentUser, projectUuid: string) => {
+  const [row] = await db
+    .select({
+      project: { id: projects.id, uuid: projects.uuid, name: projects.name, key: projects.key, description: projects.description },
+      workspace: {
+        id: workspaces.id,
+        uuid: workspaces.uuid,
+        name: workspaces.name,
+        memberId: workspaceMembers.id,
+        memberUuid: workspaceMembers.uuid,
+        role: workspaceMembers.role,
+      },
+      isFavorite: projectUserState.isFavorite,
+    })
+    .from(projects)
+    .innerJoin(workspaces, and(eq(workspaces.id, projects.workspaceId), isNull(workspaces.deletedAt)))
+    .innerJoin(workspaceMembers, and(eq(workspaceMembers.workspaceId, workspaces.id), eq(workspaceMembers.userId, user.id)))
+    .leftJoin(
+      projectUserState,
+      and(
+        eq(projectUserState.projectId, projects.id),
+        eq(projectUserState.workspaceId, workspaces.id),
+        eq(projectUserState.workspaceMemberId, workspaceMembers.id),
+      ),
+    )
+    .where(eq(projects.uuid, projectUuid))
+    .limit(1);
+  if (!row) return null;
+
+  const ws: WorkspaceContext = row.workspace;
+  const [visible] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, row.project.id), visibleProjects(ws)));
+  if (!visible) return null;
+  return { project: row.project, workspace: ws, isFavorite: row.isFavorite ?? false };
+});
+
+/** The Workspace's members, for avatar stacks. */
+export async function listWorkspaceMembers(ws: WorkspaceContext) {
+  return db
+    .select({ uuid: workspaceMembers.uuid, name: users.name })
+    .from(workspaceMembers)
+    .innerJoin(users, eq(users.id, workspaceMembers.userId))
+    .where(eq(workspaceMembers.workspaceId, ws.id))
+    .orderBy(asc(workspaceMembers.joinedAt), asc(workspaceMembers.id));
+}
+
+/** Marks a project as a favorite (or not) for one member. */
+export async function setProjectFavorite(ws: WorkspaceContext, projectId: number, isFavorite: boolean) {
+  await db
+    .insert(projectUserState)
+    .values({ workspaceId: ws.id, workspaceMemberId: ws.memberId, projectId, isFavorite })
+    .onConflictDoUpdate({
+      target: [projectUserState.workspaceMemberId, projectUserState.projectId],
+      set: { isFavorite },
+    });
+}
+
+/** Records that a member opened a project, which feeds the sidebar's Recent list. */
+export async function recordProjectVisit(ws: WorkspaceContext, projectId: number) {
+  const now = new Date();
+  await db
+    .insert(projectUserState)
+    .values({ workspaceId: ws.id, workspaceMemberId: ws.memberId, projectId, lastVisitedAt: now })
+    .onConflictDoUpdate({
+      target: [projectUserState.workspaceMemberId, projectUserState.projectId],
+      set: { lastVisitedAt: now },
+    });
+}
