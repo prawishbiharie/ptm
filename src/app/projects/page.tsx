@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { NewProjectButton } from "@/features/projects/new-project";
 import { ProjectsTable } from "@/features/projects/projects-table";
 import { AppShell } from "@/features/shell/app-shell";
 import { ShowSidebarButton } from "@/features/shell/sidebar-toggle";
@@ -19,6 +20,9 @@ async function AllProjects() {
         <div className="flex items-center gap-3">
           <ShowSidebarButton className="-ml-2" />
           <h1 className="text-xl font-medium text-fg">All projects</h1>
+          <div className="ml-auto">
+            <NewProjectButton />
+          </div>
         </div>
         <ProjectsTable projects={projects} />
       </div>

@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
+import { isValidProjectKey } from "@/lib/project-key";
+import { createProject, type CreateProjectResult } from "@/server/projects/create-project";
 import { findProjectForUser, recordProjectVisit, setProjectFavorite } from "@/server/projects/queries";
+import { listUserWorkspaces } from "@/server/workspaces/context";
 
 const projectUuid = z.uuid();
 
@@ -26,4 +29,25 @@ export async function visitProjectAction(uuid: string) {
   const found = await findProjectForUser(user, parsed.data);
   if (!found) return;
   await recordProjectVisit(found.workspace, found.project.id);
+}
+
+const newProjectSchema = z.object({
+  workspaceUuid: z.uuid(),
+  name: z.string().trim().min(1, "Enter a project name.").max(80, "Use 80 characters or fewer."),
+  key: z.string().refine(isValidProjectKey, "Use 2 to 10 capital letters or digits, starting with a letter."),
+});
+
+/** Creates a project in a Workspace the signed-in user belongs to (every role but Guest may). */
+export async function createProjectAction(input: z.input<typeof newProjectSchema>): Promise<CreateProjectResult> {
+  const parsed = newProjectSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+
+  const user = await requireUser();
+  const workspace = (await listUserWorkspaces(user.id)).find((w) => w.uuid === parsed.data.workspaceUuid);
+  if (!workspace) return { ok: false, error: "That Workspace is not available." };
+  if (workspace.role === "guest") return { ok: false, error: "Guests cannot create projects." };
+
+  const result = await createProject(workspace, { name: parsed.data.name, key: parsed.data.key });
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }
