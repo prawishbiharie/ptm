@@ -1,14 +1,12 @@
 "use client";
 
-import { useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { localToday } from "@/lib/dates";
 import type { StatusCategory } from "@/lib/task-fields";
 import type { StatusSummary, TaskRow as Task } from "@/server/tasks/queries";
 import { setTaskDoneAction } from "./actions";
 import { TaskRow } from "./task-row";
-
-const subscribeNever = () => () => {};
+import { useToday } from "./use-today";
 
 type Change = { taskUuid: string; statusUuid: string };
 
@@ -22,14 +20,17 @@ export function TaskList({
   statuses,
   tasks,
   serverToday,
+  selectedTaskUuid,
 }: {
   projectUuid: string;
   statuses: StatusSummary[];
   tasks: Task[];
   /** The server's date, used for the first paint; the browser's own date takes over right after. */
   serverToday: string;
+  /** The task open in the side panel, if any. */
+  selectedTaskUuid: string | null;
 }) {
-  const today = useSyncExternalStore(subscribeNever, localToday, () => serverToday);
+  const today = useToday(serverToday);
   const [, startTransition] = useTransition();
   const [shown, applyChange] = useOptimistic(tasks, (current, change: Change) =>
     current.map((t) => (t.uuid === change.taskUuid ? { ...t, statusUuid: change.statusUuid } : t)),
@@ -89,6 +90,8 @@ export function TaskList({
                     task={task}
                     category={categoryOf.get(task.statusUuid) ?? "not_started"}
                     today={today}
+                    href={`/projects/${projectUuid}?task=${task.uuid}`}
+                    selected={task.uuid === selectedTaskUuid}
                     onToggleDone={(done) => toggleDone(task, done)}
                   />
                 ))}

@@ -1,0 +1,179 @@
+"use client";
+
+import { useState } from "react";
+import { Calendar, Check } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PriorityFlag } from "@/components/ui/priority-flag";
+import { StatusGlyph } from "@/components/ui/status-glyph";
+import { cn } from "@/lib/cn";
+import { addDays, formatDue, weekdayOf } from "@/lib/dates";
+import { priorityLabel, type Priority } from "@/lib/task-fields";
+import type { StatusSummary } from "@/server/tasks/queries";
+
+/** The pill that opens a picker. Quiet: tinted fill and a hairline border, never a second primary button. */
+const pillClass =
+  "inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-line bg-neutral-tint px-3 text-[13px] text-fg transition-colors hover:border-line-strong data-[popup-open]:border-line-strong";
+
+export type Person = { uuid: string; name: string };
+
+export function StatusPicker({
+  statuses,
+  value,
+  onChange,
+}: {
+  statuses: StatusSummary[];
+  value: string;
+  onChange: (statusUuid: string) => void;
+}) {
+  const current = statuses.find((s) => s.uuid === value);
+  return (
+    <Menu>
+      <MenuTrigger className={pillClass} aria-label={`Status: ${current?.name ?? "none"}`}>
+        {current && <StatusGlyph category={current.category} size={14} />}
+        {current?.name ?? "Status"}
+      </MenuTrigger>
+      <MenuContent>
+        <MenuLabel>Status</MenuLabel>
+        <MenuRadioGroup value={value} onValueChange={onChange}>
+          {statuses.map((status) => (
+            <MenuRadioItem key={status.uuid} value={status.uuid}>
+              <StatusGlyph category={status.category} size={14} />
+              {status.name}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+const priorityOrder: Priority[] = ["urgent", "high", "medium", "low", "none"];
+
+export function PriorityPicker({ value, onChange }: { value: Priority; onChange: (priority: Priority) => void }) {
+  return (
+    <Menu>
+      <MenuTrigger className={pillClass} aria-label={`Priority: ${priorityLabel[value]}`}>
+        <PriorityFlag priority={value} variant="full" />
+        {value === "none" ? "Priority" : priorityLabel[value]}
+      </MenuTrigger>
+      <MenuContent>
+        <MenuLabel>Priority</MenuLabel>
+        <MenuRadioGroup value={value} onValueChange={onChange}>
+          {priorityOrder.map((priority) => (
+            <MenuRadioItem key={priority} value={priority}>
+              <PriorityFlag priority={priority} variant="full" />
+              {priorityLabel[priority]}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+const UNASSIGNED = "unassigned";
+
+export function AssigneePicker({
+  people,
+  value,
+  onChange,
+}: {
+  people: Person[];
+  value: Person | null;
+  onChange: (person: Person | null) => void;
+}) {
+  return (
+    <Menu>
+      <MenuTrigger className={pillClass} aria-label={`Assignee: ${value?.name ?? "unassigned"}`}>
+        <Avatar name={value?.name ?? null} id={value?.uuid} size={18} />
+        <span className="truncate">{value?.name ?? "Assignee"}</span>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuLabel>Assign to</MenuLabel>
+        <MenuRadioGroup
+          value={value?.uuid ?? UNASSIGNED}
+          onValueChange={(next) => onChange(people.find((p) => p.uuid === next) ?? null)}
+        >
+          <MenuRadioItem value={UNASSIGNED}>
+            <Avatar name={null} size={18} />
+            Unassigned
+          </MenuRadioItem>
+          {people.map((person) => (
+            <MenuRadioItem key={person.uuid} value={person.uuid}>
+              <Avatar name={person.name} id={person.uuid} size={18} />
+              {person.name}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+const toneText = { overdue: "text-danger-text", today: "text-warning-text", neutral: "text-fg" } as const;
+
+/** "Next week": the next Monday, or the one after when that is already tomorrow (so it never repeats "Tomorrow"). */
+function nextWeek(today: string) {
+  const untilMonday = ((8 - weekdayOf(today)) % 7) || 7;
+  return addDays(today, untilMonday === 1 ? 8 : untilMonday);
+}
+
+export function DuePicker({ value, today, onChange }: { value: string | null; today: string; onChange: (date: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const due = value ? formatDue(value, today) : null;
+  const choose = (date: string | null) => {
+    onChange(date);
+    setOpen(false);
+  };
+  const quick = [
+    { label: "Today", date: today },
+    { label: "Tomorrow", date: addDays(today, 1) },
+    { label: "Next week", date: nextWeek(today) },
+  ];
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger className={cn(pillClass, due && toneText[due.tone])} aria-label={`Due date: ${due?.label ?? "none"}`}>
+        <Calendar size={14} strokeWidth={1.75} aria-hidden="true" />
+        {due?.label ?? "Due date"}
+      </PopoverTrigger>
+      <PopoverContent className="w-60">
+        <div className="px-1 pb-1.5 pt-1 text-xs text-fg-3">Due date</div>
+        <div className="flex flex-col">
+          {quick.map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              onClick={() => choose(option.date)}
+              className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-fg-2 hover:bg-hover hover:text-fg"
+            >
+              {option.label}
+              {value === option.date && <Check size={14} strokeWidth={2} className="ml-auto text-accent" aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+        <div className="mt-1.5 border-t border-line px-1 pt-2.5">
+          <label className="flex flex-col gap-1 text-xs text-fg-3">
+            Pick a date
+            <input
+              type="date"
+              value={value ?? ""}
+              onChange={(event) => onChange(event.target.value || null)}
+              className="h-9 rounded-control border border-line-strong bg-transparent px-2 text-sm text-fg outline-none focus:border-accent"
+            />
+          </label>
+          {value && (
+            <button
+              type="button"
+              onClick={() => choose(null)}
+              className="mt-2 mb-1 text-[13px] text-fg-2 underline-offset-2 hover:text-fg hover:underline"
+            >
+              Clear date
+            </button>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
