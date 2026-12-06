@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Columns3, List } from "lucide-react";
 import { AvatarStack } from "@/components/ui/avatar";
 import { ProjectIcon } from "@/components/ui/project-icon";
 import { ShowSidebarButton } from "@/features/shell/sidebar-toggle";
@@ -8,11 +10,14 @@ export function ProjectHeader({
   project,
   isFavorite,
   members,
+  view = "list",
   overdueCount = 0,
 }: {
   project: { uuid: string; name: string };
   isFavorite: boolean;
   members: Array<{ id: string; name: string }>;
+  /** Which view is open: List is the default and has no query, Board is `?view=board`. */
+  view?: "list" | "board";
   overdueCount?: number;
 }) {
   return (
@@ -30,13 +35,33 @@ export function ProjectHeader({
         </div>
       </div>
       <nav aria-label="Views" className="mt-3 flex gap-5">
-        <span
-          aria-current="page"
-          className="-mb-px flex h-[42px] items-center border-b-2 border-accent text-sm font-medium text-fg"
-        >
+        <ViewTab href={`/projects/${project.uuid}`} active={view === "list"} icon={<List size={16} strokeWidth={1.75} aria-hidden="true" />}>
           List
-        </span>
+        </ViewTab>
+        <ViewTab
+          href={`/projects/${project.uuid}?view=board`}
+          active={view === "board"}
+          icon={<Columns3 size={16} strokeWidth={1.75} aria-hidden="true" />}
+        >
+          Board
+        </ViewTab>
       </nav>
     </header>
+  );
+}
+
+function ViewTab({ href, active, icon, children }: { href: string; active: boolean; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={active ? "page" : undefined}
+      className={`-mb-px flex h-[42px] items-center gap-1.5 border-b-2 text-sm transition-colors ${
+        active ? "border-accent font-medium text-fg" : "border-transparent text-fg-2 hover:text-fg"
+      }`}
+    >
+      {icon}
+      {children}
+    </Link>
   );
 }

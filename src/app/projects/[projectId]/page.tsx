@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProjectHeader } from "@/features/projects/project-header";
+import { TaskBoard } from "@/features/tasks/task-board";
 import { TaskList } from "@/features/tasks/task-list";
 import { TaskPanel } from "@/features/tasks/task-panel";
 import { VisitTracker } from "@/features/projects/visit-tracker";
@@ -16,9 +17,10 @@ async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ projectId: string }>;
-  searchParams: Promise<{ task?: string }>;
+  searchParams: Promise<{ task?: string; view?: string }>;
 }) {
-  const [{ projectId }, { task: taskParam }] = await Promise.all([params, searchParams]);
+  const [{ projectId }, { task: taskParam, view: viewParam }] = await Promise.all([params, searchParams]);
+  const view = viewParam === "board" ? "board" : "list";
   const parsed = z.uuid().safeParse(projectId);
   if (!parsed.success) notFound();
 
@@ -46,9 +48,18 @@ async function ProjectPage({
             project={found.project}
             isFavorite={found.isFavorite}
             members={members.map((m) => ({ id: m.uuid, name: m.name }))}
+            view={view}
             overdueCount={overdueCount}
           />
-          {tasks.length === 0 ? (
+          {view === "board" ? (
+            <TaskBoard
+              projectUuid={found.project.uuid}
+              statuses={statuses}
+              tasks={tasks}
+              serverToday={today}
+              selectedTaskUuid={selectedTask?.uuid ?? null}
+            />
+          ) : tasks.length === 0 ? (
             <EmptyState title="No tasks yet" description="Tasks you add to this project will show up here." />
           ) : (
             <TaskList
@@ -68,7 +79,7 @@ async function ProjectPage({
             statuses={statuses}
             people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
             serverToday={today}
-            closeHref={`/projects/${found.project.uuid}`}
+            closeHref={`/projects/${found.project.uuid}${view === "board" ? "?view=board" : ""}`}
           />
         )}
       </div>
@@ -77,7 +88,10 @@ async function ProjectPage({
   );
 }
 
-export default function Page(props: { params: Promise<{ projectId: string }>; searchParams: Promise<{ task?: string }> }) {
+export default function Page(props: {
+  params: Promise<{ projectId: string }>;
+  searchParams: Promise<{ task?: string; view?: string }>;
+}) {
   return (
     <Suspense>
       <ProjectPage params={props.params} searchParams={props.searchParams} />
