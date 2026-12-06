@@ -1,0 +1,221 @@
+"use client";
+
+import { Check, ListFilter, Rows3, SlidersHorizontal, X } from "lucide-react";
+import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { StatusGlyph } from "@/components/ui/status-glyph";
+import { cn } from "@/lib/cn";
+import { priorityLabel, type StatusCategory } from "@/lib/task-fields";
+import {
+  UNASSIGNED,
+  dueBucketLabel,
+  dueBuckets,
+  filterCount,
+  groupingLabel,
+  groupings,
+  priorityOrder,
+  toggled,
+} from "@/lib/view-prefs";
+import { useViewPrefs } from "./view-prefs";
+
+export type ControlStatus = { uuid: string; name: string; category: StatusCategory };
+export type ControlPerson = { id: string; name: string };
+
+const triggerClass =
+  "inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] text-fg-2 outline-none transition-colors hover:bg-hover hover:text-fg data-[popup-open]:bg-hover data-[popup-open]:text-fg";
+
+/** Filter, Group by (List only) and Display, on the right of the header's view tabs. */
+export function ViewControls({
+  view,
+  people,
+  statuses,
+}: {
+  view: "list" | "board";
+  people: ControlPerson[];
+  statuses: ControlStatus[];
+}) {
+  const { prefs, update } = useViewPrefs();
+  const count = filterCount(prefs);
+
+  return (
+    <div className="flex items-center gap-0.5 pb-1">
+      <Menu>
+        <MenuTrigger className={triggerClass} aria-label={count > 0 ? `Filter, ${count} active` : "Filter"}>
+          <ListFilter size={15} strokeWidth={1.75} aria-hidden="true" />
+          <span className="@max-[600px]:hidden">Filter</span>
+          {count > 0 && <span className="rounded-full bg-accent-tint px-1.5 text-xs text-accent-text">{count}</span>}
+        </MenuTrigger>
+        <MenuContent align="end" className="max-h-[70vh] w-64 overflow-y-auto">
+          <MenuLabel>Assignee</MenuLabel>
+          <MenuCheckboxItem
+            checked={prefs.assignees.includes(UNASSIGNED)}
+            onCheckedChange={() => update({ assignees: toggled(prefs.assignees, UNASSIGNED) })}
+          >
+            Unassigned
+          </MenuCheckboxItem>
+          {people.map((person) => (
+            <MenuCheckboxItem
+              key={person.id}
+              checked={prefs.assignees.includes(person.id)}
+              onCheckedChange={() => update({ assignees: toggled(prefs.assignees, person.id) })}
+            >
+              <span className="truncate">{person.name}</span>
+            </MenuCheckboxItem>
+          ))}
+          <MenuSeparator />
+          <MenuLabel>Status</MenuLabel>
+          {statuses.map((status) => (
+            <MenuCheckboxItem
+              key={status.uuid}
+              checked={prefs.statuses.includes(status.uuid)}
+              onCheckedChange={() => update({ statuses: toggled(prefs.statuses, status.uuid) })}
+            >
+              <StatusGlyph category={status.category} size={14} />
+              <span className="truncate">{status.name}</span>
+            </MenuCheckboxItem>
+          ))}
+          <MenuSeparator />
+          <MenuLabel>Priority</MenuLabel>
+          {priorityOrder.map((priority) => (
+            <MenuCheckboxItem
+              key={priority}
+              checked={prefs.priorities.includes(priority)}
+              onCheckedChange={() => update({ priorities: toggled(prefs.priorities, priority) })}
+            >
+              {priorityLabel[priority]}
+            </MenuCheckboxItem>
+          ))}
+          <MenuSeparator />
+          <MenuLabel>Due date</MenuLabel>
+          {dueBuckets.map((bucket) => (
+            <MenuCheckboxItem
+              key={bucket}
+              checked={prefs.due.includes(bucket)}
+              onCheckedChange={() => update({ due: toggled(prefs.due, bucket) })}
+            >
+              {dueBucketLabel[bucket]}
+            </MenuCheckboxItem>
+          ))}
+          {count > 0 && (
+            <>
+              <MenuSeparator />
+              <MenuItem onClick={() => update({ assignees: [], statuses: [], priorities: [], due: [] })}>Clear all filters</MenuItem>
+            </>
+          )}
+        </MenuContent>
+      </Menu>
+
+      {view === "list" && (
+        <Menu>
+          <MenuTrigger className={triggerClass} aria-label={`Group by: ${groupingLabel[prefs.group]}`}>
+            <Rows3 size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span className="@max-[600px]:hidden">Group by</span>
+            {prefs.group !== "status" && <span className="text-fg-3 @max-[600px]:hidden">{groupingLabel[prefs.group]}</span>}
+          </MenuTrigger>
+          <MenuContent align="end">
+            <MenuLabel>Group by</MenuLabel>
+            <MenuRadioGroup value={prefs.group} onValueChange={(group) => update({ group })}>
+              {groupings.map((grouping) => (
+                <MenuRadioItem key={grouping} value={grouping}>
+                  {groupingLabel[grouping]}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuContent>
+        </Menu>
+      )}
+
+      <Menu>
+        <MenuTrigger className={triggerClass} aria-label="Display">
+          <SlidersHorizontal size={15} strokeWidth={1.75} aria-hidden="true" />
+          <span className="@max-[600px]:hidden">Display</span>
+        </MenuTrigger>
+        <MenuContent align="end">
+          <MenuLabel>Display</MenuLabel>
+          <MenuCheckboxItem checked={prefs.showClosed} onCheckedChange={(showClosed) => update({ showClosed })}>
+            Show Done and Canceled
+          </MenuCheckboxItem>
+          {view === "list" && (
+            <MenuCheckboxItem checked={prefs.expandSubtasks} onCheckedChange={(expandSubtasks) => update({ expandSubtasks })}>
+              Expand subtasks
+            </MenuCheckboxItem>
+          )}
+        </MenuContent>
+      </Menu>
+    </div>
+  );
+}
+
+/** The filters that are on, as removable chips under the view tabs, with a way to clear them all. */
+export function ActiveFilters({ people, statuses }: { people: ControlPerson[]; statuses: ControlStatus[] }) {
+  const { prefs, update } = useViewPrefs();
+  if (filterCount(prefs) === 0) return null;
+
+  const chips: Array<{ key: string; label: string; remove: () => void }> = [
+    ...prefs.assignees.map((id) => ({
+      key: `assignee:${id}`,
+      label: `Assignee: ${id === UNASSIGNED ? "Unassigned" : (people.find((p) => p.id === id)?.name ?? "Former member")}`,
+      remove: () => update({ assignees: prefs.assignees.filter((v) => v !== id) }),
+    })),
+    ...prefs.statuses.map((id) => ({
+      key: `status:${id}`,
+      label: `Status: ${statuses.find((s) => s.uuid === id)?.name ?? "Removed status"}`,
+      remove: () => update({ statuses: prefs.statuses.filter((v) => v !== id) }),
+    })),
+    ...prefs.priorities.map((priority) => ({
+      key: `priority:${priority}`,
+      label: `Priority: ${priorityLabel[priority]}`,
+      remove: () => update({ priorities: prefs.priorities.filter((v) => v !== priority) }),
+    })),
+    ...prefs.due.map((bucket) => ({
+      key: `due:${bucket}`,
+      label: `Due: ${dueBucketLabel[bucket]}`,
+      remove: () => update({ due: prefs.due.filter((v) => v !== bucket) }),
+    })),
+  ];
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pb-3 pt-1" role="group" aria-label="Active filters">
+      {chips.map((chip) => (
+        <span key={chip.key} className="inline-flex h-6 items-center gap-1 rounded-full bg-neutral-tint pl-2.5 pr-1 text-xs text-fg-2">
+          {chip.label}
+          <button
+            type="button"
+            aria-label={`Remove filter ${chip.label}`}
+            onClick={chip.remove}
+            className="inline-flex size-4 items-center justify-center rounded-full text-fg-3 hover:bg-hover hover:text-fg"
+          >
+            <X size={12} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </span>
+      ))}
+      <button
+        type="button"
+        onClick={() => update({ assignees: [], statuses: [], priorities: [], due: [] })}
+        className={cn("h-6 rounded-full px-2 text-xs text-fg-3 hover:text-fg")}
+      >
+        Clear
+      </button>
+    </div>
+  );
+}
+
+/** The red "N overdue" chip: a button that filters the project to its overdue tasks. */
+export function OverdueChip({ count }: { count: number }) {
+  const { prefs, update } = useViewPrefs();
+  const active = prefs.due.length === 1 && prefs.due[0] === "overdue";
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      title={active ? "Showing overdue tasks" : "Show only overdue tasks"}
+      onClick={() => update(active ? { due: [] } : { due: ["overdue"] })}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full bg-danger-tint px-2.5 py-0.5 text-xs text-danger-text hover:opacity-80",
+        active && "ring-1 ring-danger/50",
+      )}
+    >
+      {active && <Check size={12} strokeWidth={2} aria-hidden="true" />}
+      {count} overdue
+    </button>
+  );
+}

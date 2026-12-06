@@ -24,6 +24,8 @@ import {
 } from "@dnd-kit/core";
 import { StatusPill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
+import { isClosed, visibleTasks } from "@/lib/view-prefs";
+import { useViewPrefs } from "@/features/projects/view-prefs";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
 import { moveTaskAction } from "./actions";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
@@ -123,8 +125,8 @@ const moveOnBoard: KeyboardCoordinateGetter = (event, { active, context: { dropp
  */
 export function TaskBoard({
   projectUuid,
-  statuses,
-  tasks,
+  statuses: allStatuses,
+  tasks: allTasks,
   serverToday,
   selectedTaskUuid,
 }: {
@@ -135,6 +137,12 @@ export function TaskBoard({
   selectedTaskUuid: string | null;
 }) {
   const today = useToday(serverToday);
+  const { prefs } = useViewPrefs();
+  // Filters narrow the cards; a status filter or hiding closed tasks also drops whole columns.
+  const statuses = allStatuses.filter(
+    (s) => (prefs.showClosed || !isClosed(s.category)) && (prefs.statuses.length === 0 || prefs.statuses.includes(s.uuid)),
+  );
+  const tasks = visibleTasks(allTasks, prefs, today, new Map(allStatuses.map((s) => [s.uuid, s.category])));
   const [, startTransition] = useTransition();
   const [shown, applyChange] = useOptimistic(tasks, (current, change: Change) => {
     const moved = current.find((t) => t.uuid === change.taskUuid);
