@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
@@ -17,6 +17,9 @@ export const metadata: Metadata = {
   title: "PTM",
   description: "Project & Task Management",
 };
+
+// Lets the page draw under a phone's notch and home bar; the shell pads itself with the safe-area insets.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 // Runs before first paint so the saved theme and sidebar state never flash: theme from localStorage
 // (absent means follow the system), sidebar open or closed (default closed on narrow screens).

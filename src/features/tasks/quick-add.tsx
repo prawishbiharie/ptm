@@ -107,7 +107,7 @@ export function NewTaskButton() {
     <Button variant="primary" size="lg" onClick={() => open()} className="w-full justify-start">
       <Plus size={16} strokeWidth={2} aria-hidden="true" />
       <span className="flex-1 text-left">New task</span>
-      <kbd className="font-mono text-[11px] opacity-80">C</kbd>
+      <kbd className="font-mono text-[11px] opacity-80 max-md:hidden">C</kbd>
     </Button>
   );
 }
@@ -176,8 +176,9 @@ function QuickAddDialog({
         }
       }}
     >
-      <DialogContent placement="top" className="max-w-xl">
+      <DialogContent placement="sheet" className="max-w-xl">
         <DialogTitle className="sr-only">New task</DialogTitle>
+        <div aria-hidden="true" className="mx-auto mt-2.5 h-1 w-9 rounded-full bg-line-strong md:hidden" />
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -237,11 +238,11 @@ function QuickAddDialog({
             </p>
           </div>
           <div className="flex items-center gap-3 border-t border-line px-5 py-3">
-            <span className="mr-auto flex items-center gap-1.5 text-xs text-fg-3">
+            <span className="mr-auto flex items-center gap-1.5 text-xs text-fg-3 max-md:hidden">
               <Kbd>Enter</Kbd> create <Kbd>Ctrl Enter</Kbd> create another
             </span>
-            <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
-            <Button type="submit" variant="primary" disabled={pending}>
+            <DialogClose render={<Button variant="secondary" className="max-md:h-11 max-md:px-5" />}>Cancel</DialogClose>
+            <Button type="submit" variant="primary" disabled={pending} className="max-md:h-11 max-md:flex-1">
               Create task
             </Button>
           </div>

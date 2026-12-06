@@ -157,7 +157,7 @@ export function TaskList({
                   type="button"
                   aria-expanded={!isCollapsed}
                   onClick={() => toggleGroup(group.key)}
-                  className="flex h-9 w-full items-center gap-2 rounded-control px-2 text-left text-[13px] font-medium text-fg hover:bg-hover"
+                  className="flex h-9 w-full items-center gap-2 rounded-control px-2 text-left text-[13px] font-medium text-fg hover:bg-hover max-md:h-11"
                 >
                   <Chevron size={14} strokeWidth={1.75} className="text-fg-3" aria-hidden="true" />
                   {group.label}

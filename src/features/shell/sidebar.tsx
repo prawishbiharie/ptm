@@ -9,6 +9,7 @@ import { MyTasksCount } from "@/features/tasks/my-tasks-count";
 import { SearchButton } from "@/features/search/command-palette";
 import { AccountMenu } from "./account-menu";
 import { NavLink } from "./nav-link";
+import { SidebarFrame } from "./drawer";
 import { HideSidebarButton } from "./sidebar-toggle";
 import { WorkspaceMenu } from "./workspace-menu";
 
@@ -27,13 +28,15 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
   const serverToday = new Date().toISOString().slice(0, 10);
 
   return (
-    <aside aria-label="Sidebar" className="flex w-[232px] flex-none flex-col border-r border-line bg-s0 p-3 sidebar-closed:hidden">
+    <SidebarFrame>
       <div className="flex items-center gap-1.5">
         <WorkspaceMenu
           current={{ uuid: workspace.uuid, name: workspace.name }}
           all={workspaces.map((w) => ({ uuid: w.uuid, name: w.name }))}
         />
-        <SearchButton />
+        <span className="max-md:hidden">
+          <SearchButton />
+        </span>
         <HideSidebarButton />
       </div>
 
@@ -84,6 +87,6 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
       <div className="mt-2 border-t border-line pt-2">
         <AccountMenu user={{ uuid: user.uuid, name: user.name }} />
       </div>
-    </aside>
+    </SidebarFrame>
   );
 }

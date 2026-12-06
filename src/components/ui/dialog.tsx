@@ -10,21 +10,26 @@ export const DialogClose = BaseDialog.Close;
 /**
  * A modal dialog: dimmed backdrop, 16px radius, hairline border. Focus is trapped while open and
  * Escape closes it. `placement="top"` sits near the top like a capture box or palette (quick-add);
- * the default is centered. Give it a `DialogTitle` (visible or `sr-only`) so it has an accessible name.
+ * the default is centered. `placement="sheet"` is the same on a desktop but rises from the bottom edge on a phone. Give it a `DialogTitle` (visible or `sr-only`) so it has an accessible name.
  */
 export function DialogContent({
   placement = "center",
   className,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof BaseDialog.Popup>, "className"> & { placement?: "center" | "top"; className?: string }) {
+}: Omit<React.ComponentProps<typeof BaseDialog.Popup>, "className"> & { placement?: "center" | "top" | "sheet"; className?: string }) {
+  const sheet = placement === "sheet";
   return (
     <BaseDialog.Portal>
       <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-      <BaseDialog.Viewport className={cn("fixed inset-0 z-50 flex justify-center p-4", placement === "top" ? "items-start pt-[14vh]" : "items-center")}>
+      <BaseDialog.Viewport className={cn("fixed inset-0 z-50 flex justify-center p-4", placement === "center" ? "items-center" : "items-start pt-[14vh]", sheet && "max-md:items-end max-md:p-0 max-md:pt-0")}>
         <BaseDialog.Popup
           {...props}
-          className={cn("w-full max-w-lg rounded-dialog border border-line-strong bg-s2 shadow-xl shadow-black/20 outline-none", className)}
+          className={cn(
+            "w-full max-w-lg rounded-dialog border border-line-strong bg-s2 shadow-xl shadow-black/20 outline-none",
+            sheet && "max-md:max-w-none max-md:rounded-b-none max-md:rounded-t-[20px] max-md:border-x-0 max-md:border-b-0 max-md:pb-[env(safe-area-inset-bottom)]",
+            className,
+          )}
         >
           {children}
         </BaseDialog.Popup>

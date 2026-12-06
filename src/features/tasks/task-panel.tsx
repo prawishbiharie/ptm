@@ -3,7 +3,7 @@
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal, X } from "lucide-react";
+import { ChevronLeft, MoreHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -148,8 +148,11 @@ export function TaskPanel({
   }
 
   return (
-    <aside aria-label="Task details" className="flex w-[420px] flex-none flex-col overflow-y-auto border-l border-line bg-s1 @max-[900px]:w-[360px]">
-      <div className="flex items-center gap-1 px-5 pt-4">
+    <aside aria-label="Task details" className="flex w-[420px] flex-none flex-col overflow-y-auto border-l border-line bg-s1 @max-[900px]:w-[360px] max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full! max-md:border-l-0">
+      <div className="flex items-center gap-1 px-5 pt-4 max-md:pt-3">
+        <Link href={closeHref} scroll={false} aria-label="Back to the list" className={`${iconButtonClass} -ml-2 md:hidden`}>
+          <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
+        </Link>
         {parent && (
           <>
             <Link href={`${taskHrefBase}${parent.uuid}`} scroll={false} title={parent.title} className="font-mono text-xs text-fg-3 hover:text-fg hover:underline">
@@ -172,7 +175,7 @@ export function TaskPanel({
               </MenuItem>
             </MenuContent>
           </Menu>
-          <Link href={closeHref} scroll={false} aria-label="Close panel" title="Close (Esc)" className={iconButtonClass}>
+          <Link href={closeHref} scroll={false} aria-label="Close panel" title="Close (Esc)" className={`${iconButtonClass} max-md:hidden`}>
             <X size={18} strokeWidth={1.75} aria-hidden="true" />
           </Link>
         </div>

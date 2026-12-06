@@ -57,6 +57,8 @@
 
 /* Variant for styling when the user has hidden the sidebar (the attribute is set before first paint, see layout.tsx). */
 @custom-variant sidebar-closed (html[data-sidebar="closed"] &);
+/* The phone drawer is open. */
+@custom-variant drawer-open (html[data-drawer="open"] &);
 
 @theme inline {
   --color-s0: var(--surface-0);
@@ -201,4 +203,12 @@
   padding: 0.05rem 0.3rem;
   color: var(--accent-text);
   font-weight: 500;
+}
+
+/* Phones zoom the page when a field under 16px gets focus, so text fields never go below it. */
+@media (max-width: 767.98px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  .ProseMirror {
+    font-size: 16px !important;
+  }
 }
