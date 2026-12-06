@@ -108,7 +108,7 @@ export async function getTaskDescription(ws: WorkspaceContext, projectId: number
 }
 
 /** Subtask totals, done and open counts per parent task id. */
-async function countSubtasks(ws: WorkspaceContext, parentIds: number[]) {
+export async function countSubtasks(ws: WorkspaceContext, parentIds: number[]) {
   const result = new Map<number, { total: number; done: number; open: number }>();
   if (parentIds.length === 0) return result;
 
