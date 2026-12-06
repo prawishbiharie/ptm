@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { PanelLeft } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { SearchButton } from "@/features/search/command-palette";
 import { toggleSidebar } from "./preferences";
 
 /** Hides the sidebar. Lives in the sidebar header. */
@@ -15,7 +16,7 @@ export function HideSidebarButton() {
   );
 }
 
-/** Shows the sidebar again. Rendered in page headers, and visible only while the sidebar is hidden. */
+/** Shows the sidebar again, next to a search button (the sidebar's own is hidden with it). Rendered in page headers, and visible only while the sidebar is hidden. */
 export function ShowSidebarButton({ className }: { className?: string }) {
   // The wrapper does the hiding: IconButton sets its own display, which would win over `hidden`.
   return (
@@ -23,6 +24,7 @@ export function ShowSidebarButton({ className }: { className?: string }) {
       <IconButton label="Show sidebar ([)" onClick={toggleSidebar}>
         <PanelLeft size={18} strokeWidth={1.75} />
       </IconButton>
+      <SearchButton />
     </span>
   );
 }

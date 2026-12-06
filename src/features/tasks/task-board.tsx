@@ -308,7 +308,7 @@ function Column({
             type="button"
             aria-label={`Add task to ${status.name}`}
             title={`Add task to ${status.name}`}
-            onClick={() => open({ projectUuid, statusUuid: status.uuid, statusName: status.name })}
+            onClick={() => open({ target: { projectUuid, statusUuid: status.uuid, statusName: status.name } })}
             className="ml-auto inline-flex size-7 items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
             <Plus size={15} strokeWidth={1.75} aria-hidden="true" />

@@ -4,6 +4,7 @@ import type { CurrentUser } from "@/server/auth/session";
 import { getSidebarProjects } from "@/server/projects/queries";
 import { listUserWorkspaces, type WorkspaceContext } from "@/server/workspaces/context";
 import { NewProjectIconButton } from "@/features/projects/new-project";
+import { SearchButton } from "@/features/search/command-palette";
 import { AccountMenu } from "./account-menu";
 import { NavLink } from "./nav-link";
 import { HideSidebarButton } from "./sidebar-toggle";
@@ -24,6 +25,7 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
           current={{ uuid: workspace.uuid, name: workspace.name }}
           all={workspaces.map((w) => ({ uuid: w.uuid, name: w.name }))}
         />
+        <SearchButton />
         <HideSidebarButton />
       </div>
 

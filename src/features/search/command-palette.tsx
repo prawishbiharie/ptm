@@ -1,0 +1,280 @@
+"use client";
+
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CheckSquare, Folder, Plus, Search } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { IconButton } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import { ProjectIcon } from "@/components/ui/project-icon";
+import { StatusGlyph } from "@/components/ui/status-glyph";
+import { cn } from "@/lib/cn";
+import type { SearchResults } from "@/server/search/search";
+import { useQuickAdd } from "@/features/tasks/quick-add";
+import { searchAction } from "./actions";
+
+const PaletteContext = createContext<{ open: () => void } | null>(null);
+
+/** Opens the command palette from anywhere inside the app shell. */
+export function useCommandPalette() {
+  const context = useContext(PaletteContext);
+  if (!context) throw new Error("useCommandPalette must be used inside CommandPaletteProvider");
+  return context;
+}
+
+type RecentProject = { uuid: string; name: string; key: string };
+
+/**
+ * Holds the command palette for the whole shell: Cmd or Ctrl+K (or the search icon) opens it.
+ * `recentProjects` is what it offers before anything is typed.
+ */
+export function CommandPaletteProvider({ recentProjects, children }: { recentProjects: RecentProject[]; children: React.ReactNode }) {
+  const [isOpen, setIsOpen] = useState(false);
+  // Every opening gets a fresh palette, so it always starts empty.
+  const [session, setSession] = useState(0);
+
+  const value = useMemo(
+    () => ({
+      open: () => {
+        setSession((n) => n + 1);
+        setIsOpen(true);
+      },
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      if (isOpen) return setIsOpen(false);
+      // Leave other dialogs (quick-add, the New project dialog) alone while they are open.
+      if (document.querySelector('[role="dialog"]')) return;
+      value.open();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, value]);
+
+  return (
+    <PaletteContext.Provider value={value}>
+      {children}
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent placement="top" className="max-w-[584px] overflow-hidden">
+          <DialogTitle className="sr-only">Command palette</DialogTitle>
+          <Palette key={session} recentProjects={recentProjects} close={() => setIsOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </PaletteContext.Provider>
+  );
+}
+
+/** The search icon button for the sidebar header and the collapsed page headers. */
+export function SearchButton() {
+  const { open } = useCommandPalette();
+  return (
+    <IconButton label="Search (Ctrl K)" onClick={open}>
+      <Search size={17} strokeWidth={1.75} />
+    </IconButton>
+  );
+}
+
+type Entry = {
+  id: string;
+  /** The group heading above it; entries of one group sit together. */
+  group: string | null;
+  label: string;
+  icon: React.ReactNode;
+  hint?: React.ReactNode;
+  run: () => void;
+};
+
+const SEARCH_DELAY_MS = 120;
+
+function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; close: () => void }) {
+  const router = useRouter();
+  const quickAdd = useQuickAdd();
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  // What the server last answered, and for which text. It can lag a keystroke behind the box.
+  const [found, setFound] = useState<{ text: string; results: SearchResults } | null>(null);
+
+  const text = query.trim();
+
+  useEffect(() => {
+    if (!text) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchAction(text);
+        if (cancelled) return;
+        setFound({ text, results });
+        setActiveIndex(0);
+      } catch {
+        // A failed search just leaves the list as it was; typing again retries.
+      }
+    }, SEARCH_DELAY_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [text]);
+
+  const entries = useMemo(() => {
+    const go = (href: string) => () => {
+      close();
+      router.push(href);
+    };
+    const openTask = (projectUuid: string, taskUuid: string) => () => {
+      close();
+      // Stay on the board when it is the project already on screen.
+      const here = window.location;
+      const sameBoard = here.pathname === `/projects/${projectUuid}` && new URLSearchParams(here.search).get("view") === "board";
+      router.push(`/projects/${projectUuid}?${sameBoard ? "view=board&" : ""}task=${taskUuid}`);
+    };
+    const createTask: Entry = {
+      id: "action-create-task",
+      group: "Actions",
+      label: "Create task",
+      icon: <Plus size={16} strokeWidth={1.75} aria-hidden="true" />,
+      hint: <Kbd>C</Kbd>,
+      run: () => {
+        close();
+        quickAdd.open();
+      },
+    };
+    const actions: Entry[] = [
+      createTask,
+      { id: "action-my-tasks", group: "Actions", label: "Go to My Tasks", icon: <CheckSquare size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/my-tasks") },
+      { id: "action-projects", group: "Actions", label: "Browse all projects", icon: <Folder size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/projects") },
+    ];
+    const projectEntry = (p: RecentProject, group: string): Entry => ({
+      id: `project-${p.uuid}`,
+      group,
+      label: p.name,
+      icon: <ProjectIcon id={p.uuid} name={p.name} size={18} />,
+      hint: <span className="font-mono text-xs text-fg-3">{p.key}</span>,
+      run: go(`/projects/${p.uuid}`),
+    });
+
+    if (!text) return [...recentProjects.map((p) => projectEntry(p, "Recent")), ...actions];
+
+    const results = found?.results;
+    const taskEntries: Entry[] = (results?.tasks ?? []).map((t) => ({
+      id: `task-${t.uuid}`,
+      group: "Tasks",
+      label: t.title,
+      icon: <StatusGlyph category={t.category} size={16} />,
+      hint: <span className="font-mono text-xs text-fg-3">{t.key}</span>,
+      run: openTask(t.project.uuid, t.uuid),
+    }));
+    const projectEntries = (results?.projects ?? []).map((p) => projectEntry(p, "Projects"));
+    const matchingActions = actions.filter((a) => a.label.toLowerCase().includes(text.toLowerCase()));
+    const list = [...taskEntries, ...projectEntries, ...matchingActions];
+
+    // Only claim there is nothing once the server has answered for exactly this text.
+    if (list.length === 0 && found?.text === text) {
+      return [
+        {
+          id: "action-create-from-text",
+          group: null,
+          label: `Create task “${text}”`,
+          icon: <Plus size={16} strokeWidth={1.75} aria-hidden="true" />,
+          hint: <Kbd>Enter</Kbd>,
+          run: () => {
+            close();
+            quickAdd.open({ text });
+          },
+        },
+      ];
+    }
+    return list;
+  }, [text, found, recentProjects, close, router, quickAdd]);
+
+  const nothingFound = !!text && found?.text === text && entries.length === 1 && entries[0].id === "action-create-from-text";
+  const active = Math.min(activeIndex, Math.max(entries.length - 1, 0));
+  const activeId = entries[active] ? `palette-option-${entries[active].id}` : undefined;
+
+  // Keep the highlighted row visible while arrowing through a long list.
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
+
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (entries.length === 0) return;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActiveIndex((active + step + entries.length) % entries.length);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      entries[active]?.run();
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex h-[52px] items-center gap-3 border-b border-line px-4">
+        <Search size={18} strokeWidth={1.75} className="flex-none text-fg-3" aria-hidden="true" />
+        <input
+          autoFocus
+          role="combobox"
+          aria-label="Search tasks, projects, or run an action"
+          aria-expanded="true"
+          aria-controls="palette-list"
+          aria-activedescendant={activeId}
+          aria-autocomplete="list"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Search tasks, projects, or run an action"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActiveIndex(0);
+          }}
+          onKeyDown={onKeyDown}
+          className="min-w-0 flex-1 bg-transparent text-[15px] text-fg outline-none placeholder:text-fg-3"
+        />
+        <Kbd>Esc</Kbd>
+      </div>
+
+      <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[50vh] overflow-y-auto px-2 pb-2 pt-1">
+        {nothingFound && <p className="px-2.5 pb-1 pt-3 text-[13px] text-fg-3">Nothing matches “{text}”.</p>}
+        {entries.map((entry, index) => (
+          <div key={entry.id}>
+            {entry.group && entry.group !== entries[index - 1]?.group && (
+              <div role="presentation" className="px-2.5 pb-1 pt-3 text-xs text-fg-3">
+                {entry.group}
+              </div>
+            )}
+            <div
+              id={`palette-option-${entry.id}`}
+              role="option"
+              aria-selected={index === active}
+              onMouseMove={() => setActiveIndex(index)}
+              onClick={entry.run}
+              className={cn(
+                "flex cursor-default items-center gap-3 rounded-lg px-2.5 py-2 text-[14px] text-fg",
+                index === active && "bg-accent-tint",
+              )}
+            >
+              <span className="flex w-[18px] flex-none items-center justify-center text-fg-2">{entry.icon}</span>
+              <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+              {entry.hint}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-4 border-t border-line px-4 py-2.5 text-xs text-fg-3">
+        <span className="flex items-center gap-1.5">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd> move
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Kbd>Enter</Kbd> open
+        </span>
+      </div>
+    </div>
+  );
+}

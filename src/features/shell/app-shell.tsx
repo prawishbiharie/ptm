@@ -1,7 +1,8 @@
 import { NewProjectProvider } from "@/features/projects/new-project";
+import { CommandPaletteProvider } from "@/features/search/command-palette";
 import { NewTaskButton, QuickAddProvider } from "@/features/tasks/quick-add";
 import type { CurrentUser } from "@/server/auth/session";
-import { listProjectOptions, listWorkspaceMembers } from "@/server/projects/queries";
+import { getSidebarProjects, listProjectOptions, listWorkspaceMembers } from "@/server/projects/queries";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 import { Sidebar } from "./sidebar";
 import { ShellShortcuts } from "./sidebar-toggle";
@@ -21,7 +22,13 @@ export async function AppShell({
   projectUuid?: string | null;
   children: React.ReactNode;
 }) {
-  const [projects, members] = await Promise.all([listProjectOptions(workspace), listWorkspaceMembers(workspace)]);
+  const [projects, members, sidebarProjects] = await Promise.all([
+    listProjectOptions(workspace),
+    listWorkspaceMembers(workspace),
+    getSidebarProjects(workspace),
+  ]);
+  // The palette offers the projects the sidebar leads with: favorites first, then recent ones.
+  const recentProjects = [...sidebarProjects.favorites, ...sidebarProjects.recent].slice(0, 5);
 
   return (
     <QuickAddProvider
@@ -30,11 +37,13 @@ export async function AppShell({
       defaultProjectUuid={projectUuid}
     >
       <NewProjectProvider workspaceUuid={workspace.uuid} takenKeys={projects.map((p) => p.key)}>
-        <div className="flex h-screen w-screen overflow-hidden bg-s1 text-fg">
-          <Sidebar user={user} workspace={workspace} newTask={<NewTaskButton />} />
-          <main className="@container flex min-w-0 flex-1 flex-col overflow-y-auto">{children}</main>
-          <ShellShortcuts />
-        </div>
+        <CommandPaletteProvider recentProjects={recentProjects}>
+          <div className="flex h-screen w-screen overflow-hidden bg-s1 text-fg">
+            <Sidebar user={user} workspace={workspace} newTask={<NewTaskButton />} />
+            <main className="@container flex min-w-0 flex-1 flex-col overflow-y-auto">{children}</main>
+            <ShellShortcuts />
+          </div>
+        </CommandPaletteProvider>
       </NewProjectProvider>
     </QuickAddProvider>
   );
