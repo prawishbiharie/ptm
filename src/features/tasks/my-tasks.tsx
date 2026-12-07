@@ -10,6 +10,7 @@ import { Menu, MenuCheckboxItem, MenuContent, MenuTrigger } from "@/components/u
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { ProjectIcon } from "@/components/ui/project-icon";
 import { StatusGlyph } from "@/components/ui/status-glyph";
+import { SwipeRow } from "@/components/ui/swipe-row";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { cn } from "@/lib/cn";
 import { formatDayHeading } from "@/lib/dates";
@@ -191,7 +192,7 @@ function TaskGroups({
 
 function Row({ task, today, onToggleDone }: { task: MyTask; today: string; onToggleDone: (task: MyTask, done: boolean) => void }) {
   return (
-    <li className="group relative flex min-h-11 items-center gap-3 rounded-control px-2 hover:bg-hover">
+    <SwipeRow done={task.done} onSwipe={() => onToggleDone(task, !task.done)} className="group relative flex min-h-11 items-center gap-3 rounded-control px-2 hover:bg-hover">
       <button
         type="button"
         aria-label={task.done ? `Reopen ${task.title}` : `Complete ${task.title}`}
@@ -226,6 +227,6 @@ function Row({ task, today, onToggleDone }: { task: MyTask; today: string; onTog
       <span className="flex w-24 flex-none justify-end">
         {task.dueDate && !task.done && <DueChip date={task.dueDate} today={today} />}
       </span>
-    </li>
+    </SwipeRow>
   );
 }
