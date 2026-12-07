@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
 import { recordDescriptionEdit, recordStatusChange, recordTaskActivity } from "@/server/activity/log";
+import { assertCanComplete } from "./open-subtasks";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
@@ -22,9 +23,16 @@ export type TaskPatch = {
 
 /**
  * Changes a task of a project. Moving it into a Done status sets `completed_at` (kept if it was
- * already done) and moving it out clears it. Returns false when the task is not in this project.
+ * already done) and moving it out clears it. Returns false when the task is not in this project. Moving it into Done
+ * with open subtasks throws OpenSubtasksError unless `confirmOpenSubtasks` is true.
  */
-export async function updateTask(ws: WorkspaceContext, projectId: number, taskUuid: string, patch: TaskPatch) {
+export async function updateTask(
+  ws: WorkspaceContext,
+  projectId: number,
+  taskUuid: string,
+  patch: TaskPatch,
+  confirmOpenSubtasks = false,
+) {
   return db.transaction(async (tx) => {
     const [task] = await tx
       .select({
@@ -55,6 +63,7 @@ export async function updateTask(ws: WorkspaceContext, projectId: number, taskUu
         .from(statuses)
         .where(and(eq(statuses.id, patch.statusId), eq(statuses.workspaceId, ws.id), eq(statuses.projectId, projectId)));
       if (!status) return false;
+      await assertCanComplete(tx, ws, { id: task.id, statusId: task.statusId }, status.category, confirmOpenSubtasks);
       set.statusId = patch.statusId;
       set.completedAt = status.category === "done" ? (task.completedAt ?? new Date()) : null;
     }

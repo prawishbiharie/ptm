@@ -58,7 +58,9 @@ export function MyTasks({ tasks, serverToday }: { tasks: MyTask[]; serverToday: 
     }
     startTransition(async () => {
       applyChange({ uuid: task.uuid, done });
-      await setTaskDoneAction(task.project.uuid, task.uuid, done);
+      const result = await setTaskDoneAction(task.project.uuid, task.uuid, done, confirmed);
+      // The page was out of date and the task has open subtasks after all: ask now.
+      if (!result.ok && result.openSubtasks) setPrompt({ ...task, subtaskOpen: result.openSubtasks });
     });
   }
 
