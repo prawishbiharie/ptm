@@ -3,6 +3,7 @@ import { and, eq, isNull, max, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { projects, statuses, tasks } from "@/server/db/schema";
 import { recordTaskActivity } from "@/server/activity/log";
+import { notifyAssignment } from "@/server/notifications/notifications";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -79,6 +80,9 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
       .returning({ id: tasks.id, uuid: tasks.uuid, number: tasks.number });
 
     await recordTaskActivity(tx, ws, task.id, "task.created");
+    if (input.assigneeMemberId) {
+      await notifyAssignment(tx, ws, { projectId: input.projectId, taskId: task.id, assigneeMemberId: input.assigneeMemberId });
+    }
     if (input.parentTaskId) {
       await recordTaskActivity(tx, ws, input.parentTaskId, "task.subtask_added", { key: `${project.key}-${task.number}`, title: input.title });
     }

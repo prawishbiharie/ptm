@@ -5,10 +5,10 @@ import { tasks } from "./tasks";
 import { workspaceIdColumn, workspaceMembers } from "./workspaces";
 
 /**
- * Something that happened which one member should hear about. For now the only `type` is
- * `mention` (someone @mentioned the recipient in a comment on a task). A row is only a pointer:
- * what it says is read from the task and comment when it is shown, so a deleted comment or task
- * simply stops appearing. `emailed_at` is for the email digest that is not built yet.
+ * Something that happened which one member should hear about. `type` is `mention` (someone @mentioned
+ * the recipient in a comment on a task) or `assignment` (someone assigned the recipient a task; no comment).
+ * A row is only a pointer: what it says is read from the task and comment when it is shown, so a deleted
+ * comment or task simply stops appearing. `emailed_at` is for the email digest that is not built yet.
  */
 export const notifications = pgTable(
   "notifications",
