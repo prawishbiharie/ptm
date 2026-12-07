@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
 import { comments, tasks, users, workspaceMembers } from "@/server/db/schema";
 import { recordTaskActivity } from "@/server/activity/log";
+import { notifyMentions } from "@/server/notifications/notifications";
 import { keepOnlyMentionsOf, mentionedIds, type RichText } from "@/lib/rich-text";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -24,11 +25,13 @@ export async function addComment(ws: WorkspaceContext, projectId: number, taskUu
     .from(tasks)
     .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
   if (!task) return false;
-  await db.insert(comments).values({
-    workspaceId: ws.id,
-    taskId: task.id,
-    authorMemberId: ws.memberId,
-    body: await cleanBody(ws, body),
+  const clean = await cleanBody(ws, body);
+  await db.transaction(async (tx) => {
+    const [comment] = await tx
+      .insert(comments)
+      .values({ workspaceId: ws.id, taskId: task.id, authorMemberId: ws.memberId, body: clean })
+      .returning({ id: comments.id });
+    await notifyMentions(tx, ws, { projectId, taskId: task.id, commentId: comment.id }, clean);
   });
   return true;
 }
@@ -37,10 +40,12 @@ export async function addComment(ws: WorkspaceContext, projectId: number, taskUu
 export async function editComment(ws: WorkspaceContext, projectId: number, commentUuid: string, body: RichText) {
   const [comment] = await findComment(ws, projectId, commentUuid);
   if (!comment || comment.authorMemberId !== ws.memberId) return false;
-  await db
-    .update(comments)
-    .set({ body: await cleanBody(ws, body), editedAt: new Date() })
-    .where(eq(comments.id, comment.id));
+  const clean = await cleanBody(ws, body);
+  await db.transaction(async (tx) => {
+    await tx.update(comments).set({ body: clean, editedAt: new Date() }).where(eq(comments.id, comment.id));
+    // Only people mentioned for the first time hear about it (one notice per person per comment).
+    await notifyMentions(tx, ws, { projectId, taskId: comment.taskId, commentId: comment.id }, clean);
+  });
   return true;
 }
 

@@ -1,0 +1,48 @@
+import { bigint, foreignKey, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { idColumn, publicId } from "../columns";
+import { comments } from "./comments";
+import { tasks } from "./tasks";
+import { workspaceIdColumn, workspaceMembers } from "./workspaces";
+
+/**
+ * Something that happened which one member should hear about. For now the only `type` is
+ * `mention` (someone @mentioned the recipient in a comment on a task). A row is only a pointer:
+ * what it says is read from the task and comment when it is shown, so a deleted comment or task
+ * simply stops appearing. `emailed_at` is for the email digest that is not built yet.
+ */
+export const notifications = pgTable(
+  "notifications",
+  {
+    ...idColumn,
+    ...publicId(),
+    workspaceId: workspaceIdColumn(),
+    recipientMemberId: bigint({ mode: "number" }).notNull(),
+    actorMemberId: bigint({ mode: "number" }).notNull(),
+    type: text().notNull(),
+    taskId: bigint({ mode: "number" }).notNull(),
+    commentId: bigint({ mode: "number" }).references(() => comments.id),
+    readAt: timestamp({ withTimezone: true }),
+    emailedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: "notifications_recipient_fk",
+      columns: [t.recipientMemberId, t.workspaceId],
+      foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
+    }),
+    foreignKey({
+      name: "notifications_actor_fk",
+      columns: [t.actorMemberId, t.workspaceId],
+      foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
+    }),
+    foreignKey({
+      name: "notifications_task_fk",
+      columns: [t.taskId, t.workspaceId],
+      foreignColumns: [tasks.id, tasks.workspaceId],
+    }),
+    // One notice per person per comment, so editing a comment never notifies the same person twice.
+    uniqueIndex("notifications_one_per_comment").on(t.commentId, t.recipientMemberId, t.type),
+    index("notifications_recipient_idx").on(t.workspaceId, t.recipientMemberId, t.createdAt),
+  ],
+);

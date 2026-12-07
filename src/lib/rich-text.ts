@@ -45,3 +45,15 @@ export function keepOnlyMentionsOf(doc: RichText, allowed: Set<string>): RichTex
   }
   return fix(doc as Node) as RichText;
 }
+
+/** The document as one line of plain text (mentions as "@name"), cut to `max` characters. */
+export function plainText(doc: RichText, max = 100): string {
+  const parts: string[] = [];
+  walk(doc as Node, (node) => {
+    if (node.type === "text" && node.text) parts.push(node.text);
+    else if (node.type === "mention") parts.push(`@${String(node.attrs?.label ?? "someone")}`);
+    else if (node.type === "paragraph" || node.type === "hardBreak" || node.type === "listItem") parts.push(" ");
+  });
+  const text = parts.join("").replace(/\s+/g, " ").trim();
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
