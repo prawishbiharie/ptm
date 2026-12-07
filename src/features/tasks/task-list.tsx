@@ -14,6 +14,7 @@ import {
   useSensors,
   type Announcements,
   type DragEndEvent,
+  type DragMoveEvent,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { Button, IconButton } from "@/components/ui/button";
@@ -28,6 +29,7 @@ import { SectionActions } from "@/features/sections/section-actions";
 import { useViewPrefs } from "@/features/projects/view-prefs";
 import type { StatusSummary, TaskRow as Task } from "@/server/tasks/queries";
 import { setTaskDoneAction } from "./actions";
+import { dragY, middleOf } from "./drag-utils";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { useQuickAdd } from "./quick-add";
 import { SubtaskRow, TaskRow } from "./task-row";
@@ -35,8 +37,26 @@ import { useToday } from "./use-today";
 
 type Change = { taskUuid: string; statusUuid: string };
 
-/** A task moves into a section (null: out of every section). */
-type Placement = { taskUuid: string; sectionUuid: string | null };
+/** A task moves into a section (null: out of every section), right above `beforeUuid` or at the end of the list when that is null. */
+type Placement = { taskUuid: string; sectionUuid: string | null; beforeUuid: string | null };
+
+/** Where a dragged row would land: the group (a section's id or `NO_SECTION`) and the row it goes above. */
+type Drop = { groupKey: string; beforeUuid: string | null };
+
+/** The rows of a group as they are on screen right now, without the one being dragged. */
+function groupRows(group: HTMLElement, activeId: UniqueIdentifier) {
+  return [...group.querySelectorAll<HTMLElement>("[data-task-uuid]")].filter((el) => el.dataset.taskUuid !== String(activeId));
+}
+
+/** The group under the drag and the first row whose middle is below the drag spot: the row goes above it. */
+function dropFor(event: DragMoveEvent | DragEndEvent): Drop | null {
+  const y = dragY(event);
+  if (!event.over || y === null) return null;
+  const group = document.querySelector<HTMLElement>(`[data-group-key="${event.over.id}"]`);
+  if (!group) return null;
+  const next = groupRows(group, event.active.id).find((row) => middleOf(row) > y);
+  return { groupKey: String(event.over.id), beforeUuid: next?.dataset.taskUuid ?? null };
+}
 
 /** One heading of the List and the tasks under it. */
 type Group = { key: string; label: string; tasks: Task[]; /** Set on a real section: it gets a menu and stays visible while empty. */ section?: SectionSummary };
@@ -74,9 +94,13 @@ export function TaskList({
   const [byStatus, applyChange] = useOptimistic(tasks, (current, change: Change) =>
     current.map((t) => (t.uuid === change.taskUuid ? { ...t, statusUuid: change.statusUuid } : t)),
   );
-  const [shown, applyPlacement] = useOptimistic(byStatus, (current, placement: Placement) =>
-    current.map((t) => (t.uuid === placement.taskUuid ? { ...t, sectionUuid: placement.sectionUuid } : t)),
-  );
+  const [shown, applyPlacement] = useOptimistic(byStatus, (current, placement: Placement) => {
+    const moved = current.find((t) => t.uuid === placement.taskUuid);
+    if (!moved) return current;
+    const rest = current.filter((t) => t !== moved);
+    const at = placement.beforeUuid ? rest.findIndex((t) => t.uuid === placement.beforeUuid) : -1;
+    return rest.toSpliced(at === -1 ? rest.length : at, 0, { ...moved, sectionUuid: placement.sectionUuid });
+  });
   const [shownSubtasks, applySubtaskChange] = useOptimistic(subtasks, (current, change: Change) =>
     current.map((t) => (t.uuid === change.taskUuid ? { ...t, statusUuid: change.statusUuid } : t)),
   );
@@ -88,6 +112,7 @@ export function TaskList({
   const [prompt, setPrompt] = useState<Task | null>(null);
   const [dragError, setDragError] = useState<string | null>(null);
   const [activeUuid, setActiveUuid] = useState<UniqueIdentifier | null>(null);
+  const [drop, setDrop] = useState<Drop | null>(null);
   const { open: openQuickAdd } = useQuickAdd();
   const sensors = useSensors(
     // A small distance keeps a plain click a click (it opens the task) instead of starting a drag.
@@ -123,19 +148,33 @@ export function TaskList({
   const sectionName = (key: UniqueIdentifier) => (key === NO_SECTION ? "No section" : (sections.find((s) => s.uuid === key)?.name ?? "a section"));
   const activeTask = activeUuid ? shown.find((t) => t.uuid === activeUuid) : undefined;
 
+  function onDragMove(event: DragMoveEvent) {
+    const next = dropFor(event);
+    setDrop((prev) => (prev?.groupKey === next?.groupKey && prev?.beforeUuid === next?.beforeUuid ? prev : next));
+  }
+
   function onDragEnd(event: DragEndEvent) {
     setActiveUuid(null);
+    setDrop(null);
     const task = shown.find((t) => t.uuid === event.active.id);
-    if (!task || !event.over) return;
-    const targetKey = String(event.over.id);
+    const target = dropFor(event);
+    if (!task || !target) return;
     const known = new Set(sections.map((s) => s.uuid));
+    if (target.groupKey !== NO_SECTION && !known.has(target.groupKey)) return;
+
+    // Dropping a row back where it already is changes nothing.
     const currentKey = task.sectionUuid && known.has(task.sectionUuid) ? task.sectionUuid : NO_SECTION;
-    if (targetKey === currentKey || (targetKey !== NO_SECTION && !known.has(targetKey))) return;
-    const sectionUuid = targetKey === NO_SECTION ? null : targetKey;
+    if (target.groupKey === currentKey) {
+      const list = groups.find((g) => g.key === currentKey)?.tasks ?? [];
+      const at = list.findIndex((t) => t.uuid === task.uuid);
+      if (at !== -1 && (list[at + 1]?.uuid ?? null) === target.beforeUuid) return;
+    }
+
+    const sectionUuid = target.groupKey === NO_SECTION ? null : target.groupKey;
     setDragError(null);
     startTransition(async () => {
-      applyPlacement({ taskUuid: task.uuid, sectionUuid });
-      const result = await setTaskSectionAction(projectUuid, task.uuid, sectionUuid);
+      applyPlacement({ taskUuid: task.uuid, sectionUuid, beforeUuid: target.beforeUuid });
+      const result = await setTaskSectionAction(projectUuid, task.uuid, sectionUuid, { beforeTaskUuid: target.beforeUuid });
       if (!result.ok) setDragError(result.error);
     });
   }
@@ -146,7 +185,7 @@ export function TaskList({
     onDragOver: () => undefined,
     onDragEnd: ({ active, over }) => {
       const title = shown.find((t) => t.uuid === active.id)?.title ?? "Task";
-      return over ? `Moved ${title} to ${sectionName(over.id)}.` : `${title} was dropped.`;
+      return over ? `Dropped ${title} in ${sectionName(over.id)}.` : `${title} was dropped.`;
     },
     onDragCancel: ({ active }) => `Cancelled. ${shown.find((t) => t.uuid === active.id)?.title ?? "Task"} was not moved.`,
   };
@@ -224,8 +263,14 @@ export function TaskList({
         setActiveUuid(event.active.id);
         setDragError(null);
       }}
+      onDragMove={onDragMove}
+      // Entering another group reports the new group here, a step before the next move event does.
+      onDragOver={onDragMove}
       onDragEnd={onDragEnd}
-      onDragCancel={() => setActiveUuid(null)}
+      onDragCancel={() => {
+        setActiveUuid(null);
+        setDrop(null);
+      }}
       accessibility={{ announcements }}
     >
     <div className="w-full max-w-[1000px] px-8 pt-4 pb-16 @max-[600px]:px-3">
@@ -292,6 +337,10 @@ export function TaskList({
                 {group.tasks.map((parent) => {
                   const task = withProgress(parent);
                   const isExpanded = prefs.expandSubtasks !== flipped.has(task.uuid) || selectedParentUuid === task.uuid;
+                  // The drop line sits above the row the dragged one goes before, or under the last row of the group.
+                  const landing = drop?.groupKey === group.key ? drop : null;
+                  const lastRow = group.tasks.filter((t) => t.uuid !== activeUuid).at(-1)?.uuid;
+                  const line = landing?.beforeUuid === task.uuid ? "above" : landing && landing.beforeUuid === null && lastRow === task.uuid ? "below" : null;
                   const children = (subtasksOf.get(task.uuid) ?? []).filter(
                     (t) => prefs.showClosed || !isClosed(categoryOf.get(t.statusUuid)),
                   );
@@ -299,6 +348,7 @@ export function TaskList({
                     <Fragment key={task.uuid}>
                       <DraggableTaskRow
                         enabled={dragEnabled}
+                        line={line}
                         task={task}
                         category={categoryOf.get(task.statusUuid) ?? "not_started"}
                         today={today}
@@ -353,14 +403,35 @@ export function TaskList({
 function GroupDrop({ id, enabled, children }: { id: string; enabled: boolean; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id, disabled: !enabled });
   return (
-    <section ref={setNodeRef} className={cn("mb-4 rounded-card transition-shadow", isOver && "ring-2 ring-accent")}>
+    <section ref={setNodeRef} data-group-key={id} className={cn("mb-4 rounded-card transition-shadow", isOver && "ring-2 ring-accent")}>
       {children}
     </section>
   );
 }
 
-/** A List row that can be picked up with the mouse or a long press and dropped on another section (when `enabled`). */
-function DraggableTaskRow({ enabled, ...props }: { enabled: boolean } & React.ComponentProps<typeof TaskRow>) {
+/** A List row that can be picked up with the mouse or a long press and dropped in a section, in any spot (when `enabled`). */
+function DraggableTaskRow({
+  enabled,
+  line,
+  ...props
+}: {
+  enabled: boolean;
+  /** Shows the drop line on this row's top or bottom edge while another row is dragged over its group. */
+  line: "above" | "below" | null;
+} & React.ComponentProps<typeof TaskRow>) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: props.task.uuid, disabled: !enabled });
-  return <TaskRow {...props} itemProps={enabled ? { ref: setNodeRef, ...listeners, className: isDragging ? "opacity-40" : undefined } : undefined} />;
+  const itemProps = enabled
+    ? {
+        ref: setNodeRef,
+        ...listeners,
+        "data-task-uuid": props.task.uuid,
+        className: cn(
+          isDragging && "opacity-40",
+          line && "after:pointer-events-none after:absolute after:inset-x-2 after:h-0.5 after:rounded-full after:bg-accent",
+          line === "above" && "after:top-0",
+          line === "below" && "after:bottom-0",
+        ),
+      }
+    : undefined;
+  return <TaskRow {...props} itemProps={itemProps} />;
 }

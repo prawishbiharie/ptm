@@ -77,14 +77,29 @@ export async function moveSectionAction(projectUuid: string, sectionUuid: string
   return { ok: true };
 }
 
-/** Puts a task in a section, or in none when `sectionUuid` is null. */
-export async function setTaskSectionAction(projectUuid: string, taskUuid: string, sectionUuid: string | null): Promise<SectionResult> {
-  const parsed = z.object({ projectUuid: z.uuid(), taskUuid: z.uuid(), sectionUuid: z.uuid().nullable() }).safeParse({ projectUuid, taskUuid, sectionUuid });
+/**
+ * Puts a task in a section, or in none when `sectionUuid` is null. With `place` it also takes a spot in that
+ * section: above `beforeTaskUuid`, or at the end when that is null. Without `place` it keeps its position.
+ */
+export async function setTaskSectionAction(
+  projectUuid: string,
+  taskUuid: string,
+  sectionUuid: string | null,
+  place?: { beforeTaskUuid: string | null },
+): Promise<SectionResult> {
+  const parsed = z
+    .object({
+      projectUuid: z.uuid(),
+      taskUuid: z.uuid(),
+      sectionUuid: z.uuid().nullable(),
+      place: z.object({ beforeTaskUuid: z.uuid().nullable() }).optional(),
+    })
+    .safeParse({ projectUuid, taskUuid, sectionUuid, place });
   if (!parsed.success) return { ok: false, error: "That change is not valid." };
   const found = await editableProject(parsed.data.projectUuid);
   if (!found) return { ok: false, error: "You cannot change sections here." };
 
-  if (!(await setTaskSection(found.workspace, found.project.id, parsed.data.taskUuid, parsed.data.sectionUuid))) {
+  if (!(await setTaskSection(found.workspace, found.project.id, parsed.data.taskUuid, parsed.data.sectionUuid, parsed.data.place))) {
     return { ok: false, error: "That task or section no longer exists." };
   }
   revalidatePath("/", "layout");

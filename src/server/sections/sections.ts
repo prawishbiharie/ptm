@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { projects, sections, tasks } from "@/server/db/schema";
 import { recordTaskActivity } from "@/server/activity/log";
+import { positionAt } from "@/server/tasks/position";
 import { cleanSectionName, type SectionSummary } from "@/lib/sections";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -107,9 +108,17 @@ export async function moveSection(ws: WorkspaceContext, projectId: number, secti
 
 /**
  * Puts a top-level task in a section (or in none, with null) and writes it to the task's history.
- * Returns false when the task is not a top-level task of this project or the section is not in it.
+ * With `place`, the task also takes a spot in the section's order: right above `beforeTaskUuid`, or at the end
+ * when that is null; without it (or into an empty section) the task keeps its position. Only a change of section is written to history.
+ * Returns false when the task is not a top-level task of this project, or the section or the anchor task is not in it.
  */
-export async function setTaskSection(ws: WorkspaceContext, projectId: number, taskUuid: string, sectionUuid: string | null) {
+export async function setTaskSection(
+  ws: WorkspaceContext,
+  projectId: number,
+  taskUuid: string,
+  sectionUuid: string | null,
+  place?: { beforeTaskUuid: string | null },
+) {
   return db.transaction(async (tx) => {
     const [task] = await tx
       .select({ id: tasks.id, sectionId: tasks.sectionId })
@@ -128,15 +137,46 @@ export async function setTaskSection(ws: WorkspaceContext, projectId: number, ta
       if (!found) return false;
       target = found;
     }
-    if ((target?.id ?? null) === task.sectionId) return true;
+    const sectionChanged = (target?.id ?? null) !== task.sectionId;
+
+    let position: number | undefined;
+    if (place) {
+      // The section as it is without the moved task, in display order.
+      const siblings = await tx
+        .select({ id: tasks.id, uuid: tasks.uuid, position: tasks.position })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.workspaceId, ws.id),
+            eq(tasks.projectId, projectId),
+            target ? eq(tasks.sectionId, target.id) : isNull(tasks.sectionId),
+            ne(tasks.id, task.id),
+            isNull(tasks.parentTaskId),
+            isNull(tasks.deletedAt),
+            isNull(tasks.archivedAt),
+          ),
+        )
+        .orderBy(asc(tasks.position), asc(tasks.id));
+      let index = siblings.length;
+      if (place.beforeTaskUuid) {
+        index = siblings.findIndex((t) => t.uuid === place.beforeTaskUuid);
+        if (index < 0) return false;
+      }
+      // An empty section has no neighbors to place against, so the task keeps its position (and its place on the Board).
+      if (siblings.length > 0) position = await positionAt(tx, siblings, index);
+    }
+    if (!sectionChanged && position === undefined) return true;
 
     let from: string | null = null;
     if (task.sectionId !== null) {
       const [current] = await tx.select({ name: sections.name }).from(sections).where(eq(sections.id, task.sectionId));
       from = current?.name ?? null;
     }
-    await tx.update(tasks).set({ sectionId: target?.id ?? null }).where(eq(tasks.id, task.id));
-    await recordTaskActivity(tx, ws, task.id, "task.section_changed", { from, to: target?.name ?? null });
+    await tx
+      .update(tasks)
+      .set({ sectionId: target?.id ?? null, ...(position === undefined ? {} : { position }) })
+      .where(eq(tasks.id, task.id));
+    if (sectionChanged) await recordTaskActivity(tx, ws, task.id, "task.section_changed", { from, to: target?.name ?? null });
     return true;
   });
 }
