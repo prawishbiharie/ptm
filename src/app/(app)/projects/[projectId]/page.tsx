@@ -83,6 +83,7 @@ export default async function ProjectPage({
               inviteRoles={rolesAssignableBy(found.workspace.role)}
               statuses={statuses}
               labels={labels}
+              sections={sections}
             />
             {view === "board" ? (
               <TaskBoard

@@ -1,22 +1,42 @@
 "use client";
 
 import { Fragment, useOptimistic, useState, useTransition } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import {
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import { Button, IconButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { cn } from "@/lib/cn";
 import { NO_SECTION, type SectionSummary } from "@/lib/sections";
 import { priorityLabel, type StatusCategory } from "@/lib/task-fields";
-import { filterCount, isClosed, priorityOrder, visibleTasks } from "@/lib/view-prefs";
+import { clearedFilters, filterCount, isClosed, priorityOrder, visibleTasks } from "@/lib/view-prefs";
 import { AddSection } from "@/features/sections/add-section";
+import { setTaskSectionAction } from "@/features/sections/actions";
 import { SectionActions } from "@/features/sections/section-actions";
 import { useViewPrefs } from "@/features/projects/view-prefs";
 import type { StatusSummary, TaskRow as Task } from "@/server/tasks/queries";
 import { setTaskDoneAction } from "./actions";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
+import { useQuickAdd } from "./quick-add";
 import { SubtaskRow, TaskRow } from "./task-row";
 import { useToday } from "./use-today";
 
 type Change = { taskUuid: string; statusUuid: string };
+
+/** A task moves into a section (null: out of every section). */
+type Placement = { taskUuid: string; sectionUuid: string | null };
 
 /** One heading of the List and the tasks under it. */
 type Group = { key: string; label: string; tasks: Task[]; /** Set on a real section: it gets a menu and stays visible while empty. */ section?: SectionSummary };
@@ -51,8 +71,11 @@ export function TaskList({
   const today = useToday(serverToday);
   const { prefs, update } = useViewPrefs();
   const [, startTransition] = useTransition();
-  const [shown, applyChange] = useOptimistic(tasks, (current, change: Change) =>
+  const [byStatus, applyChange] = useOptimistic(tasks, (current, change: Change) =>
     current.map((t) => (t.uuid === change.taskUuid ? { ...t, statusUuid: change.statusUuid } : t)),
+  );
+  const [shown, applyPlacement] = useOptimistic(byStatus, (current, placement: Placement) =>
+    current.map((t) => (t.uuid === placement.taskUuid ? { ...t, sectionUuid: placement.sectionUuid } : t)),
   );
   const [shownSubtasks, applySubtaskChange] = useOptimistic(subtasks, (current, change: Change) =>
     current.map((t) => (t.uuid === change.taskUuid ? { ...t, statusUuid: change.statusUuid } : t)),
@@ -63,6 +86,15 @@ export function TaskList({
   // Tasks whose subtasks were flipped by hand; "Expand subtasks" in Display sets the starting point.
   const [flipped, setFlipped] = useState<Set<string>>(() => new Set());
   const [prompt, setPrompt] = useState<Task | null>(null);
+  const [dragError, setDragError] = useState<string | null>(null);
+  const [activeUuid, setActiveUuid] = useState<UniqueIdentifier | null>(null);
+  const { open: openQuickAdd } = useQuickAdd();
+  const sensors = useSensors(
+    // A small distance keeps a plain click a click (it opens the task) instead of starting a drag.
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // On a touch screen a swipe scrolls or completes the row; holding it for a moment picks it up.
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+  );
 
   const firstDone = statuses.find((s) => s.category === "done");
   const defaultStatus = statuses.find((s) => s.isDefault);
@@ -85,6 +117,39 @@ export function TaskList({
       subtaskOpen: cats.filter((c) => c === "not_started" || c === "active").length,
     };
   }
+
+  // Dragging between sections only makes sense while the List is grouped by section and there is more than one place to drop.
+  const dragEnabled = prefs.group === "section" && sections.length > 0;
+  const sectionName = (key: UniqueIdentifier) => (key === NO_SECTION ? "No section" : (sections.find((s) => s.uuid === key)?.name ?? "a section"));
+  const activeTask = activeUuid ? shown.find((t) => t.uuid === activeUuid) : undefined;
+
+  function onDragEnd(event: DragEndEvent) {
+    setActiveUuid(null);
+    const task = shown.find((t) => t.uuid === event.active.id);
+    if (!task || !event.over) return;
+    const targetKey = String(event.over.id);
+    const known = new Set(sections.map((s) => s.uuid));
+    const currentKey = task.sectionUuid && known.has(task.sectionUuid) ? task.sectionUuid : NO_SECTION;
+    if (targetKey === currentKey || (targetKey !== NO_SECTION && !known.has(targetKey))) return;
+    const sectionUuid = targetKey === NO_SECTION ? null : targetKey;
+    setDragError(null);
+    startTransition(async () => {
+      applyPlacement({ taskUuid: task.uuid, sectionUuid });
+      const result = await setTaskSectionAction(projectUuid, task.uuid, sectionUuid);
+      if (!result.ok) setDragError(result.error);
+    });
+  }
+
+  // Screen readers get task and section names, never ids. Moving by keyboard is done with the Section pill in the task panel.
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Picked up ${shown.find((t) => t.uuid === active.id)?.title ?? "task"}.`,
+    onDragOver: () => undefined,
+    onDragEnd: ({ active, over }) => {
+      const title = shown.find((t) => t.uuid === active.id)?.title ?? "Task";
+      return over ? `Moved ${title} to ${sectionName(over.id)}.` : `${title} was dropped.`;
+    },
+    onDragCancel: ({ active }) => `Cancelled. ${shown.find((t) => t.uuid === active.id)?.title ?? "Task"} was not moved.`,
+  };
 
   const visible = visibleTasks(shown, prefs, today, categoryOf);
   const groups = buildGroups();
@@ -150,7 +215,23 @@ export function TaskList({
   }
 
   return (
+    <DndContext
+      // A fixed id keeps the generated accessibility ids the same on the server and in the browser.
+      id="list"
+      sensors={sensors}
+      collisionDetection={pointerWithin}
+      onDragStart={(event) => {
+        setActiveUuid(event.active.id);
+        setDragError(null);
+      }}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => setActiveUuid(null)}
+      accessibility={{ announcements }}
+    >
     <div className="w-full max-w-[1000px] px-8 pt-4 pb-16 @max-[600px]:px-3">
+      <p role="status" className="px-2 pb-2 text-xs text-danger-text empty:hidden">
+        {dragError}
+      </p>
       {visible.length === 0 && (
         <EmptyState
           title="No tasks match"
@@ -159,7 +240,7 @@ export function TaskList({
           }
           action={
             filterCount(prefs) > 0 ? (
-              <Button onClick={() => update({ assignees: [], statuses: [], priorities: [], labels: [], due: [] })}>Clear filters</Button>
+              <Button onClick={() => update(clearedFilters)}>Clear filters</Button>
             ) : undefined
           }
         />
@@ -169,7 +250,7 @@ export function TaskList({
         const isCollapsed = prefs.group !== "none" && collapsed.has(group.key);
         const Chevron = isCollapsed ? ChevronRight : ChevronDown;
         return (
-          <section key={group.key} className="mb-4">
+          <GroupDrop key={group.key} id={group.key} enabled={dragEnabled}>
             {prefs.group !== "none" && (
               <div className="flex items-center gap-1">
                 <h2 className="m-0 min-w-0 flex-1">
@@ -184,6 +265,17 @@ export function TaskList({
                     <span className="font-normal text-fg-3">{group.tasks.length}</span>
                   </button>
                 </h2>
+                {group.section && (
+                  <IconButton
+                    label={`Add task to ${group.section.name}`}
+                    onClick={() => {
+                      const section = group.section;
+                      if (section) openQuickAdd({ target: { projectUuid, sectionUuid: section.uuid, sectionName: section.name } });
+                    }}
+                  >
+                    <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+                  </IconButton>
+                )}
                 {group.section && (
                   <SectionActions
                     projectUuid={projectUuid}
@@ -205,7 +297,8 @@ export function TaskList({
                   );
                   return (
                     <Fragment key={task.uuid}>
-                      <TaskRow
+                      <DraggableTaskRow
+                        enabled={dragEnabled}
                         task={task}
                         category={categoryOf.get(task.statusUuid) ?? "not_started"}
                         today={today}
@@ -232,7 +325,7 @@ export function TaskList({
                 })}
               </ul>
             )}
-          </section>
+          </GroupDrop>
         );
       })}
       {prefs.group === "section" && <AddSection projectUuid={projectUuid} />}
@@ -244,5 +337,30 @@ export function TaskList({
         }}
       />
     </div>
+    <DragOverlay dropAnimation={null}>
+      {activeTask && (
+        <div className="flex items-center gap-3 rounded-control border border-line-strong bg-s1 px-3 py-2 shadow-lg shadow-black/15">
+          <span className="font-mono text-xs text-fg-3">{activeTask.key}</span>
+          <span className="truncate text-sm text-fg">{activeTask.title}</span>
+        </div>
+      )}
+    </DragOverlay>
+    </DndContext>
   );
+}
+
+/** A group of the List that tasks can be dropped on while dragging between sections: it lights up under the pointer. */
+function GroupDrop({ id, enabled, children }: { id: string; enabled: boolean; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id, disabled: !enabled });
+  return (
+    <section ref={setNodeRef} className={cn("mb-4 rounded-card transition-shadow", isOver && "ring-2 ring-accent")}>
+      {children}
+    </section>
+  );
+}
+
+/** A List row that can be picked up with the mouse or a long press and dropped on another section (when `enabled`). */
+function DraggableTaskRow({ enabled, ...props }: { enabled: boolean } & React.ComponentProps<typeof TaskRow>) {
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: props.task.uuid, disabled: !enabled });
+  return <TaskRow {...props} itemProps={enabled ? { ref: setNodeRef, ...listeners, className: isDragging ? "opacity-40" : undefined } : undefined} />;
 }

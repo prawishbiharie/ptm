@@ -4,6 +4,7 @@ import type { Priority } from "@/lib/task-fields";
 
 export type QuickAddProject = { uuid: string; name: string; key: string };
 export type QuickAddPerson = { uuid: string; name: string };
+export type QuickAddSection = { uuid: string; name: string; projectUuid: string };
 export type QuickAddLabel = { uuid: string; name: string; color: Tone };
 
 export type QuickAddResult = {
@@ -16,6 +17,8 @@ export type QuickAddResult = {
   assignee: QuickAddPerson | null;
   /** The Workspace labels named with `@label`, each at most once. */
   labels: QuickAddLabel[];
+  /** The section named with `/section`, one of the sections of the task's project. */
+  section: QuickAddSection | null;
 };
 
 const PRIORITY_BY_TOKEN: Record<string, Priority> = { p1: "urgent", p2: "high", p3: "medium", p4: "low" };
@@ -62,15 +65,18 @@ function monthDay(today: string, month: number, day: number) {
  * Recognized: `#project` (name or key), `+person`, `p1` to `p4`, and dates (today, tomorrow,
  * a weekday name, "in 3 days", "Dec 10", "2026-12-10"). Anything not recognized stays in the
  * title as plain text; an ambiguous or unknown name is never guessed. Pure: `today` is passed in.
+ * `/section` names a section of the task's project (the one named with `#project`, else `defaultProjectUuid`); only the first one that resolves is used.
  * `@label` names a Workspace label (any number; an unknown or ambiguous name stays in the title, a label is never made here). Times are not read yet.
  */
 export function parseQuickAdd(
   text: string,
-  context: { projects: QuickAddProject[]; people: QuickAddPerson[]; labels?: QuickAddLabel[]; today: string },
+  context: { projects: QuickAddProject[]; people: QuickAddPerson[]; labels?: QuickAddLabel[]; sections?: QuickAddSection[]; defaultProjectUuid?: string | null; today: string },
 ): QuickAddResult {
-  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, assignee: null, labels: [] };
+  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, assignee: null, labels: [], section: null };
   const tokens = text.split(/\s+/).filter(Boolean);
   const kept: string[] = [];
+  // Words like "/QA" can only be checked once the whole line is read, because `#project` may come after them.
+  const slashed: Array<{ token: string; at: number }> = [];
 
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
@@ -131,7 +137,19 @@ export function parseQuickAdd(
         }
       }
     }
+    if (token.length > 1 && token.startsWith("/")) slashed.push({ token, at: kept.length });
     kept.push(token);
+  }
+
+  const projectUuid = result.project?.uuid ?? context.defaultProjectUuid ?? null;
+  const ofProject = projectUuid ? (context.sections ?? []).filter((s) => s.projectUuid === projectUuid) : [];
+  for (const { token, at } of slashed) {
+    const section = resolveName(token.slice(1), ofProject);
+    if (section) {
+      result.section = section;
+      kept.splice(at, 1);
+      break;
+    }
   }
 
   result.title = kept.join(" ");
