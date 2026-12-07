@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ArrowUp } from "lucide-react";
 import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Mention from "@tiptap/extension-mention";
@@ -96,6 +97,7 @@ export function CommentComposer({
   placeholder = "Write a comment. Use @ to mention someone.",
   submitLabel,
   autoFocus,
+  variant = "inline",
   onSubmit,
   onCancel,
 }: {
@@ -104,6 +106,8 @@ export function CommentComposer({
   placeholder?: string;
   submitLabel: string;
   autoFocus?: boolean;
+  /** "docked" is the compact chat-style bar kept at the bottom of the task page on a phone. */
+  variant?: "inline" | "docked";
   onSubmit: (body: RichText) => Promise<string | null>;
   onCancel?: () => void;
 }) {
@@ -123,7 +127,12 @@ export function CommentComposer({
     extensions: extensions({ placeholder, people, onSuggest: (next) => bridge.show(next), onKey: (event) => bridge.onKey(event) }),
     content: (initial as JSONContent | undefined) ?? undefined,
     editorProps: {
-      attributes: { "aria-label": "Comment", "aria-multiline": "true", class: "rich-text min-h-[2.75rem] outline-none" },
+      attributes: {
+        "aria-label": "Comment",
+        "aria-multiline": "true",
+        // The docked field grows with the text up to about five lines, then scrolls.
+        class: variant === "docked" ? "rich-text max-h-32 min-h-6 overflow-y-auto outline-none" : "rich-text min-h-[2.75rem] outline-none",
+      },
       handleKeyDown: (view, event) => {
         if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
           event.preventDefault();
@@ -162,31 +171,59 @@ export function CommentComposer({
   }
 
   const rect = suggest?.props.clientRect?.();
+  const docked = variant === "docked";
+  // The docked bar sits at the bottom of the screen (above the keyboard), so its list opens upward.
+  const listPosition = rect ? (docked ? { left: rect.left, top: rect.top - 6, transform: "translateY(-100%)" } : { left: rect.left, top: rect.bottom + 6 }) : undefined;
 
   return (
     <div>
-      <div className="rounded-control border border-line bg-s0 px-3 py-2 text-[14px] leading-relaxed text-fg-2 focus-within:border-line-strong focus-within:ring-2 focus-within:ring-accent-tint">
-        <EditorContent editor={editor} />
-      </div>
-      <div className="mt-2 flex items-center justify-end gap-2">
-        <p role="status" className="mr-auto text-xs text-danger-text empty:hidden">
-          {error}
-        </p>
-        {onCancel && (
-          <Button variant="ghost" onClick={onCancel} disabled={sending}>
-            Cancel
-          </Button>
-        )}
-        <Button variant="primary" onClick={() => void send()} disabled={empty || sending} title="Send (Ctrl or Cmd+Enter)">
-          {submitLabel}
-        </Button>
-      </div>
+      {docked ? (
+        <>
+          <p role="status" className="mb-1.5 px-1 text-xs text-danger-text empty:hidden">
+            {error}
+          </p>
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1 rounded-[1.25rem] border border-line bg-s0 px-3.5 py-2 text-[15px] leading-relaxed text-fg-2 focus-within:border-line-strong focus-within:ring-2 focus-within:ring-accent-tint">
+              <EditorContent editor={editor} />
+            </div>
+            <button
+              type="button"
+              aria-label={submitLabel}
+              title={submitLabel}
+              onClick={() => void send()}
+              disabled={empty || sending}
+              className="inline-flex size-10 flex-none items-center justify-center rounded-full bg-accent text-accent-fg outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-40"
+            >
+              <ArrowUp size={20} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="rounded-control border border-line bg-s0 px-3 py-2 text-[14px] leading-relaxed text-fg-2 focus-within:border-line-strong focus-within:ring-2 focus-within:ring-accent-tint">
+            <EditorContent editor={editor} />
+          </div>
+          <div className="mt-2 flex items-center justify-end gap-2">
+            <p role="status" className="mr-auto text-xs text-danger-text empty:hidden">
+              {error}
+            </p>
+            {onCancel && (
+              <Button variant="ghost" onClick={onCancel} disabled={sending}>
+                Cancel
+              </Button>
+            )}
+            <Button variant="primary" onClick={() => void send()} disabled={empty || sending} title="Send (Ctrl or Cmd+Enter)">
+              {submitLabel}
+            </Button>
+          </div>
+        </>
+      )}
 
       {suggest && rect && suggest.props.items.length > 0 && (
         <ul
           role="listbox"
           aria-label="People"
-          style={{ position: "fixed", left: rect.left, top: rect.bottom + 6 }}
+          style={{ position: "fixed", ...listPosition }}
           className="z-50 m-0 min-w-44 list-none rounded-control border border-line-strong bg-s2 p-1 shadow-lg shadow-black/15"
         >
           {suggest.props.items.map((person, index) => (
@@ -194,8 +231,8 @@ export function CommentComposer({
               key={person.uuid}
               role="option"
               aria-selected={index === suggest.selected}
-              // Mouse down, not click, so the editor keeps its focus.
-              onMouseDown={(event) => {
+              // On pointer down, not click, so the editor keeps its focus (mouse and touch alike).
+              onPointerDown={(event) => {
                 event.preventDefault();
                 bridge.pick(index);
               }}
