@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, ListFilter, Rows3, SlidersHorizontal, X } from "lucide-react";
+import Link from "next/link";
+import { Check, Columns3, List, ListFilter, Rows3, SlidersHorizontal, X } from "lucide-react";
 import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { cn } from "@/lib/cn";
@@ -14,6 +15,7 @@ import {
   groupings,
   priorityOrder,
   toggled,
+  type View,
 } from "@/lib/view-prefs";
 import { useViewPrefs } from "./view-prefs";
 
@@ -22,6 +24,35 @@ export type ControlPerson = { id: string; name: string };
 
 const triggerClass =
   "inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] text-fg-2 outline-none transition-colors hover:bg-hover hover:text-fg data-[popup-open]:bg-hover data-[popup-open]:text-fg";
+
+/** The List and Board tabs. Choosing one also remembers it for this member and project. */
+export function ViewTabs({ projectUuid, view }: { projectUuid: string; view: View }) {
+  const { update } = useViewPrefs();
+  const tabs: Array<{ id: View; label: string; icon: React.ReactNode }> = [
+    { id: "list", label: "List", icon: <List size={16} strokeWidth={1.75} aria-hidden="true" /> },
+    { id: "board", label: "Board", icon: <Columns3 size={16} strokeWidth={1.75} aria-hidden="true" /> },
+  ];
+  return (
+    <nav aria-label="Views" className="flex gap-5">
+      {tabs.map((tab) => (
+        <Link
+          key={tab.id}
+          href={`/projects/${projectUuid}?view=${tab.id}`}
+          scroll={false}
+          aria-current={view === tab.id ? "page" : undefined}
+          onClick={() => update({ view: tab.id })}
+          className={cn(
+            "-mb-px flex h-[42px] items-center gap-1.5 border-b-2 text-sm transition-colors",
+            view === tab.id ? "border-accent font-medium text-fg" : "border-transparent text-fg-2 hover:text-fg",
+          )}
+        >
+          {tab.icon}
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 /** Filter, Group by (List only) and Display, on the right of the header's view tabs. */
 export function ViewControls({

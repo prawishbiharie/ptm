@@ -24,13 +24,14 @@ async function ProjectPage({
   searchParams: Promise<{ task?: string; view?: string }>;
 }) {
   const [{ projectId }, { task: taskParam, view: viewParam }] = await Promise.all([params, searchParams]);
-  const view = viewParam === "board" ? "board" : "list";
   const parsed = z.uuid().safeParse(projectId);
   if (!parsed.success) notFound();
 
   const user = await requireUser();
   const found = await findProjectForUser(user, parsed.data);
   if (!found) notFound();
+  // An address that names a view wins; otherwise the one this member used last here.
+  const view = viewParam === "board" || viewParam === "list" ? viewParam : found.viewPrefs.view;
 
   // The description is only needed for the task whose panel is open.
   const openTaskUuid = z.uuid().safeParse(taskParam);
@@ -50,7 +51,7 @@ async function ProjectPage({
   // The panel opens for a task or for a subtask; the board shows only the tasks.
   const selectedTask = tasks.find((t) => t.uuid === taskParam) ?? subtasks.find((t) => t.uuid === taskParam) ?? null;
   const parentTask = selectedTask?.parentUuid ? tasks.find((t) => t.uuid === selectedTask.parentUuid) : undefined;
-  const baseHref = `/projects/${found.project.uuid}?${view === "board" ? "view=board&" : ""}task=`;
+  const baseHref = `/projects/${found.project.uuid}?view=${view}&task=`;
   const overdueCount = tasks.filter((t) => t.dueDate && t.dueDate < today && !closed.has(t.statusUuid)).length;
 
   return (
@@ -104,7 +105,7 @@ async function ProjectPage({
               statuses={statuses}
               people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
               serverToday={today}
-              closeHref={`/projects/${found.project.uuid}${view === "board" ? "?view=board" : ""}`}
+              closeHref={`/projects/${found.project.uuid}?view=${view}`}
             />
           )}
         </div>

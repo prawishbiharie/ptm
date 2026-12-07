@@ -28,6 +28,10 @@ export const dueBucketLabel: Record<DueBucket, string> = {
 /** Stands for "no assignee" inside the assignee filter. */
 export const UNASSIGNED = "none";
 
+/** Which of a project's views opens by default. */
+export const views = ["list", "board"] as const;
+export type View = (typeof views)[number];
+
 const id = z.string().min(1).max(64);
 
 /**
@@ -36,6 +40,8 @@ const id = z.string().min(1).max(64);
  * unreadable falls back to the defaults, so old or hand-edited data never breaks the page.
  */
 export const viewPrefsSchema = z.object({
+  /** The view this member used last in the project; opens when the address names none. */
+  view: z.enum(views),
   group: z.enum(groupings),
   /** Member ids, or `UNASSIGNED`. Empty means no assignee filter. */
   assignees: z.array(id).max(200),
@@ -51,6 +57,7 @@ export const viewPrefsSchema = z.object({
 export type ViewPrefs = z.infer<typeof viewPrefsSchema>;
 
 export const defaultViewPrefs: ViewPrefs = {
+  view: "list",
   group: "status",
   assignees: [],
   statuses: [],

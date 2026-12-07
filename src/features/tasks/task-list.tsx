@@ -179,7 +179,7 @@ export function TaskList({
                         task={task}
                         category={categoryOf.get(task.statusUuid) ?? "not_started"}
                         today={today}
-                        href={`/projects/${projectUuid}?task=${task.uuid}`}
+                        href={`/projects/${projectUuid}?view=list&task=${task.uuid}`}
                         selected={task.uuid === selectedTaskUuid}
                         expanded={isExpanded}
                         onToggleExpanded={() => toggleExpanded(task.uuid)}
@@ -192,7 +192,7 @@ export function TaskList({
                             task={subtask}
                             category={categoryOf.get(subtask.statusUuid) ?? "not_started"}
                             today={today}
-                            href={`/projects/${projectUuid}?task=${subtask.uuid}`}
+                            href={`/projects/${projectUuid}?view=list&task=${subtask.uuid}`}
                             selected={subtask.uuid === selectedTaskUuid}
                             onToggleDone={(done) => toggleDone(subtask, done)}
                           />
