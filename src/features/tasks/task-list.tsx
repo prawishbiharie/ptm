@@ -4,8 +4,11 @@ import { Fragment, useOptimistic, useState, useTransition } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { NO_SECTION, type SectionSummary } from "@/lib/sections";
 import { priorityLabel, type StatusCategory } from "@/lib/task-fields";
 import { filterCount, isClosed, priorityOrder, visibleTasks } from "@/lib/view-prefs";
+import { AddSection } from "@/features/sections/add-section";
+import { SectionActions } from "@/features/sections/section-actions";
 import { useViewPrefs } from "@/features/projects/view-prefs";
 import type { StatusSummary, TaskRow as Task } from "@/server/tasks/queries";
 import { setTaskDoneAction } from "./actions";
@@ -16,17 +19,18 @@ import { useToday } from "./use-today";
 type Change = { taskUuid: string; statusUuid: string };
 
 /** One heading of the List and the tasks under it. */
-type Group = { key: string; label: string; tasks: Task[] };
+type Group = { key: string; label: string; tasks: Task[]; /** Set on a real section: it gets a menu and stays visible while empty. */ section?: SectionSummary };
 
 /**
  * The List view: tasks grouped as the member chose (status in workflow order by default, or
- * assignee, priority, or no groups), after their filters. Empty groups are hidden; with status
+ * section, assignee, priority, or no groups), after their filters. Empty groups are hidden (empty sections stay, so they can be filled or removed); with status
  * groups, Done and Canceled start collapsed so the list stays about what is still open.
  * Completing a task moves it right away and syncs with the server in the background.
  */
 export function TaskList({
   projectUuid,
   statuses,
+  sections,
   tasks,
   subtasks,
   serverToday,
@@ -34,6 +38,8 @@ export function TaskList({
 }: {
   projectUuid: string;
   statuses: StatusSummary[];
+  /** The project's sections, in order. */
+  sections: SectionSummary[];
   tasks: Task[];
   /** Every subtask of the project; shown under their parent when it is expanded. */
   subtasks: Task[];
@@ -87,6 +93,17 @@ export function TaskList({
     if (prefs.group === "none") return [{ key: "all", label: "", tasks: visible }];
     if (prefs.group === "priority") {
       return priorityOrder.map((p) => ({ key: p, label: priorityLabel[p], tasks: visible.filter((t) => t.priority === p) }));
+    }
+    if (prefs.group === "section") {
+      const known = new Set(sections.map((s) => s.uuid));
+      return [
+        {
+          key: NO_SECTION,
+          label: sections.length > 0 ? "No section" : "Tasks",
+          tasks: visible.filter((t) => !t.sectionUuid || !known.has(t.sectionUuid)),
+        },
+        ...sections.map((s) => ({ key: s.uuid, label: s.name, tasks: visible.filter((t) => t.sectionUuid === s.uuid), section: s })),
+      ];
     }
     if (prefs.group === "assignee") {
       const people = new Map<string, string>();
@@ -148,25 +165,36 @@ export function TaskList({
         />
       )}
       {groups.map((group) => {
-        if (group.tasks.length === 0) return null;
+        if (group.tasks.length === 0 && !group.section) return null;
         const isCollapsed = prefs.group !== "none" && collapsed.has(group.key);
         const Chevron = isCollapsed ? ChevronRight : ChevronDown;
         return (
           <section key={group.key} className="mb-4">
             {prefs.group !== "none" && (
-              <h2 className="m-0">
-                <button
-                  type="button"
-                  aria-expanded={!isCollapsed}
-                  onClick={() => toggleGroup(group.key)}
-                  className="flex h-9 w-full items-center gap-2 rounded-control px-2 text-left text-[13px] font-medium text-fg hover:bg-hover max-md:h-11"
-                >
-                  <Chevron size={14} strokeWidth={1.75} className="text-fg-3" aria-hidden="true" />
-                  {group.label}
-                  <span className="font-normal text-fg-3">{group.tasks.length}</span>
-                </button>
-              </h2>
+              <div className="flex items-center gap-1">
+                <h2 className="m-0 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    aria-expanded={!isCollapsed}
+                    onClick={() => toggleGroup(group.key)}
+                    className="flex h-9 w-full items-center gap-2 rounded-control px-2 text-left text-[13px] font-medium text-fg hover:bg-hover max-md:h-11"
+                  >
+                    <Chevron size={14} strokeWidth={1.75} className="flex-none text-fg-3" aria-hidden="true" />
+                    <span className="truncate">{group.label}</span>
+                    <span className="font-normal text-fg-3">{group.tasks.length}</span>
+                  </button>
+                </h2>
+                {group.section && (
+                  <SectionActions
+                    projectUuid={projectUuid}
+                    section={group.section}
+                    canMoveUp={sections[0]?.uuid !== group.section.uuid}
+                    canMoveDown={sections[sections.length - 1]?.uuid !== group.section.uuid}
+                  />
+                )}
+              </div>
             )}
+            {!isCollapsed && group.tasks.length === 0 && <p className="m-0 px-9 py-2 text-[13px] text-fg-3">No tasks in this section.</p>}
             {!isCollapsed && (
               <ul className="m-0 list-none p-0">
                 {group.tasks.map((parent) => {
@@ -207,6 +235,7 @@ export function TaskList({
           </section>
         );
       })}
+      {prefs.group === "section" && <AddSection projectUuid={projectUuid} />}
       <OpenSubtasksDialog
         prompt={prompt ? { title: prompt.title, count: prompt.subtaskOpen } : null}
         onResolve={(confirmed) => {

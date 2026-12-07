@@ -12,6 +12,7 @@ import { requireUser } from "@/server/auth/session";
 import { listTaskActivity } from "@/server/activity/log";
 import { listTaskComments } from "@/server/comments/queries";
 import { listLabels } from "@/server/labels/labels";
+import { listSections } from "@/server/sections/sections";
 import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 import { getToday } from "@/server/time/today";
@@ -47,9 +48,10 @@ export default async function ProjectPage({
 
   // The description is only needed for the task whose panel is open.
   const openTaskUuid = z.uuid().safeParse(taskParam);
-  const [members, labels, statuses, tasks, subtasks, description, comments, activity] = await Promise.all([
+  const [members, labels, sections, statuses, tasks, subtasks, description, comments, activity] = await Promise.all([
     listWorkspaceMembers(found.workspace),
     listLabels(found.workspace),
+    listSections(found.workspace, found.project.id),
     listProjectStatuses(found.workspace, found.project.id),
     listProjectTasks(found.workspace, found.project),
     listProjectSubtasks(found.workspace, found.project),
@@ -96,6 +98,7 @@ export default async function ProjectPage({
               <TaskList
                 projectUuid={found.project.uuid}
                 statuses={statuses}
+                sections={sections}
                 tasks={tasks}
                 subtasks={subtasks}
                 serverToday={today}
@@ -119,6 +122,7 @@ export default async function ProjectPage({
               statuses={statuses}
               people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
               labels={labels}
+              sections={sections}
               serverToday={today}
               closeHref={`/projects/${found.project.uuid}?view=${view}`}
             />
