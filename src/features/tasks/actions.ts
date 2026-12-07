@@ -152,11 +152,12 @@ const patchSchema = z.object({
   dueDate: z.iso.date().nullable().optional(),
   statusUuid: z.uuid().optional(),
   assigneeUuid: z.uuid().nullable().optional(),
+  place: z.object({ beforeTaskUuid: z.uuid().nullable(), afterTaskUuid: z.uuid().nullable() }).optional(),
 });
 
 export type UpdateTaskResult = { ok: true } | { ok: false; error: string; openSubtasks?: number };
 
-/** Changes the title, status, priority, due date or assignee of a task. Only the fields sent change. */
+/** Changes the title, status, priority, due date or assignee of a task, and/or its place in the order (`place`). Only the fields sent change. */
 export async function updateTaskAction(
   projectUuid: string,
   taskUuid: string,
@@ -180,6 +181,7 @@ export async function updateTaskAction(
     description: fields.data.description,
     priority: fields.data.priority,
     dueDate: fields.data.dueDate,
+    place: fields.data.place,
   };
 
   if (fields.data.statusUuid) {
