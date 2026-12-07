@@ -35,7 +35,7 @@ export async function addCommentAction(projectUuid: string, taskUuid: string, bo
   const ctx = await open(projectUuid, taskUuid, body);
   if (!ctx.ok) return ctx;
   if (!(await addComment(ctx.found.workspace, ctx.found.project.id, ctx.id, ctx.doc!))) return { ok: false, error: "That task no longer exists." };
-  revalidatePath(`/projects/${ctx.projectUuid}`);
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 
@@ -44,7 +44,7 @@ export async function editCommentAction(projectUuid: string, commentUuid: string
   const ctx = await open(projectUuid, commentUuid, body);
   if (!ctx.ok) return ctx;
   if (!(await editComment(ctx.found.workspace, ctx.found.project.id, ctx.id, ctx.doc!))) return { ok: false, error: "You can only edit your own comments." };
-  revalidatePath(`/projects/${ctx.projectUuid}`);
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 
@@ -53,6 +53,6 @@ export async function deleteCommentAction(projectUuid: string, commentUuid: stri
   const ctx = await open(projectUuid, commentUuid);
   if (!ctx.ok) return ctx;
   if (!(await deleteComment(ctx.found.workspace, ctx.found.project.id, ctx.id))) return { ok: false, error: "You cannot delete that comment." };
-  revalidatePath(`/projects/${ctx.projectUuid}`);
+  revalidatePath("/", "layout");
   return { ok: true };
 }

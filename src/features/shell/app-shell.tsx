@@ -6,21 +6,21 @@ import { getSidebarProjects, listProjectOptions, listWorkspaceMembers } from "@/
 import type { WorkspaceContext } from "@/server/workspaces/context";
 import { BottomBar } from "./bottom-bar";
 import { Sidebar } from "./sidebar";
+import { ShellRefresher } from "./shell-refresher";
 import { ShellShortcuts } from "./sidebar-toggle";
 
 /**
  * The frame around every signed-in page: sidebar on the left (a drawer on phones), the page on the right, a bottom bar on phones, and the
- * quick-add box (opened with `C`) and the New project dialog. Pass `projectUuid` on a project page so new tasks go there.
+ * quick-add box (opened with `C`) and the New project dialog. It lives in a shared layout (src/app/(app)/layout.tsx), so it stays
+ * mounted while pages change; new tasks go to the project on screen, which the quick-add box reads from the address.
  */
 export async function AppShell({
   user,
   workspace,
-  projectUuid = null,
   children,
 }: {
   user: CurrentUser;
   workspace: WorkspaceContext;
-  projectUuid?: string | null;
   children: React.ReactNode;
 }) {
   const [projects, members, sidebarProjects] = await Promise.all([
@@ -35,7 +35,6 @@ export async function AppShell({
     <QuickAddProvider
       projects={projects}
       people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
-      defaultProjectUuid={projectUuid}
     >
       <NewProjectProvider workspaceUuid={workspace.uuid} takenKeys={projects.map((p) => p.key)}>
         <CommandPaletteProvider recentProjects={recentProjects}>
@@ -46,6 +45,7 @@ export async function AppShell({
             </div>
             <BottomBar />
             <ShellShortcuts />
+            <ShellRefresher />
           </div>
         </CommandPaletteProvider>
       </NewProjectProvider>

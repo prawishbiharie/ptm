@@ -1,5 +1,4 @@
-import { Suspense } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { rolesAssignableBy } from "@/lib/roles";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,14 +8,16 @@ import { TaskList } from "@/features/tasks/task-list";
 import { TaskPanel } from "@/features/tasks/task-panel";
 import { ViewPrefsProvider } from "@/features/projects/view-prefs";
 import { VisitTracker } from "@/features/projects/visit-tracker";
-import { AppShell } from "@/features/shell/app-shell";
 import { requireUser } from "@/server/auth/session";
 import { listTaskActivity } from "@/server/activity/log";
 import { listTaskComments } from "@/server/comments/queries";
 import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
+import { getActiveWorkspace } from "@/server/workspaces/context";
 import { getTaskDescription, listProjectStatuses, listProjectSubtasks, listProjectTasks } from "@/server/tasks/queries";
 
-async function ProjectPage({
+const openTask = (value: string | undefined) => z.uuid().safeParse(value).success;
+
+export default async function ProjectPage({
   params,
   searchParams,
 }: {
@@ -30,6 +31,15 @@ async function ProjectPage({
   const user = await requireUser();
   const found = await findProjectForUser(user, parsed.data);
   if (!found) notFound();
+  // The sidebar around this page belongs to the Workspace the member is working in. A project of another
+  // Workspace of theirs switches to it first, so the sidebar and the page always agree.
+  if (found.workspace.uuid !== (await getActiveWorkspace(user)).uuid) {
+    const here = new URLSearchParams();
+    if (viewParam === "board" || viewParam === "list") here.set("view", viewParam);
+    if (openTask(taskParam)) here.set("task", taskParam as string);
+    const query = here.size > 0 ? `?${here}` : "";
+    redirect(`/workspace/switch?to=${found.workspace.uuid}&next=${encodeURIComponent(`/projects/${found.project.uuid}${query}`)}`);
+  }
   // An address that names a view wins; otherwise the one this member used last here.
   const view = viewParam === "board" || viewParam === "list" ? viewParam : found.viewPrefs.view;
 
@@ -55,7 +65,7 @@ async function ProjectPage({
   const overdueCount = tasks.filter((t) => t.dueDate && t.dueDate < today && !closed.has(t.statusUuid)).length;
 
   return (
-    <AppShell user={user} workspace={found.workspace} projectUuid={found.project.uuid}>
+    <>
       <ViewPrefsProvider key={found.project.uuid} projectUuid={found.project.uuid} initial={found.viewPrefs}>
         <div className="relative flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
@@ -111,17 +121,6 @@ async function ProjectPage({
         </div>
       </ViewPrefsProvider>
       <VisitTracker uuid={found.project.uuid} />
-    </AppShell>
-  );
-}
-
-export default function Page(props: {
-  params: Promise<{ projectId: string }>;
-  searchParams: Promise<{ task?: string; view?: string }>;
-}) {
-  return (
-    <Suspense>
-      <ProjectPage params={props.params} searchParams={props.searchParams} />
-    </Suspense>
+    </>
   );
 }

@@ -56,7 +56,7 @@ export async function createTaskAction(input: z.input<typeof newTaskSchema>): Pr
   }
 
   const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, assigneeMemberId, statusId });
-  revalidatePath(`/projects/${projectUuid}`);
+  revalidatePath("/", "layout");
   return { ok: true, key: `${found.project.key}-${task.number}` };
 }
 
@@ -86,7 +86,7 @@ export async function createSubtaskAction(projectUuid: string, parentUuid: strin
   if (!parent) return { ok: false, error: "That task can no longer have subtasks." };
 
   const task = await createTask(found.workspace, { projectId: found.project.id, title: parsed.data.title, parentTaskId: parent.id });
-  revalidatePath(`/projects/${parsed.data.projectUuid}`);
+  revalidatePath("/", "layout");
   return { ok: true, key: `${found.project.key}-${task.number}` };
 }
 
@@ -98,7 +98,7 @@ export async function setTaskDoneAction(projectUuid: string, taskUuid: string, d
   const found = await findProjectForUser(user, ids.data.projectUuid);
   if (!found) return;
   if (await setTaskDone(found.workspace, found.project.id, ids.data.taskUuid, done)) {
-    revalidatePath(`/projects/${ids.data.projectUuid}`);
+    revalidatePath("/", "layout");
   }
 }
 
@@ -164,7 +164,7 @@ export async function updateTaskAction(
   }
 
   if (!(await updateTask(workspace, project.id, ids.data.taskUuid, resolved))) return { ok: false, error: "That task no longer exists." };
-  revalidatePath(`/projects/${ids.data.projectUuid}`);
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 
@@ -195,7 +195,7 @@ export async function moveTaskAction(
     beforeTaskUuid: parsed.data.beforeTaskUuid,
   });
   if (!moved) return { ok: false, error: "That task no longer exists." };
-  revalidatePath(`/projects/${parsed.data.projectUuid}`);
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 
@@ -207,6 +207,6 @@ export async function deleteTaskAction(projectUuid: string, taskUuid: string): P
   const found = await findProjectForUser(user, ids.data.projectUuid);
   if (!found) return { ok: false, error: "That project is not available." };
   if (!(await deleteTask(found.workspace, found.project.id, ids.data.taskUuid))) return { ok: false, error: "That task no longer exists." };
-  revalidatePath(`/projects/${ids.data.projectUuid}`);
+  revalidatePath("/", "layout");
   return { ok: true };
 }

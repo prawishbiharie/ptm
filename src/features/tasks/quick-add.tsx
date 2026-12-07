@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
 import { Calendar, Plus, User } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -42,14 +43,14 @@ function isTyping(target: EventTarget | null) {
 export function QuickAddProvider({
   projects,
   people,
-  defaultProjectUuid,
   children,
 }: {
   projects: QuickAddProject[];
   people: QuickAddPerson[];
-  defaultProjectUuid: string | null;
   children: React.ReactNode;
 }) {
+  // The project on screen (`/projects/<uuid>`), if any.
+  const defaultProjectUuid = /^\/projects\/([0-9a-f-]{36})$/i.exec(usePathname())?.[1] ?? null;
   const [isOpen, setIsOpen] = useState(false);
   const [today, setToday] = useState("");
   const [target, setTarget] = useState<QuickAddTarget | null>(null);
