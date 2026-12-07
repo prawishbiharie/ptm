@@ -30,6 +30,8 @@ export async function visitProjectAction(uuid: string) {
   const found = await findProjectForUser(user, parsed.data);
   if (!found) return;
   await recordProjectVisit(found.workspace, found.project.id);
+  // The sidebar (Recent) sits above the page now, so it only changes when told to.
+  revalidatePath("/", "layout");
 }
 
 /** Remembers the signed-in member's filters, grouping and display choices for a project. */

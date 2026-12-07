@@ -1,8 +1,6 @@
-import { Suspense } from "react";
 import Link from "next/link";
 import { WorkspaceActivity } from "@/features/settings/workspace-activity";
 import { WorkspaceNameForm } from "@/features/settings/workspace-name-form";
-import { AppShell } from "@/features/shell/app-shell";
 import { ShowSidebarButton } from "@/features/shell/sidebar-toggle";
 import { canEditWorkspace, roleLabel } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
@@ -15,7 +13,7 @@ const created = (iso: string) => new Date(iso).toLocaleDateString("en-US", { yea
 
 export const metadata = { title: "Workspace settings · PTM" };
 
-async function Settings() {
+export default async function Settings() {
   const user = await requireUser();
   const workspace = await getActiveWorkspace(user);
   const canEdit = canEditWorkspace(workspace.role);
@@ -23,7 +21,7 @@ async function Settings() {
   const [overview, activity] = await Promise.all([getWorkspaceOverview(workspace), canEdit ? listWorkspaceActivity(workspace) : null]);
 
   return (
-    <AppShell user={user} workspace={workspace}>
+    <>
       <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
         <div className="mb-6 flex items-center gap-3">
           <ShowSidebarButton className="-ml-2" />
@@ -55,14 +53,6 @@ async function Settings() {
 
         {activity && <WorkspaceActivity activity={activity} />}
       </div>
-    </AppShell>
-  );
-}
-
-export default function Page() {
-  return (
-    <Suspense>
-      <Settings />
-    </Suspense>
+    </>
   );
 }
