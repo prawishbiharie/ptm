@@ -127,10 +127,10 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
     };
     const openTask = (projectUuid: string, taskUuid: string) => () => {
       close();
-      // Stay on the board when it is the project already on screen.
+      // Stay in the same view when it is the project already on screen; elsewhere the saved view applies.
       const here = window.location;
-      const sameBoard = here.pathname === `/projects/${projectUuid}` && new URLSearchParams(here.search).get("view") === "board";
-      router.push(`/projects/${projectUuid}?${sameBoard ? "view=board&" : ""}task=${taskUuid}`);
+      const hereView = here.pathname === `/projects/${projectUuid}` ? new URLSearchParams(here.search).get("view") : null;
+      router.push(`/projects/${projectUuid}?${hereView === "board" || hereView === "list" ? `view=${hereView}&` : ""}task=${taskUuid}`);
     };
     const createTask: Entry = {
       id: "action-create-task",
