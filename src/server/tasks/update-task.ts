@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
+import { notifyAssignment } from "@/server/notifications/notifications";
 import { recordDescriptionEdit, recordStatusChange, recordTaskActivity } from "@/server/activity/log";
 import { assertCanComplete } from "./open-subtasks";
 import type { RichText } from "@/lib/rich-text";
@@ -82,6 +83,7 @@ export async function updateTask(
         from: task.assigneeMemberId ? (names.get(task.assigneeMemberId) ?? null) : null,
         to: patch.assigneeMemberId ? (names.get(patch.assigneeMemberId) ?? null) : null,
       });
+      if (patch.assigneeMemberId) await notifyAssignment(tx, ws, { projectId, taskId: task.id, assigneeMemberId: patch.assigneeMemberId });
     }
     if (patch.dueDate !== undefined && patch.dueDate !== day(task.dueAt)) {
       await recordTaskActivity(tx, ws, task.id, "task.due_changed", { from: day(task.dueAt), to: patch.dueDate });

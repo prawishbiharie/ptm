@@ -12,7 +12,7 @@ import { markNotificationsReadAction } from "./actions";
 
 /**
  * The bell in the sidebar header: a count of unread notifications and, when opened, the newest
- * ones. Opening one goes to its task and marks it read. For now the only kind is "mentioned you".
+ * ones. Opening one goes to its task and marks it read. Two kinds: "mentioned you in" and "assigned you".
  */
 export function NotificationsBell({ workspaceUuid, items, unread }: { workspaceUuid: string; items: NotificationItem[]; unread: number }) {
   const [open, setOpen] = useState(false);
@@ -46,7 +46,7 @@ export function NotificationsBell({ workspaceUuid, items, unread }: { workspaceU
           )}
         </div>
         {items.length === 0 ? (
-          <p className="px-4 py-8 text-center text-[13px] text-fg-3">Nothing yet. You will see it here when someone mentions you.</p>
+          <p className="px-4 py-8 text-center text-[13px] text-fg-3">Nothing yet. You will see it here when someone mentions you or assigns you a task.</p>
         ) : (
           <ul className="max-h-[min(24rem,70dvh)] overflow-y-auto py-1">
             {items.map((item) => (
@@ -62,7 +62,7 @@ export function NotificationsBell({ workspaceUuid, items, unread }: { workspaceU
                   <Avatar name={item.actorName} id={item.actorUuid} size={24} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
                     <span className={cn("block text-[13px] leading-snug", item.read ? "text-fg-2" : "text-fg")}>
-                      <span className="font-medium">{item.actorName}</span> mentioned you in{" "}
+                      <span className="font-medium">{item.actorName}</span> {item.type === "assignment" ? "assigned you" : "mentioned you in"}{" "}
                       <span className="text-fg-3">{item.taskKey}</span> {item.taskTitle}
                     </span>
                     {item.snippet && <span className="mt-0.5 block truncate text-xs text-fg-3">{item.snippet}</span>}

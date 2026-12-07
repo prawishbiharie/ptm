@@ -9,6 +9,15 @@ import type { WorkspaceContext } from "@/server/workspaces/context";
 
 type Executor = Pick<typeof db, "select" | "insert">;
 
+/** Limits a member query to people who can open the project: everyone for a public project, else Owners, Admins and its members (docs/permissions.md). */
+function canOpenProject(projectId: number, isPrivate: boolean | undefined) {
+  if (!isPrivate) return undefined;
+  return or(
+    inArray(workspaceMembers.role, ["owner", "admin"]),
+    sql`exists (select 1 from ${projectMembers} where ${projectMembers.projectId} = ${projectId} and ${projectMembers.workspaceMemberId} = ${workspaceMembers.id})`,
+  );
+}
+
 /**
  * Tells everyone @mentioned in a comment, except its author and anyone who cannot open the
  * project (private projects, docs/permissions.md). Safe to call again after an edit: a person
@@ -32,12 +41,7 @@ export async function notifyMentions(
         inArray(workspaceMembers.uuid, uuids),
         isNull(workspaceMembers.removedAt),
         ne(workspaceMembers.id, ws.memberId),
-        project?.isPrivate
-          ? or(
-              inArray(workspaceMembers.role, ["owner", "admin"]),
-              sql`exists (select 1 from ${projectMembers} where ${projectMembers.projectId} = ${target.projectId} and ${projectMembers.workspaceMemberId} = ${workspaceMembers.id})`,
-            )
-          : undefined,
+        canOpenProject(target.projectId, project?.isPrivate),
       ),
     );
   if (people.length === 0) return;
@@ -56,10 +60,57 @@ export async function notifyMentions(
     .onConflictDoNothing();
 }
 
+/**
+ * Tells a member a task was assigned to them, unless they assigned it to themselves, cannot open the
+ * project, or already have an unread "assigned you" notice for this task (so assigning, unassigning
+ * and assigning again does not pile up notices).
+ */
+export async function notifyAssignment(
+  tx: Executor,
+  ws: WorkspaceContext,
+  target: { projectId: number; taskId: number; assigneeMemberId: number },
+) {
+  if (target.assigneeMemberId === ws.memberId) return;
+  const [project] = await tx.select({ isPrivate: projects.isPrivate }).from(projects).where(eq(projects.id, target.projectId));
+  const [person] = await tx
+    .select({ id: workspaceMembers.id })
+    .from(workspaceMembers)
+    .where(
+      and(
+        eq(workspaceMembers.workspaceId, ws.id),
+        eq(workspaceMembers.id, target.assigneeMemberId),
+        isNull(workspaceMembers.removedAt),
+        canOpenProject(target.projectId, project?.isPrivate),
+      ),
+    );
+  if (!person) return;
+  const [unread] = await tx
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.workspaceId, ws.id),
+        eq(notifications.recipientMemberId, person.id),
+        eq(notifications.type, "assignment"),
+        eq(notifications.taskId, target.taskId),
+        isNull(notifications.readAt),
+      ),
+    );
+  if (unread) return;
+  await tx.insert(notifications).values({
+    workspaceId: ws.id,
+    recipientMemberId: person.id,
+    actorMemberId: ws.memberId,
+    type: "assignment",
+    taskId: target.taskId,
+  });
+}
+
 /** One notification as the inbox shows it. Public ids only. */
 export type NotificationItem = {
   uuid: string;
-  type: "mention";
+  /** `mention`: someone @mentioned you in a comment. `assignment`: someone assigned you a task. */
+  type: "mention" | "assignment";
   actorName: string;
   actorUuid: string;
   projectUuid: string;
@@ -73,8 +124,9 @@ export type NotificationItem = {
 };
 
 /**
- * What the member's inbox may show: still-live comments on live tasks in projects they can see.
- * Anything the member has lost access to, or that was deleted, quietly drops out.
+ * What the member's inbox may show: live tasks in projects they can see, and for a mention a still-live
+ * comment (an assignment has none). Anything the member has lost access to, or that was deleted, quietly
+ * drops out. Queries using this join `comments` with a left join.
  */
 function inboxQuery(ws: WorkspaceContext) {
   return and(
@@ -91,6 +143,7 @@ export async function listNotifications(ws: WorkspaceContext, limit = 20): Promi
   const rows = await db
     .select({
       uuid: notifications.uuid,
+      type: notifications.type,
       readAt: notifications.readAt,
       createdAt: notifications.createdAt,
       actorUuid: workspaceMembers.uuid,
@@ -105,7 +158,7 @@ export async function listNotifications(ws: WorkspaceContext, limit = 20): Promi
     .from(notifications)
     .innerJoin(tasks, and(eq(tasks.id, notifications.taskId), eq(tasks.workspaceId, notifications.workspaceId)))
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .innerJoin(comments, eq(comments.id, notifications.commentId))
+    .leftJoin(comments, eq(comments.id, notifications.commentId))
     .innerJoin(
       workspaceMembers,
       and(eq(workspaceMembers.id, notifications.actorMemberId), eq(workspaceMembers.workspaceId, notifications.workspaceId)),
@@ -116,14 +169,14 @@ export async function listNotifications(ws: WorkspaceContext, limit = 20): Promi
     .limit(limit);
   return rows.map((r) => ({
     uuid: r.uuid,
-    type: "mention",
+    type: r.type === "assignment" ? "assignment" : "mention",
     actorName: r.actorName,
     actorUuid: r.actorUuid,
     projectUuid: r.projectUuid,
     taskUuid: r.taskUuid,
     taskKey: `${r.projectKey}-${r.taskNumber}`,
     taskTitle: r.taskTitle,
-    snippet: plainText(r.body as RichText),
+    snippet: r.body ? plainText(r.body as RichText) : "",
     read: r.readAt !== null,
     createdAt: r.createdAt.toISOString(),
   }));
@@ -136,7 +189,7 @@ export const countUnread = cache(async (ws: WorkspaceContext): Promise<number> =
     .from(notifications)
     .innerJoin(tasks, and(eq(tasks.id, notifications.taskId), eq(tasks.workspaceId, notifications.workspaceId)))
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .innerJoin(comments, eq(comments.id, notifications.commentId))
+    .leftJoin(comments, eq(comments.id, notifications.commentId))
     .where(and(inboxQuery(ws), isNull(notifications.readAt)));
   return row?.n ?? 0;
 });
