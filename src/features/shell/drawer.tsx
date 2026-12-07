@@ -30,8 +30,9 @@ export function SidebarFrame({ children }: { children: React.ReactNode }) {
       <div
         aria-hidden="true"
         onClick={() => setDrawerOpen(false)}
-        className="fixed inset-0 z-30 hidden bg-black/40 max-md:drawer-open:block"
+        className="invisible fixed inset-0 z-30 bg-black/40 opacity-0 transition-[opacity,visibility] duration-200 ease-out md:hidden max-md:drawer-open:visible max-md:drawer-open:opacity-100"
       />
+      {/* Always rendered so it can animate: the width (desktop) or the slide (phone) changes, and `invisible` keeps the hidden sidebar out of the tab order and away from screen readers once the move has finished. */}
       <aside
         aria-label="Sidebar"
         onClick={(event) => {
@@ -39,9 +40,11 @@ export function SidebarFrame({ children }: { children: React.ReactNode }) {
           const hit = (event.target as HTMLElement).closest("a, button");
           if (hit && !hit.hasAttribute("aria-haspopup")) setDrawerOpen(false);
         }}
-        className="hidden w-[232px] flex-none flex-col border-r border-line bg-s0 p-3 md:flex md:sidebar-closed:hidden max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[300px] max-md:max-w-[85vw] max-md:pt-[max(0.75rem,env(safe-area-inset-top))] max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:shadow-xl max-md:shadow-black/20 max-md:drawer-open:flex"
+        className="flex flex-none flex-col overflow-hidden transition-[width,translate,visibility,box-shadow] duration-200 ease-out md:w-[232px] md:sidebar-closed:invisible md:sidebar-closed:w-0 max-md:invisible max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[300px] max-md:max-w-[85vw] max-md:-translate-x-full max-md:drawer-open:visible max-md:drawer-open:translate-x-0 max-md:drawer-open:shadow-xl max-md:drawer-open:shadow-black/20"
       >
-        {children}
+        <div className="flex min-h-0 w-full flex-1 flex-col border-r border-line bg-s0 p-3 max-md:pt-[max(0.75rem,env(safe-area-inset-top))] max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] md:w-[232px]">
+          {children}
+        </div>
       </aside>
     </>
   );

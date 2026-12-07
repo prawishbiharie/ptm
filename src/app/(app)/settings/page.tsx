@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { WorkspaceActivity } from "@/features/settings/workspace-activity";
 import { WorkspaceNameForm } from "@/features/settings/workspace-name-form";
-import { ShowSidebarButton } from "@/features/shell/sidebar-toggle";
+import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { canEditWorkspace, roleLabel } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import { listWorkspaceActivity } from "@/server/activity/log";
@@ -24,7 +24,7 @@ export default async function Settings() {
     <>
       <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
         <div className="mb-6 flex items-center gap-3">
-          <ShowSidebarButton className="-ml-2" />
+          <SidebarToggle className="-ml-2" />
           <h1 className="text-xl font-medium text-fg">Workspace settings</h1>
         </div>
         <WorkspaceNameForm name={workspace.name} canEdit={canEdit} />

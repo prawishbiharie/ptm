@@ -1,6 +1,6 @@
 import { NewProjectButton } from "@/features/projects/new-project";
 import { ProjectsTable } from "@/features/projects/projects-table";
-import { ShowSidebarButton } from "@/features/shell/sidebar-toggle";
+import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { requireUser } from "@/server/auth/session";
 import { listProjects } from "@/server/projects/queries";
 import { getActiveWorkspace } from "@/server/workspaces/context";
@@ -16,7 +16,7 @@ export default async function AllProjects() {
     <>
       <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
         <div className="flex items-center gap-3">
-          <ShowSidebarButton className="-ml-2" />
+          <SidebarToggle className="-ml-2" />
           <h1 className="text-xl font-medium text-fg">All projects</h1>
           <div className="ml-auto">
             <NewProjectButton />

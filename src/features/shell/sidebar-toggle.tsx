@@ -8,27 +8,22 @@ import { useUnreadCount } from "@/features/notifications/unread";
 import { SearchButton } from "@/features/search/command-palette";
 import { setDrawerOpen, toggleSidebar } from "./preferences";
 
-/** Hides the sidebar. Lives in the sidebar header. */
-export function HideSidebarButton() {
-  // On a phone the same spot closes the drawer.
+/** Closes the phone drawer. Lives in the sidebar header; on a wider screen the sidebar's toggle is in the page header (see SidebarToggle). */
+export function CloseMenuButton() {
   return (
-    <>
-      <span className="max-md:hidden">
-        <IconButton label="Hide sidebar ([)" onClick={toggleSidebar}>
-          <PanelLeft size={18} strokeWidth={1.75} />
-        </IconButton>
-      </span>
-      <span className="md:hidden">
-        <IconButton label="Close menu" onClick={() => setDrawerOpen(false)}>
-          <X size={20} strokeWidth={1.75} />
-        </IconButton>
-      </span>
-    </>
+    <span className="md:hidden">
+      <IconButton label="Close menu" onClick={() => setDrawerOpen(false)}>
+        <X size={20} strokeWidth={1.75} />
+      </IconButton>
+    </span>
   );
 }
 
-/** Shows the sidebar again, next to a search button (the sidebar's own is hidden with it). Rendered in page headers, and visible only while the sidebar is hidden. */
-export function ShowSidebarButton({ className }: { className?: string }) {
+/**
+ * The sidebar's one toggle, rendered in every page header. From 768 px up it hides or shows the sidebar and stays in the same place
+ * either way; while the sidebar is hidden a search button joins it (the sidebar's own search is hidden with it). On a phone it opens the drawer.
+ */
+export function SidebarToggle({ className }: { className?: string }) {
   const unread = useUnreadCount();
   // The bell is inside the sidebar, so while the sidebar is out of sight a dot says something is waiting.
   const hint = unread > 0 ? `, ${unread} unread ${unread === 1 ? "notification" : "notifications"}` : "";
@@ -36,9 +31,14 @@ export function ShowSidebarButton({ className }: { className?: string }) {
     <span aria-hidden="true" className="pointer-events-none absolute right-1 top-1 size-2.5 rounded-full bg-accent ring-2 ring-s1" />
   );
   // The wrappers do the hiding: IconButton sets its own display, which would win over `hidden`.
-  // On a phone the button opens the drawer instead, and search lives in the bottom bar.
+  // Which label shows follows the saved sidebar state, which is on the page before first paint, so there is no flash.
   return (
     <>
+      <span className={cn("hidden md:inline-flex md:sidebar-closed:hidden", className)}>
+        <IconButton label="Hide sidebar ([)" onClick={toggleSidebar}>
+          <PanelLeft size={18} strokeWidth={1.75} />
+        </IconButton>
+      </span>
       <span className={cn("hidden md:sidebar-closed:inline-flex", className)}>
         <span className="relative inline-flex">
           <IconButton label={`Show sidebar ([)${hint}`} onClick={toggleSidebar}>
