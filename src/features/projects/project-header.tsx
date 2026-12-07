@@ -2,7 +2,7 @@ import { AvatarStack } from "@/components/ui/avatar";
 import { ProjectIcon } from "@/components/ui/project-icon";
 import type { WorkspaceRole } from "@/lib/roles";
 import { InviteButton } from "@/features/members/invite-dialog";
-import { ShowSidebarButton } from "@/features/shell/sidebar-toggle";
+import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { FavoriteButton } from "./favorite-button";
 import { ActiveFilters, OverdueChip, ViewControls, ViewTabs, type ControlStatus } from "./view-controls";
 
@@ -31,7 +31,7 @@ export function ProjectHeader({
   return (
     <header className="flex-none border-b border-line px-8 @max-[600px]:px-5">
       <div className="flex items-center gap-3 pt-6">
-        <ShowSidebarButton className="-ml-2" />
+        <SidebarToggle className="-ml-2" />
         <ProjectIcon id={project.uuid} name={project.name} size={28} />
         <h1 className="min-w-0 truncate text-xl font-medium text-fg">{project.name}</h1>
         <FavoriteButton uuid={project.uuid} isFavorite={isFavorite} />

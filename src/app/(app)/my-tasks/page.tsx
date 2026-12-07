@@ -1,6 +1,6 @@
 import { SquareCheckBig } from "lucide-react";
 import { MyTasks } from "@/features/tasks/my-tasks";
-import { ShowSidebarButton } from "@/features/shell/sidebar-toggle";
+import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { requireUser } from "@/server/auth/session";
 import { listMyTasks } from "@/server/tasks/my-tasks";
 import { getActiveWorkspace } from "@/server/workspaces/context";
@@ -17,7 +17,7 @@ export default async function MyTasksPage() {
   return (
     <>
       <header className="flex flex-none items-center gap-3 px-8 pt-6 @max-[600px]:px-5">
-        <ShowSidebarButton className="-ml-2" />
+        <SidebarToggle className="-ml-2" />
         <SquareCheckBig size={20} strokeWidth={1.75} className="text-fg-2" aria-hidden="true" />
         <h1 className="text-xl font-medium text-fg">My Tasks</h1>
       </header>

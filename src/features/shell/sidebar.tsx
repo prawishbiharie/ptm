@@ -13,7 +13,7 @@ import { SearchButton } from "@/features/search/command-palette";
 import { AccountMenu } from "./account-menu";
 import { NavLink } from "./nav-link";
 import { SidebarFrame } from "./drawer";
-import { HideSidebarButton } from "./sidebar-toggle";
+import { CloseMenuButton } from "./sidebar-toggle";
 import { WorkspaceMenu } from "./workspace-menu";
 
 function GroupLabel({ children }: { children: React.ReactNode }) {
@@ -44,7 +44,7 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
           <SearchButton />
         </span>
         <NotificationsBell workspaceUuid={workspace.uuid} items={notifications} unread={unread} />
-        <HideSidebarButton />
+        <CloseMenuButton />
       </div>
 
       <div className="mt-3">{newTask}</div>
