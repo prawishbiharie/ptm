@@ -22,10 +22,13 @@ export function TaskRow({
   expanded,
   onToggleExpanded,
   onToggleDone,
+  itemProps,
 }: {
   task: Task;
   category: StatusCategory;
   today: string;
+  /** Props for the row's `li` (the List adds drag-and-drop here). */
+  itemProps?: React.ComponentProps<"li">;
   /** Opens the task in the side panel. */
   href: string;
   selected: boolean;
@@ -39,7 +42,7 @@ export function TaskRow({
   const closed = done || canceled;
 
   return (
-    <SwipeRow done={done} onSwipe={() => onToggleDone(!done)} className={cn("group relative flex min-h-11 items-center gap-3 rounded-control px-2", selected ? "bg-accent-tint" : "hover:bg-hover")}>
+    <SwipeRow done={done} onSwipe={() => onToggleDone(!done)} itemProps={itemProps} className={cn("group relative flex min-h-11 items-center gap-3 rounded-control px-2", selected ? "bg-accent-tint" : "hover:bg-hover")}>
       <button
         type="button"
         aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}

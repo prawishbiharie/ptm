@@ -26,11 +26,14 @@ export function SwipeRow({
   done,
   onSwipe,
   className,
+  itemProps,
   children,
 }: {
   done: boolean;
   onSwipe: () => void;
   className?: string;
+  /** Extra props for the `li` itself, such as a drag-and-drop ref and listeners. */
+  itemProps?: React.ComponentProps<"li">;
   children: React.ReactNode;
 }) {
   const [offset, setOffset] = useState(0);
@@ -85,7 +88,7 @@ export function SwipeRow({
   const Icon = done ? RotateCcw : Check;
 
   return (
-    <li className={cn("relative list-none", dragging && "overflow-hidden rounded-control")}>
+    <li {...itemProps} className={cn("relative list-none", dragging && "overflow-hidden rounded-control", itemProps?.className)}>
       {dragging && (
         <div
           aria-hidden="true"

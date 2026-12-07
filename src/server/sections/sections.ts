@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db";
-import { sections, tasks } from "@/server/db/schema";
+import { projects, sections, tasks } from "@/server/db/schema";
 import { recordTaskActivity } from "@/server/activity/log";
 import { cleanSectionName, type SectionSummary } from "@/lib/sections";
 import type { WorkspaceContext } from "@/server/workspaces/context";
@@ -13,6 +13,16 @@ export async function listSections(ws: WorkspaceContext, projectId: number): Pro
     .from(sections)
     .where(and(eq(sections.workspaceId, ws.id), eq(sections.projectId, projectId)))
     .orderBy(asc(sections.position), asc(sections.id));
+}
+
+/** Every section of the Workspace with its project's public id, for quick-add's `/section`. The caller keeps only the projects the member can see. */
+export async function listWorkspaceSections(ws: WorkspaceContext) {
+  return db
+    .select({ uuid: sections.uuid, name: sections.name, projectUuid: projects.uuid })
+    .from(sections)
+    .innerJoin(projects, and(eq(projects.id, sections.projectId), eq(projects.workspaceId, sections.workspaceId)))
+    .where(eq(sections.workspaceId, ws.id))
+    .orderBy(asc(projects.id), asc(sections.position), asc(sections.id));
 }
 
 const sameName = (projectId: number, name: string) => sql`${sections.projectId} = ${projectId} and lower(${sections.name}) = lower(${name})`;

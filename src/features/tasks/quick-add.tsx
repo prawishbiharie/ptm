@@ -12,12 +12,18 @@ import { Kbd } from "@/components/ui/kbd";
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { ProjectIcon } from "@/components/ui/project-icon";
 import { localToday } from "@/lib/dates";
-import { parseQuickAdd, type QuickAddLabel, type QuickAddPerson, type QuickAddProject } from "@/lib/quick-add";
+import { parseQuickAdd, type QuickAddLabel, type QuickAddPerson, type QuickAddProject, type QuickAddSection } from "@/lib/quick-add";
 import { priorityLabel } from "@/lib/task-fields";
 import { createTaskAction } from "./actions";
 
-/** Where a task opened from a Board column should land: that project, in that status. */
-export type QuickAddTarget = { projectUuid: string; statusUuid: string; statusName: string };
+/** Where a task opened from a Board column or a List section should land: that project, in that status and/or section. */
+export type QuickAddTarget = {
+  projectUuid: string;
+  statusUuid?: string;
+  statusName?: string;
+  sectionUuid?: string;
+  sectionName?: string;
+};
 
 /** What to open the box with: a column's project and status, and/or some text already typed. */
 export type QuickAddOptions = { target?: QuickAddTarget; text?: string };
@@ -45,11 +51,13 @@ export function QuickAddProvider({
   projects,
   people,
   labels,
+  sections,
   children,
 }: {
   projects: QuickAddProject[];
   people: QuickAddPerson[];
   labels: QuickAddLabel[];
+  sections: QuickAddSection[];
   children: React.ReactNode;
 }) {
   // The project on screen (`/projects/<uuid>`), if any.
@@ -97,6 +105,7 @@ export function QuickAddProvider({
         projects={projects}
         people={people}
         labels={labels}
+        sections={sections}
         defaultProjectUuid={defaultProjectUuid}
         today={today}
         target={target}
@@ -124,6 +133,7 @@ function QuickAddDialog({
   projects,
   people,
   labels,
+  sections,
   defaultProjectUuid,
   today,
   target,
@@ -134,6 +144,7 @@ function QuickAddDialog({
   projects: QuickAddProject[];
   people: QuickAddPerson[];
   labels: QuickAddLabel[];
+  sections: QuickAddSection[];
   defaultProjectUuid: string | null;
   today: string;
   target: QuickAddTarget | null;
@@ -142,11 +153,17 @@ function QuickAddDialog({
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const parsed = useMemo(() => parseQuickAdd(text, { projects, people, labels, today: today || "1970-01-01" }), [text, projects, people, labels, today]);
   const fallback = projects.find((p) => p.uuid === target?.projectUuid) ?? projects.find((p) => p.uuid === defaultProjectUuid) ?? projects.find((p) => p.key === "GEN") ?? projects[0];
+  const parsed = useMemo(
+    () => parseQuickAdd(text, { projects, people, labels, sections, defaultProjectUuid: fallback?.uuid ?? null, today: today || "1970-01-01" }),
+    [text, projects, people, labels, sections, fallback?.uuid, today],
+  );
   const project = parsed.project ?? fallback;
-  // The column's status only applies while the task still goes to that column's project (`#other` overrides it).
-  const status = target && project?.uuid === target.projectUuid ? target : null;
+  // A column's status or a section's name only applies while the task still goes to that project (`#other` overrides it).
+  const sameProject = target && project?.uuid === target.projectUuid ? target : null;
+  const status = sameProject?.statusUuid ? { uuid: sameProject.statusUuid, name: sameProject.statusName ?? "" } : null;
+  // A `/section` typed in the line wins over the one the box was opened for.
+  const section = parsed.section ?? (sameProject?.sectionUuid ? { uuid: sameProject.sectionUuid, name: sameProject.sectionName ?? "" } : null);
 
   function submit(keepOpen: boolean) {
     if (pending) return;
@@ -161,7 +178,8 @@ function QuickAddDialog({
         dueDate: parsed.dueDate,
         assigneeUuid: parsed.assignee?.uuid ?? null,
         labelUuids: parsed.labels.map((l) => l.uuid),
-        statusUuid: status?.statusUuid ?? null,
+        statusUuid: status?.uuid ?? null,
+        sectionUuid: section?.uuid ?? null,
       });
       if (!result.ok) return setMessage({ kind: "error", text: result.error });
       setText("");
@@ -218,7 +236,8 @@ function QuickAddDialog({
                   {project.name}
                 </Chip>
               )}
-              {status && <Chip>{status.statusName}</Chip>}
+              {status && <Chip>{status.name}</Chip>}
+              {section && <Chip>{section.name}</Chip>}
               {parsed.priority && (
                 <Chip>
                   <PriorityFlag priority={parsed.priority} variant="full" />
@@ -235,11 +254,11 @@ function QuickAddDialog({
               {parsed.labels.map((label) => (
                 <LabelChip key={label.uuid} label={label} className="h-7 px-2 text-[13px]" />
               ))}
-              {!parsed.dueDate && !parsed.assignee && !parsed.priority && parsed.labels.length === 0 && (
+              {!parsed.dueDate && !parsed.assignee && !parsed.priority && parsed.labels.length === 0 && !section && (
                 <span className="flex items-center gap-1.5 text-xs text-fg-3">
                   <Calendar size={12} strokeWidth={1.75} aria-hidden="true" />
                   <User size={12} strokeWidth={1.75} aria-hidden="true" />
-                  Add <code className="font-mono">#project</code> <code className="font-mono">+person</code> <code className="font-mono">@label</code>{" "}
+                  Add <code className="font-mono">#project</code> <code className="font-mono">+person</code> <code className="font-mono">@label</code> <code className="font-mono">/section</code>{" "}
                   <code className="font-mono">p1</code> or a date like <code className="font-mono">tomorrow</code>
                 </span>
               )}
