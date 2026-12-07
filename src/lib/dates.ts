@@ -57,3 +57,23 @@ export function formatDayHeading(date: string, today: string) {
   const day = parseDay(date);
   return `${WEEKDAYS[day.getUTCDay()]}, ${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}`;
 }
+
+/** The cookie that tells the server which time zone the browser is in (see TimeZoneSync). */
+export const TIME_ZONE_COOKIE = "ptm-tz";
+
+/**
+ * The calendar date ("YYYY-MM-DD") at `now` in an IANA time zone such as "Europe/Amsterdam".
+ * A missing or unknown zone means UTC, so a first visit (before the browser has said which zone it is in) still works.
+ */
+export function todayIn(timeZone: string | undefined, now = new Date()) {
+  const format = (zone: string | undefined) => {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${get("year")}-${get("month")}-${get("day")}`;
+  };
+  try {
+    return format(timeZone || "UTC");
+  } catch {
+    return format("UTC");
+  }
+}

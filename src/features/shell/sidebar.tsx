@@ -5,6 +5,7 @@ import type { CurrentUser } from "@/server/auth/session";
 import { getSidebarProjects } from "@/server/projects/queries";
 import { countUnread, listNotifications } from "@/server/notifications/notifications";
 import { listMyTaskDueCounts } from "@/server/tasks/my-tasks";
+import { getToday } from "@/server/time/today";
 import { listUserWorkspaces, type WorkspaceContext } from "@/server/workspaces/context";
 import { NotificationsBell } from "@/features/notifications/notifications-bell";
 import { NewProjectIconButton } from "@/features/projects/new-project";
@@ -22,15 +23,15 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 
 /** The left sidebar: Workspace switcher, My Tasks, Favorites, Recent, All projects, account. */
 export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser; workspace: WorkspaceContext; newTask: React.ReactNode }) {
+  // The browser's own date takes over right after the first paint (see useToday).
+  const serverToday = await getToday();
   const [{ favorites, recent, total }, workspaces, dueCounts, notifications, unread] = await Promise.all([
     getSidebarProjects(workspace),
     listUserWorkspaces(user.id),
-    listMyTaskDueCounts(workspace),
+    listMyTaskDueCounts(workspace, serverToday),
     listNotifications(workspace),
     countUnread(workspace),
   ]);
-  // The browser's own date takes over right after the first paint (see useToday).
-  const serverToday = new Date().toISOString().slice(0, 10);
 
   return (
     <SidebarFrame>

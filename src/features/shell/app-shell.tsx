@@ -10,6 +10,7 @@ import { BottomBar } from "./bottom-bar";
 import { Sidebar } from "./sidebar";
 import { ShellRefresher } from "./shell-refresher";
 import { ShellShortcuts } from "./sidebar-toggle";
+import { TimeZoneSync } from "./time-zone-sync";
 
 /**
  * The frame around every signed-in page: sidebar on the left (a drawer on phones), the page on the right, a bottom bar on phones, and the
@@ -50,6 +51,7 @@ export async function AppShell({
               <BottomBar />
               <ShellShortcuts />
               <ShellRefresher />
+              <TimeZoneSync />
             </div>
           </UnreadProvider>
         </CommandPaletteProvider>
