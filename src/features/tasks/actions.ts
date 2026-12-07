@@ -7,6 +7,7 @@ import { db } from "@/server/db";
 import { statuses, tasks, workspaceMembers } from "@/server/db/schema";
 import { requireUser } from "@/server/auth/session";
 import { findProjectForUser } from "@/server/projects/queries";
+import { setTaskLabels } from "@/server/labels/labels";
 import { createTask } from "@/server/tasks/create-task";
 import { moveTask } from "@/server/tasks/move-task";
 import { OpenSubtasksError } from "@/server/tasks/open-subtasks";
@@ -22,6 +23,7 @@ const newTaskSchema = z.object({
   dueDate: z.iso.date().nullable().default(null),
   assigneeUuid: z.uuid().nullable().default(null),
   statusUuid: z.uuid().nullable().default(null),
+  labelUuids: z.array(z.uuid()).max(20).default([]),
 });
 
 export type CreateTaskResult = { ok: true; key: string } | { ok: false; error: string };
@@ -30,7 +32,7 @@ export type CreateTaskResult = { ok: true; key: string } | { ok: false; error: s
 export async function createTaskAction(input: z.input<typeof newTaskSchema>): Promise<CreateTaskResult> {
   const parsed = newTaskSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Enter a task title." };
-  const { projectUuid, title, priority, dueDate, assigneeUuid, statusUuid } = parsed.data;
+  const { projectUuid, title, priority, dueDate, assigneeUuid, statusUuid, labelUuids } = parsed.data;
 
   const user = await requireUser();
   const found = await findProjectForUser(user, projectUuid);
@@ -57,6 +59,8 @@ export async function createTaskAction(input: z.input<typeof newTaskSchema>): Pr
   }
 
   const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, assigneeMemberId, statusId });
+  // A label that was removed a moment ago is simply not attached; the task is made either way.
+  if (labelUuids.length > 0 && found.workspace.role !== "guest") await setTaskLabels(found.workspace, found.project.id, task.uuid, labelUuids);
   revalidatePath("/", "layout");
   return { ok: true, key: `${found.project.key}-${task.number}` };
 }

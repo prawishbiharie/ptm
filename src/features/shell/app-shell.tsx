@@ -3,6 +3,7 @@ import { NewProjectProvider } from "@/features/projects/new-project";
 import { CommandPaletteProvider } from "@/features/search/command-palette";
 import { NewTaskButton, QuickAddProvider } from "@/features/tasks/quick-add";
 import type { CurrentUser } from "@/server/auth/session";
+import { listLabels } from "@/server/labels/labels";
 import { countUnread } from "@/server/notifications/notifications";
 import { getSidebarProjects, listProjectOptions, listWorkspaceMembers } from "@/server/projects/queries";
 import type { WorkspaceContext } from "@/server/workspaces/context";
@@ -26,11 +27,12 @@ export async function AppShell({
   workspace: WorkspaceContext;
   children: React.ReactNode;
 }) {
-  const [projects, members, sidebarProjects, unread] = await Promise.all([
+  const [projects, members, sidebarProjects, unread, labels] = await Promise.all([
     listProjectOptions(workspace),
     listWorkspaceMembers(workspace),
     getSidebarProjects(workspace),
     countUnread(workspace),
+    listLabels(workspace),
   ]);
   // The palette offers the projects the sidebar leads with: favorites first, then recent ones.
   const recentProjects = [...sidebarProjects.favorites, ...sidebarProjects.recent].slice(0, 5);
@@ -39,6 +41,7 @@ export async function AppShell({
     <QuickAddProvider
       projects={projects}
       people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
+      labels={labels}
     >
       <NewProjectProvider workspaceUuid={workspace.uuid} takenKeys={projects.map((p) => p.key)}>
         <CommandPaletteProvider recentProjects={recentProjects}>

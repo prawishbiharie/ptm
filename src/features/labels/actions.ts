@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
 import { findProjectForUser } from "@/server/projects/queries";
-import { createLabel, setTaskLabels } from "@/server/labels/labels";
-import { MAX_LABEL_NAME_LENGTH, cleanLabelName, type LabelSummary } from "@/lib/labels";
+import { getActiveWorkspace } from "@/server/workspaces/context";
+import { createLabel, deleteLabel, setTaskLabels, updateLabel } from "@/server/labels/labels";
+import { MAX_LABEL_NAME_LENGTH, cleanLabelName, labelColors, type LabelSummary } from "@/lib/labels";
 
 export type CreateLabelResult = { ok: true; label: LabelSummary } | { ok: false; error: string };
 export type SetLabelsResult = { ok: true } | { ok: false; error: string };
@@ -43,6 +44,54 @@ export async function setTaskLabelsAction(projectUuid: string, taskUuid: string,
   if (!(await setTaskLabels(found.workspace, found.project.id, parsed.data.taskUuid, parsed.data.labelUuids))) {
     return { ok: false, error: "That task or label no longer exists." };
   }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export type LabelChangeResult = { ok: true } | { ok: false; error: string };
+
+const colorSchema = z.enum(labelColors as [string, ...string[]]);
+
+/** Makes a label from the Labels page (optionally with a color), or returns the one that already has that name. */
+export async function addLabelAction(name: string, color: string | null): Promise<CreateLabelResult> {
+  const parsed = z.object({ name: nameSchema, color: colorSchema.nullable() }).safeParse({ name, color });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "That label is not valid." };
+
+  const user = await requireUser();
+  const workspace = await getActiveWorkspace(user);
+  if (workspace.role === "guest") return { ok: false, error: "You cannot add labels here." };
+
+  const label = await createLabel(workspace, parsed.data.name, parsed.data.color ? (parsed.data.color as LabelSummary["color"]) : undefined);
+  revalidatePath("/", "layout");
+  return { ok: true, label };
+}
+
+/** Renames and/or recolors a label. */
+export async function updateLabelAction(labelUuid: string, name: string, color: string): Promise<LabelChangeResult> {
+  const parsed = z.object({ labelUuid: z.uuid(), name: nameSchema, color: colorSchema }).safeParse({ labelUuid, name, color });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "That label is not valid." };
+
+  const user = await requireUser();
+  const workspace = await getActiveWorkspace(user);
+  if (workspace.role === "guest") return { ok: false, error: "You cannot change labels here." };
+
+  const result = await updateLabel(workspace, parsed.data.labelUuid, { name: parsed.data.name, color: parsed.data.color as LabelSummary["color"] });
+  if (result === "missing") return { ok: false, error: "That label no longer exists." };
+  if (result === "taken") return { ok: false, error: "A label with that name already exists." };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Deletes a label; it disappears from every task. */
+export async function deleteLabelAction(labelUuid: string): Promise<LabelChangeResult> {
+  const parsed = z.uuid().safeParse(labelUuid);
+  if (!parsed.success) return { ok: false, error: "That label is not valid." };
+
+  const user = await requireUser();
+  const workspace = await getActiveWorkspace(user);
+  if (workspace.role === "guest") return { ok: false, error: "You cannot delete labels here." };
+
+  if (!(await deleteLabel(workspace, parsed.data))) return { ok: false, error: "That label no longer exists." };
   revalidatePath("/", "layout");
   return { ok: true };
 }
