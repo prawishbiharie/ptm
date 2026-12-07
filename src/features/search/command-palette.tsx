@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckSquare, Folder, Plus, Search } from "lucide-react";
+import { CheckSquare, Folder, Inbox, Plus, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -146,6 +146,7 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
     const actions: Entry[] = [
       createTask,
       { id: "action-my-tasks", group: "Actions", label: "Go to My Tasks", icon: <CheckSquare size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/my-tasks") },
+      { id: "action-inbox", group: "Actions", label: "Go to Inbox", icon: <Inbox size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/inbox") },
       { id: "action-projects", group: "Actions", label: "Browse all projects", icon: <Folder size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/projects") },
     ];
     const projectEntry = (p: RecentProject, group: string): Entry => ({
