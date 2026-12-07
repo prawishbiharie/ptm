@@ -3,8 +3,10 @@ import { ProjectIcon } from "@/components/ui/project-icon";
 import { canEditWorkspace } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/session";
 import { getSidebarProjects } from "@/server/projects/queries";
+import { countUnread, listNotifications } from "@/server/notifications/notifications";
 import { listMyTaskDueCounts } from "@/server/tasks/my-tasks";
 import { listUserWorkspaces, type WorkspaceContext } from "@/server/workspaces/context";
+import { NotificationsBell } from "@/features/notifications/notifications-bell";
 import { NewProjectIconButton } from "@/features/projects/new-project";
 import { MyTasksCount } from "@/features/tasks/my-tasks-count";
 import { SearchButton } from "@/features/search/command-palette";
@@ -20,10 +22,12 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 
 /** The left sidebar: Workspace switcher, My Tasks, Favorites, Recent, All projects, account. */
 export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser; workspace: WorkspaceContext; newTask: React.ReactNode }) {
-  const [{ favorites, recent, total }, workspaces, dueCounts] = await Promise.all([
+  const [{ favorites, recent, total }, workspaces, dueCounts, notifications, unread] = await Promise.all([
     getSidebarProjects(workspace),
     listUserWorkspaces(user.id),
     listMyTaskDueCounts(workspace),
+    listNotifications(workspace),
+    countUnread(workspace),
   ]);
   // The browser's own date takes over right after the first paint (see useToday).
   const serverToday = new Date().toISOString().slice(0, 10);
@@ -39,6 +43,7 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
         <span className="max-md:hidden">
           <SearchButton />
         </span>
+        <NotificationsBell workspaceUuid={workspace.uuid} items={notifications} unread={unread} />
         <HideSidebarButton />
       </div>
 
