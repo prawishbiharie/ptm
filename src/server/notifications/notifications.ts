@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { and, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/server/db";
 import { comments, notifications, projectMembers, projects, tasks, users, workspaceMembers } from "@/server/db/schema";
 import { mentionedIds, plainText, type RichText } from "@/lib/rich-text";
@@ -138,8 +138,34 @@ function inboxQuery(ws: WorkspaceContext) {
   );
 }
 
-/** The member's newest notifications (read and unread), newest first. */
-export async function listNotifications(ws: WorkspaceContext, limit = 20): Promise<NotificationItem[]> {
+/** One page of the member's inbox: `nextCursor` is the last item's id when there may be more, to pass back as `after`. */
+export type NotificationPage = { items: NotificationItem[]; nextCursor: string | null };
+
+/**
+ * The member's notifications, newest first, `limit` at a time. `after` is the id of the last item of the
+ * previous page (an unknown id, or one that is not the member's own, simply starts from the top).
+ * `unreadOnly` leaves out the read ones.
+ */
+export async function listNotificationsPage(
+  ws: WorkspaceContext,
+  options: { limit?: number; after?: string; unreadOnly?: boolean } = {},
+): Promise<NotificationPage> {
+  const limit = options.limit ?? 20;
+  let afterClause: SQL | undefined;
+  if (options.after) {
+    const [anchor] = await db
+      .select({ createdAt: notifications.createdAt, id: notifications.id })
+      .from(notifications)
+      .where(
+        and(
+          eq(notifications.uuid, options.after),
+          eq(notifications.workspaceId, ws.id),
+          eq(notifications.recipientMemberId, ws.memberId),
+        ),
+      );
+    // Same order as the list below (newest first, ties by id), written as a row comparison.
+    if (anchor) afterClause = sql`(${notifications.createdAt}, ${notifications.id}) < (${anchor.createdAt}, ${anchor.id})`;
+  }
   const rows = await db
     .select({
       uuid: notifications.uuid,
@@ -164,12 +190,12 @@ export async function listNotifications(ws: WorkspaceContext, limit = 20): Promi
       and(eq(workspaceMembers.id, notifications.actorMemberId), eq(workspaceMembers.workspaceId, notifications.workspaceId)),
     )
     .innerJoin(users, eq(users.id, workspaceMembers.userId))
-    .where(inboxQuery(ws))
+    .where(and(inboxQuery(ws), options.unreadOnly ? isNull(notifications.readAt) : undefined, afterClause))
     .orderBy(desc(notifications.createdAt), desc(notifications.id))
-    .limit(limit);
-  return rows.map((r) => ({
+    .limit(limit + 1);
+  const items = rows.slice(0, limit).map((r) => ({
     uuid: r.uuid,
-    type: r.type === "assignment" ? "assignment" : "mention",
+    type: r.type === "assignment" ? ("assignment" as const) : ("mention" as const),
     actorName: r.actorName,
     actorUuid: r.actorUuid,
     projectUuid: r.projectUuid,
@@ -180,6 +206,12 @@ export async function listNotifications(ws: WorkspaceContext, limit = 20): Promi
     read: r.readAt !== null,
     createdAt: r.createdAt.toISOString(),
   }));
+  return { items, nextCursor: rows.length > limit ? (items.at(-1)?.uuid ?? null) : null };
+}
+
+/** The member's newest notifications (read and unread), newest first. */
+export async function listNotifications(ws: WorkspaceContext, limit = 20): Promise<NotificationItem[]> {
+  return (await listNotificationsPage(ws, { limit })).items;
 }
 
 /** How many of the member's notifications are unread. Asked for by more than one part of a page, so it runs once per request. */
@@ -205,6 +237,20 @@ export async function markRead(ws: WorkspaceContext, notificationUuid?: string) 
         eq(notifications.recipientMemberId, ws.memberId),
         isNull(notifications.readAt),
         notificationUuid ? eq(notifications.uuid, notificationUuid) : undefined,
+      ),
+    );
+}
+
+/** Marks one of the member's own notifications unread again. */
+export async function markUnread(ws: WorkspaceContext, notificationUuid: string) {
+  await db
+    .update(notifications)
+    .set({ readAt: null })
+    .where(
+      and(
+        eq(notifications.workspaceId, ws.id),
+        eq(notifications.recipientMemberId, ws.memberId),
+        eq(notifications.uuid, notificationUuid),
       ),
     );
 }

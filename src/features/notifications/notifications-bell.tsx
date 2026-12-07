@@ -3,12 +3,10 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Bell } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/cn";
-import { timeAgo } from "@/lib/time-ago";
 import type { NotificationItem } from "@/server/notifications/notifications";
 import { markNotificationsReadAction } from "./actions";
+import { NotificationContent, notificationHref } from "./notification-content";
 
 /**
  * The bell in the sidebar header: a count of unread notifications and, when opened, the newest
@@ -52,28 +50,28 @@ export function NotificationsBell({ workspaceUuid, items, unread }: { workspaceU
             {items.map((item) => (
               <li key={item.uuid}>
                 <Link
-                  href={`/projects/${item.projectUuid}?task=${item.taskUuid}`}
+                  href={notificationHref(item)}
                   onClick={() => {
                     setOpen(false);
                     if (!item.read) markRead(item.uuid);
                   }}
                   className="flex gap-2.5 px-3 py-2 outline-none hover:bg-hover focus-visible:bg-hover"
                 >
-                  <Avatar name={item.actorName} id={item.actorUuid} size={24} className="mt-0.5" />
-                  <span className="min-w-0 flex-1">
-                    <span className={cn("block text-[13px] leading-snug", item.read ? "text-fg-2" : "text-fg")}>
-                      <span className="font-medium">{item.actorName}</span> {item.type === "assignment" ? "assigned you" : "mentioned you in"}{" "}
-                      <span className="text-fg-3">{item.taskKey}</span> {item.taskTitle}
-                    </span>
-                    {item.snippet && <span className="mt-0.5 block truncate text-xs text-fg-3">{item.snippet}</span>}
-                    <span className="mt-0.5 block text-xs text-fg-3">{timeAgo(item.createdAt)}</span>
-                  </span>
-                  {!item.read && <span aria-label="Unread" className="mt-2 size-2 flex-none rounded-full bg-accent" />}
+                  <NotificationContent item={item} />
                 </Link>
               </li>
             ))}
           </ul>
         )}
+        <div className="border-t border-line">
+          <Link
+            href="/inbox"
+            onClick={() => setOpen(false)}
+            className="flex h-9 items-center justify-center rounded-b-card text-[13px] text-accent-text outline-none hover:bg-hover focus-visible:bg-hover"
+          >
+            See all notifications
+          </Link>
+        </div>
       </PopoverContent>
     </Popover>
   );
