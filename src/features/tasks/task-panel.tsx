@@ -7,22 +7,24 @@ import { ChevronLeft, MoreHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import type { LabelSummary } from "@/lib/labels";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { ActivityRow } from "@/server/activity/log";
 import type { CommentRow } from "@/server/comments/queries";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
+import { createLabelAction, setTaskLabelsAction } from "@/features/labels/actions";
 import { deleteTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
 import { ActivitySection } from "./activity-section";
 import { CommentsSection } from "./comments-section";
 import { DescriptionField } from "./description-field";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { SubtasksSection } from "./subtasks-section";
-import { AssigneePicker, DuePicker, PriorityPicker, StatusPicker, type Person } from "./task-property-pills";
+import { AssigneePicker, DuePicker, LabelPicker, PriorityPicker, StatusPicker, type Person } from "./task-property-pills";
 import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
 
-type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignee">>;
+type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignee" | "labels">>;
 
 const iconButtonClass =
   "inline-flex size-8 flex-none items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg";
@@ -44,6 +46,7 @@ export function TaskPanel({
   taskHrefBase,
   statuses,
   people,
+  labels,
   serverToday,
   closeHref,
 }: {
@@ -64,6 +67,8 @@ export function TaskPanel({
   taskHrefBase: string;
   statuses: StatusSummary[];
   people: Person[];
+  /** Every label of the Workspace, for the label picker. */
+  labels: LabelSummary[];
   serverToday: string;
   closeHref: string;
 }) {
@@ -77,6 +82,11 @@ export function TaskPanel({
   // A status change to Done that waits for the answer about open subtasks.
   const [confirmDoneStatus, setConfirmDoneStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Labels made in this panel show in the picker at once, before the page has fetched them.
+  const [madeLabels, setMadeLabels] = useState<LabelSummary[]>([]);
+  const allLabels = [...labels, ...madeLabels.filter((m) => !labels.some((l) => l.uuid === m.uuid))].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+  );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   // The box at the bottom where a phone shows the comment bar, and how much an open keyboard covers of the panel.
@@ -106,6 +116,27 @@ export function TaskPanel({
       const result = await updateTaskAction(projectUuid, task.uuid, send, confirmOpenSubtasks);
       if (!result.ok) setError(result.error);
     });
+  }
+
+  /** Gives the task exactly these labels. */
+  function changeLabels(next: LabelSummary[]) {
+    setError(null);
+    startTransition(async () => {
+      applyPatch({ labels: next });
+      const result = await setTaskLabelsAction(projectUuid, task.uuid, next.map((l) => l.uuid));
+      if (!result.ok) setError(result.error);
+    });
+  }
+
+  async function makeLabel(name: string) {
+    setError(null);
+    const result = await createLabelAction(projectUuid, name);
+    if (!result.ok) {
+      setError(result.error);
+      return null;
+    }
+    setMadeLabels((current) => [...current, result.label]);
+    return result.label;
   }
 
   const categoryOf = (statusUuid: string) => statuses.find((s) => s.uuid === statusUuid)?.category ?? "not_started";
@@ -212,6 +243,7 @@ export function TaskPanel({
             />
             <DuePicker value={shown.dueDate} today={today} onChange={(dueDate) => change({ dueDate }, { dueDate })} />
             <PriorityPicker value={shown.priority} onChange={(priority: Priority) => change({ priority }, { priority })} />
+            <LabelPicker labels={allLabels} value={shown.labels} onChange={changeLabels} onCreate={makeLabel} />
           </div>
 
           <DescriptionField initial={description} onSave={saveDescription} />

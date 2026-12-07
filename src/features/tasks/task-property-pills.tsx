@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Check } from "lucide-react";
+import { Calendar, Check, Plus, Tag } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { LabelChip, LabelChips } from "@/components/ui/label-chip";
 import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { cn } from "@/lib/cn";
 import { addDays, formatDue, weekdayOf } from "@/lib/dates";
+import { MAX_LABEL_NAME_LENGTH, cleanLabelName, type LabelSummary } from "@/lib/labels";
 import { priorityLabel, type Priority } from "@/lib/task-fields";
 import type { StatusSummary } from "@/server/tasks/queries";
 
@@ -173,6 +175,102 @@ export function DuePicker({ value, today, onChange }: { value: string | null; to
             </button>
           )}
         </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * The labels of a task: a pill showing them, and a popover to search the Workspace's labels, tick or untick them,
+ * or make a new one from what was typed. `onCreate` returns the new label (or null when it could not be made).
+ */
+export function LabelPicker({
+  labels,
+  value,
+  onChange,
+  onCreate,
+}: {
+  /** Every label of the Workspace. */
+  labels: LabelSummary[];
+  value: LabelSummary[];
+  onChange: (labels: LabelSummary[]) => void;
+  onCreate: (name: string) => Promise<LabelSummary | null>;
+}) {
+  const [query, setQuery] = useState("");
+  const [creating, setCreating] = useState(false);
+  const typed = cleanLabelName(query);
+  const matches = labels.filter((l) => l.name.toLowerCase().includes(typed.toLowerCase()));
+  const exact = labels.find((l) => l.name.toLowerCase() === typed.toLowerCase());
+  const selected = new Set(value.map((l) => l.uuid));
+
+  function toggle(label: LabelSummary) {
+    onChange(selected.has(label.uuid) ? value.filter((l) => l.uuid !== label.uuid) : [...value, label]);
+  }
+
+  async function create() {
+    if (!typed || creating) return;
+    setCreating(true);
+    const label = await onCreate(typed);
+    setCreating(false);
+    if (!label) return;
+    setQuery("");
+    if (!selected.has(label.uuid)) onChange([...value, label]);
+  }
+
+  return (
+    <Popover onOpenChange={(open) => !open && setQuery("")}>
+      <PopoverTrigger
+        className={pillClass}
+        aria-label={value.length > 0 ? `Labels: ${value.map((l) => l.name).join(", ")}` : "Labels: none"}
+      >
+        <Tag size={14} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
+        {value.length === 0 ? "Labels" : <LabelChips labels={value} max={2} />}
+      </PopoverTrigger>
+      <PopoverContent className="w-64">
+        <div className="px-1 pb-1.5">
+          <input
+            value={query}
+            maxLength={MAX_LABEL_NAME_LENGTH}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              if (exact) toggle(exact);
+              else void create();
+            }}
+            placeholder="Find or create a label"
+            aria-label="Find or create a label"
+            className="h-9 w-full rounded-control border border-line-strong bg-transparent px-2.5 text-[13px] text-fg outline-none placeholder:text-fg-3 focus:border-accent"
+          />
+        </div>
+        <div role="group" aria-label="Labels" className="max-h-56 overflow-y-auto">
+          {matches.map((label) => (
+            <button
+              key={label.uuid}
+              type="button"
+              role="checkbox"
+              aria-checked={selected.has(label.uuid)}
+              onClick={() => toggle(label)}
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-fg-2 hover:bg-hover hover:text-fg"
+            >
+              <LabelChip label={label} className="max-w-[11rem]" />
+              {selected.has(label.uuid) && <Check size={14} strokeWidth={2} className="ml-auto flex-none text-accent" aria-hidden="true" />}
+            </button>
+          ))}
+          {labels.length === 0 && !typed && <p className="px-2.5 py-2 text-[13px] text-fg-3">No labels yet. Type a name to make one.</p>}
+          {labels.length > 0 && matches.length === 0 && typed && !exact && <p className="px-2.5 py-1.5 text-[13px] text-fg-3">No label matches.</p>}
+        </div>
+        {typed && !exact && (
+          <button
+            type="button"
+            onClick={() => void create()}
+            disabled={creating}
+            className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-line px-2.5 pt-2.5 pb-1.5 text-left text-[13px] text-fg hover:text-accent-text disabled:opacity-60"
+          >
+            <Plus size={14} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
+            <span className="truncate">Create “{typed}”</span>
+          </button>
+        )}
       </PopoverContent>
     </Popover>
   );

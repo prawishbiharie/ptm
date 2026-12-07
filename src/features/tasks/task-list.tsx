@@ -142,7 +142,7 @@ export function TaskList({
           }
           action={
             filterCount(prefs) > 0 ? (
-              <Button onClick={() => update({ assignees: [], statuses: [], priorities: [], due: [] })}>Clear filters</Button>
+              <Button onClick={() => update({ assignees: [], statuses: [], priorities: [], labels: [], due: [] })}>Clear filters</Button>
             ) : undefined
           }
         />

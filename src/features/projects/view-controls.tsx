@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Check, Columns3, List, ListFilter, Rows3, SlidersHorizontal, X } from "lucide-react";
 import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { StatusGlyph } from "@/components/ui/status-glyph";
+import { LabelChip } from "@/components/ui/label-chip";
 import { cn } from "@/lib/cn";
+import { NO_LABEL, type LabelSummary } from "@/lib/labels";
 import { priorityLabel, type StatusCategory } from "@/lib/task-fields";
 import {
   UNASSIGNED,
@@ -59,10 +61,12 @@ export function ViewControls({
   view,
   people,
   statuses,
+  labels,
 }: {
   view: "list" | "board";
   people: ControlPerson[];
   statuses: ControlStatus[];
+  labels: LabelSummary[];
 }) {
   const { prefs, update } = useViewPrefs();
   const count = filterCount(prefs);
@@ -115,6 +119,27 @@ export function ViewControls({
               {priorityLabel[priority]}
             </MenuCheckboxItem>
           ))}
+          {labels.length > 0 && (
+            <>
+              <MenuSeparator />
+              <MenuLabel>Label</MenuLabel>
+              <MenuCheckboxItem
+                checked={prefs.labels.includes(NO_LABEL)}
+                onCheckedChange={() => update({ labels: toggled(prefs.labels, NO_LABEL) })}
+              >
+                No label
+              </MenuCheckboxItem>
+              {labels.map((label) => (
+                <MenuCheckboxItem
+                  key={label.uuid}
+                  checked={prefs.labels.includes(label.uuid)}
+                  onCheckedChange={() => update({ labels: toggled(prefs.labels, label.uuid) })}
+                >
+                  <LabelChip label={label} className="max-w-[11rem]" />
+                </MenuCheckboxItem>
+              ))}
+            </>
+          )}
           <MenuSeparator />
           <MenuLabel>Due date</MenuLabel>
           {dueBuckets.map((bucket) => (
@@ -129,7 +154,7 @@ export function ViewControls({
           {count > 0 && (
             <>
               <MenuSeparator />
-              <MenuItem onClick={() => update({ assignees: [], statuses: [], priorities: [], due: [] })}>Clear all filters</MenuItem>
+              <MenuItem onClick={() => update({ assignees: [], statuses: [], priorities: [], labels: [], due: [] })}>Clear all filters</MenuItem>
             </>
           )}
         </MenuContent>
@@ -177,7 +202,7 @@ export function ViewControls({
 }
 
 /** The filters that are on, as removable chips under the view tabs, with a way to clear them all. */
-export function ActiveFilters({ people, statuses }: { people: ControlPerson[]; statuses: ControlStatus[] }) {
+export function ActiveFilters({ people, statuses, labels }: { people: ControlPerson[]; statuses: ControlStatus[]; labels: LabelSummary[] }) {
   const { prefs, update } = useViewPrefs();
   if (filterCount(prefs) === 0) return null;
 
@@ -196,6 +221,11 @@ export function ActiveFilters({ people, statuses }: { people: ControlPerson[]; s
       key: `priority:${priority}`,
       label: `Priority: ${priorityLabel[priority]}`,
       remove: () => update({ priorities: prefs.priorities.filter((v) => v !== priority) }),
+    })),
+    ...prefs.labels.map((id) => ({
+      key: `label:${id}`,
+      label: `Label: ${id === NO_LABEL ? "None" : (labels.find((l) => l.uuid === id)?.name ?? "Removed label")}`,
+      remove: () => update({ labels: prefs.labels.filter((v) => v !== id) }),
     })),
     ...prefs.due.map((bucket) => ({
       key: `due:${bucket}`,
@@ -221,7 +251,7 @@ export function ActiveFilters({ people, statuses }: { people: ControlPerson[]; s
       ))}
       <button
         type="button"
-        onClick={() => update({ assignees: [], statuses: [], priorities: [], due: [] })}
+        onClick={() => update({ assignees: [], statuses: [], priorities: [], labels: [], due: [] })}
         className={cn("h-6 rounded-full px-2 text-xs text-fg-3 hover:text-fg")}
       >
         Clear

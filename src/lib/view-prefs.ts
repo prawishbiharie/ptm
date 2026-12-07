@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { daysBetween } from "@/lib/dates";
+import { NO_LABEL } from "@/lib/labels";
 import { priorities, type Priority, type StatusCategory } from "@/lib/task-fields";
 
 /** How the List groups its tasks. The Board always has one column per status. */
@@ -47,6 +48,8 @@ export const viewPrefsSchema = z.object({
   assignees: z.array(id).max(200),
   statuses: z.array(id).max(50),
   priorities: z.array(z.enum(priorities)).max(priorities.length),
+  /** Label ids, or `NO_LABEL`. Empty means no label filter. */
+  labels: z.array(id).max(100),
   due: z.array(z.enum(dueBuckets)).max(dueBuckets.length),
   /** When off, Done and Canceled tasks are left out of both views. */
   showClosed: z.boolean(),
@@ -62,6 +65,7 @@ export const defaultViewPrefs: ViewPrefs = {
   assignees: [],
   statuses: [],
   priorities: [],
+  labels: [],
   due: [],
   showClosed: true,
   expandSubtasks: false,
@@ -80,7 +84,7 @@ export function parseViewPrefs(raw: unknown): ViewPrefs {
 
 /** How many filters are on: one per picked value. */
 export function filterCount(prefs: ViewPrefs) {
-  return prefs.assignees.length + prefs.statuses.length + prefs.priorities.length + prefs.due.length;
+  return prefs.assignees.length + prefs.statuses.length + prefs.priorities.length + prefs.labels.length + prefs.due.length;
 }
 
 export function dueBucketOf(dueDate: string | null, today: string): DueBucket {
@@ -95,6 +99,7 @@ type Filterable = {
   assignee: { uuid: string } | null;
   statusUuid: string;
   priority: Priority;
+  labels: { uuid: string }[];
   dueDate: string | null;
 };
 
@@ -115,6 +120,10 @@ export function visibleTasks<T extends Filterable>(
     if (prefs.assignees.length > 0 && !prefs.assignees.includes(t.assignee?.uuid ?? UNASSIGNED)) return false;
     if (prefs.statuses.length > 0 && !prefs.statuses.includes(t.statusUuid)) return false;
     if (prefs.priorities.length > 0 && !prefs.priorities.includes(t.priority)) return false;
+    if (prefs.labels.length > 0) {
+      const mine = t.labels.length === 0 ? [NO_LABEL] : t.labels.map((l) => l.uuid);
+      if (!prefs.labels.some((id) => mine.includes(id))) return false;
+    }
     if (prefs.due.length > 0) {
       // A finished task is never overdue, whatever its date.
       const bucket = dueBucketOf(t.dueDate, today);

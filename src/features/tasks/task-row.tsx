@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { DueChip } from "@/components/ui/due-chip";
+import { LabelChips } from "@/components/ui/label-chip";
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { SwipeRow } from "@/components/ui/swipe-row";
@@ -51,18 +52,22 @@ export function TaskRow({
       <span className="w-16 flex-none truncate font-mono text-xs text-fg-3 @max-[560px]:hidden">{task.key}</span>
       {/* On a phone the title sits above its details; from 768 px up they share one line. */}
       <div className="flex min-w-0 flex-1 items-center gap-3 max-md:flex-col max-md:items-start max-md:gap-0.5 max-md:py-1.5">
-      <Link
-        href={href}
-        scroll={false}
-        aria-current={selected ? "true" : undefined}
-        className={cn(
-          "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent max-md:max-w-full max-md:flex-none max-md:text-[15px]",
-          closed && "text-fg-3",
-          (done || canceled) && "line-through",
-        )}
-      >
-        {task.title}
-      </Link>
+      {/* Labels sit under the title, so a narrow list (the task panel is open) never pushes the due date and assignee out of view. */}
+      <div className="flex min-w-0 flex-1 flex-col max-md:max-w-full max-md:flex-none">
+        <Link
+          href={href}
+          scroll={false}
+          aria-current={selected ? "true" : undefined}
+          className={cn(
+            "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent max-md:max-w-full max-md:flex-none max-md:text-[15px]",
+            closed && "text-fg-3",
+            (done || canceled) && "line-through",
+          )}
+        >
+          {task.title}
+        </Link>
+        <LabelChips labels={task.labels} max={3} className="mt-0.5 pb-0.5" />
+      </div>
       <div className="flex flex-none items-center gap-3 max-md:gap-2.5 max-md:empty:hidden">
       {task.subtaskTotal > 0 && (
         <button

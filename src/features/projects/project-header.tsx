@@ -1,5 +1,6 @@
 import { AvatarStack } from "@/components/ui/avatar";
 import { ProjectIcon } from "@/components/ui/project-icon";
+import type { LabelSummary } from "@/lib/labels";
 import type { WorkspaceRole } from "@/lib/roles";
 import { InviteButton } from "@/features/members/invite-dialog";
 import { SidebarToggle } from "@/features/shell/sidebar-toggle";
@@ -15,6 +16,7 @@ export function ProjectHeader({
   overdueCount = 0,
   inviteRoles = [],
   statuses,
+  labels,
 }: {
   project: { uuid: string; name: string };
   isFavorite: boolean;
@@ -26,6 +28,8 @@ export function ProjectHeader({
   inviteRoles?: WorkspaceRole[];
   /** The project's statuses, for the Filter menu. */
   statuses: ControlStatus[];
+  /** The Workspace's labels, for the Filter menu. */
+  labels: LabelSummary[];
 }) {
   const people = members.map((m) => ({ id: m.id, name: m.name }));
   return (
@@ -43,9 +47,9 @@ export function ProjectHeader({
       </div>
       <div className="mt-3 flex items-end justify-between gap-4">
         <ViewTabs projectUuid={project.uuid} view={view} />
-        <ViewControls view={view} people={people} statuses={statuses} />
+        <ViewControls view={view} people={people} statuses={statuses} labels={labels} />
       </div>
-      <ActiveFilters people={people} statuses={statuses} />
+      <ActiveFilters people={people} statuses={statuses} labels={labels} />
     </header>
   );
 }
