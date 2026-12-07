@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { DueChip } from "@/components/ui/due-chip";
+import { LabelChips } from "@/components/ui/label-chip";
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { cn } from "@/lib/cn";
 import type { StatusCategory } from "@/lib/task-fields";
@@ -36,6 +37,7 @@ export function BoardCard({
       <p className={cn("text-sm leading-snug font-medium text-fg [overflow-wrap:anywhere]", closed && "text-fg-2", category === "canceled" && "line-through")}>
         {task.title}
       </p>
+      <LabelChips labels={task.labels} max={3} className="mt-2 flex-wrap" />
       <div className="mt-3 flex items-center gap-2">
         <span className="font-mono text-xs text-fg-3">{task.key}</span>
         <PriorityFlag priority={task.priority} />

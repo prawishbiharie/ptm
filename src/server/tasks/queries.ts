@@ -3,8 +3,10 @@ import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
 import { statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
+import type { LabelSummary } from "@/lib/labels";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority, StatusCategory } from "@/lib/task-fields";
+import { labelsByTask } from "@/server/labels/labels";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 /** A project's status, as the UI sees it (public id only). */
@@ -26,6 +28,8 @@ export type TaskRow = {
   dueDate: string | null;
   statusUuid: string;
   assignee: { uuid: string; name: string } | null;
+  /** The labels on the task, A to Z. */
+  labels: LabelSummary[];
   /** The parent task's id when this is a subtask, else null. */
   parentUuid: string | null;
   subtaskTotal: number;
@@ -68,10 +72,16 @@ async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: 
     .where(and(eq(tasks.workspaceId, ws.id), eq(tasks.projectId, project.id), isNull(tasks.deletedAt), isNull(tasks.archivedAt), scope))
     .orderBy(asc(tasks.position), asc(tasks.id));
 
-  const subtaskCounts = await countSubtasks(
-    ws,
-    rows.map((r) => r.id),
-  );
+  const [subtaskCounts, taskLabelMap] = await Promise.all([
+    countSubtasks(
+      ws,
+      rows.map((r) => r.id),
+    ),
+    labelsByTask(
+      ws,
+      rows.map((r) => r.id),
+    ),
+  ]);
 
   return rows.map((r) => ({
     uuid: r.uuid,
@@ -81,6 +91,7 @@ async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: 
     dueDate: r.dueAt ? r.dueAt.toISOString().slice(0, 10) : null,
     statusUuid: r.statusUuid,
     assignee: r.assigneeUuid && r.assigneeName ? { uuid: r.assigneeUuid, name: r.assigneeName } : null,
+    labels: taskLabelMap.get(r.id) ?? [],
     parentUuid: r.parentUuid,
     subtaskTotal: subtaskCounts.get(r.id)?.total ?? 0,
     subtaskDone: subtaskCounts.get(r.id)?.done ?? 0,

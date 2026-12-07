@@ -9,6 +9,8 @@ export type ActivityAction =
   | "task.assignee_changed"
   | "task.due_changed"
   | "task.priority_changed"
+  | "task.label_added"
+  | "task.label_removed"
   | "task.description_changed"
   | "task.subtask_added"
   | "task.comment_deleted"
@@ -47,6 +49,10 @@ export function describeActivity(action: string, changes: ActivityChanges | null
       return `changed the due date from ${day(c.from)} to ${day(c.to)}`;
     case "task.priority_changed":
       return `changed priority from ${priorityLabel[(c.from ?? "none") as Priority]} to ${priorityLabel[(c.to ?? "none") as Priority]}`;
+    case "task.label_added":
+      return `added the label ${quote(c.to ?? undefined)}`;
+    case "task.label_removed":
+      return `removed the label ${quote(c.from ?? undefined)}`;
     case "task.description_changed":
       return "edited the description";
     case "task.subtask_added":
