@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Menu, PanelLeft, X } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { useUnreadCount } from "@/features/notifications/unread";
 import { SearchButton } from "@/features/search/command-palette";
 import { setDrawerOpen, toggleSidebar } from "./preferences";
 
@@ -28,20 +29,32 @@ export function HideSidebarButton() {
 
 /** Shows the sidebar again, next to a search button (the sidebar's own is hidden with it). Rendered in page headers, and visible only while the sidebar is hidden. */
 export function ShowSidebarButton({ className }: { className?: string }) {
+  const unread = useUnreadCount();
+  // The bell is inside the sidebar, so while the sidebar is out of sight a dot says something is waiting.
+  const hint = unread > 0 ? `, ${unread} unread ${unread === 1 ? "notification" : "notifications"}` : "";
+  const dot = unread > 0 && (
+    <span aria-hidden="true" className="pointer-events-none absolute right-1 top-1 size-2.5 rounded-full bg-accent ring-2 ring-s1" />
+  );
   // The wrappers do the hiding: IconButton sets its own display, which would win over `hidden`.
   // On a phone the button opens the drawer instead, and search lives in the bottom bar.
   return (
     <>
       <span className={cn("hidden md:sidebar-closed:inline-flex", className)}>
-        <IconButton label="Show sidebar ([)" onClick={toggleSidebar}>
-          <PanelLeft size={18} strokeWidth={1.75} />
-        </IconButton>
+        <span className="relative inline-flex">
+          <IconButton label={`Show sidebar ([)${hint}`} onClick={toggleSidebar}>
+            <PanelLeft size={18} strokeWidth={1.75} />
+          </IconButton>
+          {dot}
+        </span>
         <SearchButton />
       </span>
       <span className={cn("inline-flex md:hidden", className)}>
-        <IconButton label="Open menu" onClick={() => setDrawerOpen(true)}>
-          <Menu size={20} strokeWidth={1.75} />
-        </IconButton>
+        <span className="relative inline-flex">
+          <IconButton label={`Open menu${hint}`} onClick={() => setDrawerOpen(true)}>
+            <Menu size={20} strokeWidth={1.75} />
+          </IconButton>
+          {dot}
+        </span>
       </span>
     </>
   );

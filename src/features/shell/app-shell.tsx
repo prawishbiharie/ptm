@@ -1,7 +1,9 @@
+import { UnreadProvider } from "@/features/notifications/unread";
 import { NewProjectProvider } from "@/features/projects/new-project";
 import { CommandPaletteProvider } from "@/features/search/command-palette";
 import { NewTaskButton, QuickAddProvider } from "@/features/tasks/quick-add";
 import type { CurrentUser } from "@/server/auth/session";
+import { countUnread } from "@/server/notifications/notifications";
 import { getSidebarProjects, listProjectOptions, listWorkspaceMembers } from "@/server/projects/queries";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 import { BottomBar } from "./bottom-bar";
@@ -23,10 +25,11 @@ export async function AppShell({
   workspace: WorkspaceContext;
   children: React.ReactNode;
 }) {
-  const [projects, members, sidebarProjects] = await Promise.all([
+  const [projects, members, sidebarProjects, unread] = await Promise.all([
     listProjectOptions(workspace),
     listWorkspaceMembers(workspace),
     getSidebarProjects(workspace),
+    countUnread(workspace),
   ]);
   // The palette offers the projects the sidebar leads with: favorites first, then recent ones.
   const recentProjects = [...sidebarProjects.favorites, ...sidebarProjects.recent].slice(0, 5);
@@ -38,15 +41,17 @@ export async function AppShell({
     >
       <NewProjectProvider workspaceUuid={workspace.uuid} takenKeys={projects.map((p) => p.key)}>
         <CommandPaletteProvider recentProjects={recentProjects}>
-          <div className="flex h-dvh w-screen flex-col overflow-hidden bg-s1 text-fg">
-            <div className="flex min-h-0 flex-1">
-              <Sidebar user={user} workspace={workspace} newTask={<NewTaskButton />} />
-              <main className="@container flex min-w-0 flex-1 flex-col overflow-y-auto">{children}</main>
+          <UnreadProvider count={unread}>
+            <div className="flex h-dvh w-screen flex-col overflow-hidden bg-s1 text-fg">
+              <div className="flex min-h-0 flex-1">
+                <Sidebar user={user} workspace={workspace} newTask={<NewTaskButton />} />
+                <main className="@container flex min-w-0 flex-1 flex-col overflow-y-auto">{children}</main>
+              </div>
+              <BottomBar />
+              <ShellShortcuts />
+              <ShellRefresher />
             </div>
-            <BottomBar />
-            <ShellShortcuts />
-            <ShellRefresher />
-          </div>
+          </UnreadProvider>
         </CommandPaletteProvider>
       </NewProjectProvider>
     </QuickAddProvider>
