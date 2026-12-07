@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { DueChip } from "@/components/ui/due-chip";
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { StatusGlyph } from "@/components/ui/status-glyph";
+import { SwipeRow } from "@/components/ui/swipe-row";
 import { cn } from "@/lib/cn";
 import type { StatusCategory } from "@/lib/task-fields";
 import type { TaskRow as Task } from "@/server/tasks/queries";
@@ -37,7 +38,7 @@ export function TaskRow({
   const closed = done || canceled;
 
   return (
-    <li className={cn("group relative flex min-h-11 items-center gap-3 rounded-control px-2", selected ? "bg-accent-tint" : "hover:bg-hover")}>
+    <SwipeRow done={done} onSwipe={() => onToggleDone(!done)} className={cn("group relative flex min-h-11 items-center gap-3 rounded-control px-2", selected ? "bg-accent-tint" : "hover:bg-hover")}>
       <button
         type="button"
         aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
@@ -81,7 +82,7 @@ export function TaskRow({
       </div>
       </div>
       <Avatar name={task.assignee?.name ?? null} id={task.assignee?.uuid} size={24} />
-    </li>
+    </SwipeRow>
   );
 }
 
@@ -105,7 +106,7 @@ export function SubtaskRow({
   const closed = done || category === "canceled";
 
   return (
-    <li className={cn("group relative flex min-h-10 items-center gap-3 rounded-control py-0.5 pr-2 pl-9", selected ? "bg-accent-tint" : "hover:bg-hover")}>
+    <SwipeRow done={done} onSwipe={() => onToggleDone(!done)} className={cn("group relative flex min-h-10 items-center gap-3 rounded-control py-0.5 pr-2 pl-9", selected ? "bg-accent-tint" : "hover:bg-hover")}>
       <button
         type="button"
         aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
@@ -129,6 +130,6 @@ export function SubtaskRow({
       </Link>
       {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
       <Avatar name={task.assignee?.name ?? null} id={task.assignee?.uuid} size={24} />
-    </li>
+    </SwipeRow>
   );
 }
