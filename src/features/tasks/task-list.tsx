@@ -28,7 +28,7 @@ import { setTaskSectionAction } from "@/features/sections/actions";
 import { SectionActions } from "@/features/sections/section-actions";
 import { useViewPrefs } from "@/features/projects/view-prefs";
 import type { StatusSummary, TaskRow as Task } from "@/server/tasks/queries";
-import { setTaskDoneAction } from "./actions";
+import { moveTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
 import { dragY, middleOf } from "./drag-utils";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { useQuickAdd } from "./quick-add";
@@ -37,11 +37,11 @@ import { useToday } from "./use-today";
 
 type Change = { taskUuid: string; statusUuid: string };
 
-/** A task moves into a section (null: out of every section), right above `beforeUuid` or at the end of the list when that is null. */
-type Placement = { taskUuid: string; sectionUuid: string | null; beforeUuid: string | null };
+/** A dragged task takes new field values (its new group) and a new spot: right above `beforeUuid`, or at the end of the list when that is null. */
+type Placement = { taskUuid: string; patch: Partial<Task>; beforeUuid: string | null };
 
-/** Where a dragged row would land: the group (a section's id or `NO_SECTION`) and the row it goes above. */
-type Drop = { groupKey: string; beforeUuid: string | null };
+/** Where a dragged row would land: the group (its key), the row it goes above and the row it goes below (when it ends the group). */
+type Drop = { groupKey: string; beforeUuid: string | null; afterUuid: string | null };
 
 /** The rows of a group as they are on screen right now, without the one being dragged. */
 function groupRows(group: HTMLElement, activeId: UniqueIdentifier) {
@@ -54,8 +54,14 @@ function dropFor(event: DragMoveEvent | DragEndEvent): Drop | null {
   if (!event.over || y === null) return null;
   const group = document.querySelector<HTMLElement>(`[data-group-key="${event.over.id}"]`);
   if (!group) return null;
-  const next = groupRows(group, event.active.id).find((row) => middleOf(row) > y);
-  return { groupKey: String(event.over.id), beforeUuid: next?.dataset.taskUuid ?? null };
+  const rows = groupRows(group, event.active.id);
+  const nextIndex = rows.findIndex((row) => middleOf(row) > y);
+  const previous = rows[nextIndex === -1 ? rows.length - 1 : nextIndex - 1];
+  return {
+    groupKey: String(event.over.id),
+    beforeUuid: rows[nextIndex]?.dataset.taskUuid ?? null,
+    afterUuid: previous?.dataset.taskUuid ?? null,
+  };
 }
 
 /** One heading of the List and the tasks under it. */
@@ -99,7 +105,7 @@ export function TaskList({
     if (!moved) return current;
     const rest = current.filter((t) => t !== moved);
     const at = placement.beforeUuid ? rest.findIndex((t) => t.uuid === placement.beforeUuid) : -1;
-    return rest.toSpliced(at === -1 ? rest.length : at, 0, { ...moved, sectionUuid: placement.sectionUuid });
+    return rest.toSpliced(at === -1 ? rest.length : at, 0, { ...moved, ...placement.patch });
   });
   const [shownSubtasks, applySubtaskChange] = useOptimistic(subtasks, (current, change: Change) =>
     current.map((t) => (t.uuid === change.taskUuid ? { ...t, statusUuid: change.statusUuid } : t)),
@@ -110,6 +116,8 @@ export function TaskList({
   // Tasks whose subtasks were flipped by hand; "Expand subtasks" in Display sets the starting point.
   const [flipped, setFlipped] = useState<Set<string>>(() => new Set());
   const [prompt, setPrompt] = useState<Task | null>(null);
+  // A drop into a Done status that waits for the answer about open subtasks.
+  const [pendingMove, setPendingMove] = useState<{ task: Task; target: Drop } | null>(null);
   const [dragError, setDragError] = useState<string | null>(null);
   const [activeUuid, setActiveUuid] = useState<UniqueIdentifier | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
@@ -143,14 +151,32 @@ export function TaskList({
     };
   }
 
-  // Dragging between sections only makes sense while the List is grouped by section and there is more than one place to drop.
-  const dragEnabled = prefs.group === "section" && sections.length > 0;
-  const sectionName = (key: UniqueIdentifier) => (key === NO_SECTION ? "No section" : (sections.find((s) => s.uuid === key)?.name ?? "a section"));
   const activeTask = activeUuid ? shown.find((t) => t.uuid === activeUuid) : undefined;
+
+  /** The group a task is in under the current grouping, as a group key. */
+  function groupKeyOf(task: Task): string {
+    if (prefs.group === "status") return task.statusUuid;
+    if (prefs.group === "priority") return task.priority;
+    if (prefs.group === "assignee") return task.assignee?.uuid ?? "unassigned";
+    if (prefs.group === "section") return task.sectionUuid && sections.some((s) => s.uuid === task.sectionUuid) ? task.sectionUuid : NO_SECTION;
+    return "all";
+  }
+
+  /** Whether an empty group can take a drop: status and priority groups can, unless a filter or hidden closed tasks would make the task vanish. */
+  function canDropInEmpty(key: string): boolean {
+    if (prefs.group === "status") {
+      if (!prefs.showClosed && isClosed(categoryOf.get(key))) return false;
+      return prefs.statuses.length === 0 || prefs.statuses.includes(key);
+    }
+    if (prefs.group === "priority") return prefs.priorities.length === 0 || prefs.priorities.includes(key as Task["priority"]);
+    return false;
+  }
 
   function onDragMove(event: DragMoveEvent) {
     const next = dropFor(event);
-    setDrop((prev) => (prev?.groupKey === next?.groupKey && prev?.beforeUuid === next?.beforeUuid ? prev : next));
+    setDrop((prev) =>
+      prev?.groupKey === next?.groupKey && prev?.beforeUuid === next?.beforeUuid && prev?.afterUuid === next?.afterUuid ? prev : next,
+    );
   }
 
   function onDragEnd(event: DragEndEvent) {
@@ -158,34 +184,72 @@ export function TaskList({
     setDrop(null);
     const task = shown.find((t) => t.uuid === event.active.id);
     const target = dropFor(event);
-    if (!task || !target) return;
-    const known = new Set(sections.map((s) => s.uuid));
-    if (target.groupKey !== NO_SECTION && !known.has(target.groupKey)) return;
+    if (!task || !target || !groups.some((g) => g.key === target.groupKey)) return;
 
     // Dropping a row back where it already is changes nothing.
-    const currentKey = task.sectionUuid && known.has(task.sectionUuid) ? task.sectionUuid : NO_SECTION;
+    const currentKey = groupKeyOf(task);
     if (target.groupKey === currentKey) {
       const list = groups.find((g) => g.key === currentKey)?.tasks ?? [];
       const at = list.findIndex((t) => t.uuid === task.uuid);
       if (at !== -1 && (list[at + 1]?.uuid ?? null) === target.beforeUuid) return;
     }
 
-    const sectionUuid = target.groupKey === NO_SECTION ? null : target.groupKey;
+    // Marking a task Done while it has open subtasks needs a yes first.
+    if (prefs.group === "status" && categoryOf.get(target.groupKey) === "done" && categoryOf.get(task.statusUuid) !== "done" && task.subtaskOpen > 0) {
+      setPendingMove({ task, target });
+      return;
+    }
+    place(task, target);
+  }
+
+  /** Puts a task where it was dropped: into the group (its section, status, priority or assignee changes with it) and at that spot. */
+  function place(task: Task, target: Drop, confirmOpenSubtasks = false) {
+    const changed = target.groupKey !== groupKeyOf(task);
+    const spot = { beforeTaskUuid: target.beforeUuid, afterTaskUuid: target.afterUuid };
+    let patch: Partial<Task> = {};
+    let save: () => Promise<{ ok: true } | { ok: false; error: string; openSubtasks?: number }>;
+
+    if (prefs.group === "section") {
+      const sectionUuid = target.groupKey === NO_SECTION ? null : target.groupKey;
+      patch = { sectionUuid };
+      save = () => setTaskSectionAction(projectUuid, task.uuid, sectionUuid, { beforeTaskUuid: target.beforeUuid });
+    } else if (prefs.group === "status") {
+      patch = { statusUuid: target.groupKey };
+      save = () => moveTaskAction(projectUuid, task.uuid, { statusUuid: target.groupKey, beforeTaskUuid: target.beforeUuid }, confirmOpenSubtasks);
+    } else if (prefs.group === "priority") {
+      if (changed) patch = { priority: target.groupKey as Task["priority"] };
+      save = () => updateTaskAction(projectUuid, task.uuid, { ...(changed ? { priority: target.groupKey as Task["priority"] } : {}), place: spot });
+    } else if (prefs.group === "assignee") {
+      if (changed) {
+        const assignee = target.groupKey === "unassigned" ? null : (shown.find((t) => t.assignee?.uuid === target.groupKey)?.assignee ?? null);
+        patch = { assignee };
+      }
+      save = () =>
+        updateTaskAction(projectUuid, task.uuid, { ...(changed ? { assigneeUuid: target.groupKey === "unassigned" ? null : target.groupKey } : {}), place: spot });
+    } else {
+      save = () => updateTaskAction(projectUuid, task.uuid, { place: spot });
+    }
+
     setDragError(null);
     startTransition(async () => {
-      applyPlacement({ taskUuid: task.uuid, sectionUuid, beforeUuid: target.beforeUuid });
-      const result = await setTaskSectionAction(projectUuid, task.uuid, sectionUuid, { beforeTaskUuid: target.beforeUuid });
-      if (!result.ok) setDragError(result.error);
+      applyPlacement({ taskUuid: task.uuid, patch, beforeUuid: target.beforeUuid });
+      const result = await save();
+      if (!result.ok) {
+        // The page was out of date and the task has open subtasks after all: ask now.
+        if (result.openSubtasks) setPendingMove({ task: { ...task, subtaskOpen: result.openSubtasks }, target });
+        else setDragError(result.error);
+      }
     });
   }
 
-  // Screen readers get task and section names, never ids. Moving by keyboard is done with the Section pill in the task panel.
+  // Screen readers get task and group names, never ids. There is no keyboard drag in the List: the task panel's pills (Status, Assignee, Priority, Section) are the keyboard route.
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${shown.find((t) => t.uuid === active.id)?.title ?? "task"}.`,
     onDragOver: () => undefined,
     onDragEnd: ({ active, over }) => {
       const title = shown.find((t) => t.uuid === active.id)?.title ?? "Task";
-      return over ? `Dropped ${title} in ${sectionName(over.id)}.` : `${title} was dropped.`;
+      const group = groups.find((g) => g.key === over?.id)?.label;
+      return group ? `Dropped ${title} in ${group}.` : `${title} was dropped.`;
     },
     onDragCancel: ({ active }) => `Cancelled. ${shown.find((t) => t.uuid === active.id)?.title ?? "Task"} was not moved.`,
   };
@@ -291,11 +355,12 @@ export function TaskList({
         />
       )}
       {groups.map((group) => {
-        if (group.tasks.length === 0 && !group.section) return null;
+        // An empty group is only shown while dragging, as a place to drop (status and priority groups; sections always show).
+        if (group.tasks.length === 0 && !group.section && !(activeUuid && canDropInEmpty(group.key))) return null;
         const isCollapsed = prefs.group !== "none" && collapsed.has(group.key);
         const Chevron = isCollapsed ? ChevronRight : ChevronDown;
         return (
-          <GroupDrop key={group.key} id={group.key} enabled={dragEnabled}>
+          <GroupDrop key={group.key} id={group.key}>
             {prefs.group !== "none" && (
               <div className="flex items-center gap-1">
                 <h2 className="m-0 min-w-0 flex-1">
@@ -331,7 +396,9 @@ export function TaskList({
                 )}
               </div>
             )}
-            {!isCollapsed && group.tasks.length === 0 && <p className="m-0 px-9 py-2 text-[13px] text-fg-3">No tasks in this section.</p>}
+            {!isCollapsed && group.tasks.length === 0 && (
+              <p className="m-0 px-9 py-2 text-[13px] text-fg-3">{group.section ? "No tasks in this section." : "Drop a task here"}</p>
+            )}
             {!isCollapsed && (
               <ul className="m-0 list-none p-0">
                 {group.tasks.map((parent) => {
@@ -347,7 +414,6 @@ export function TaskList({
                   return (
                     <Fragment key={task.uuid}>
                       <DraggableTaskRow
-                        enabled={dragEnabled}
                         line={line}
                         task={task}
                         category={categoryOf.get(task.statusUuid) ?? "not_started"}
@@ -380,6 +446,13 @@ export function TaskList({
       })}
       {prefs.group === "section" && <AddSection projectUuid={projectUuid} />}
       <OpenSubtasksDialog
+        prompt={pendingMove ? { title: pendingMove.task.title, count: pendingMove.task.subtaskOpen } : null}
+        onResolve={(confirmed) => {
+          if (confirmed && pendingMove) place(pendingMove.task, pendingMove.target, true);
+          setPendingMove(null);
+        }}
+      />
+      <OpenSubtasksDialog
         prompt={prompt ? { title: prompt.title, count: prompt.subtaskOpen } : null}
         onResolve={(confirmed) => {
           if (confirmed && prompt) toggleDone(prompt, true, true);
@@ -399,9 +472,9 @@ export function TaskList({
   );
 }
 
-/** A group of the List that tasks can be dropped on while dragging between sections: it lights up under the pointer. */
-function GroupDrop({ id, enabled, children }: { id: string; enabled: boolean; children: React.ReactNode }) {
-  const { setNodeRef, isOver } = useDroppable({ id, disabled: !enabled });
+/** A group of the List that tasks can be dropped on: it lights up under the pointer. */
+function GroupDrop({ id, children }: { id: string; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id });
   return (
     <section ref={setNodeRef} data-group-key={id} className={cn("mb-4 rounded-card transition-shadow", isOver && "ring-2 ring-accent")}>
       {children}
@@ -409,29 +482,25 @@ function GroupDrop({ id, enabled, children }: { id: string; enabled: boolean; ch
   );
 }
 
-/** A List row that can be picked up with the mouse or a long press and dropped in a section, in any spot (when `enabled`). */
+/** A List row that can be picked up with the mouse or a long press and dropped in any group, at any spot. */
 function DraggableTaskRow({
-  enabled,
   line,
   ...props
 }: {
-  enabled: boolean;
   /** Shows the drop line on this row's top or bottom edge while another row is dragged over its group. */
   line: "above" | "below" | null;
 } & React.ComponentProps<typeof TaskRow>) {
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: props.task.uuid, disabled: !enabled });
-  const itemProps = enabled
-    ? {
-        ref: setNodeRef,
-        ...listeners,
-        "data-task-uuid": props.task.uuid,
-        className: cn(
-          isDragging && "opacity-40",
-          line && "after:pointer-events-none after:absolute after:inset-x-2 after:h-0.5 after:rounded-full after:bg-accent",
-          line === "above" && "after:top-0",
-          line === "below" && "after:bottom-0",
-        ),
-      }
-    : undefined;
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: props.task.uuid });
+  const itemProps = {
+    ref: setNodeRef,
+    ...listeners,
+    "data-task-uuid": props.task.uuid,
+    className: cn(
+      isDragging && "opacity-40",
+      line && "after:pointer-events-none after:absolute after:inset-x-2 after:h-0.5 after:rounded-full after:bg-accent",
+      line === "above" && "after:top-0",
+      line === "below" && "after:bottom-0",
+    ),
+  };
   return <TaskRow {...props} itemProps={itemProps} />;
 }

@@ -1,10 +1,11 @@
 import "server-only";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
 import { notifyAssignment } from "@/server/notifications/notifications";
 import { recordDescriptionEdit, recordStatusChange, recordTaskActivity } from "@/server/activity/log";
 import { assertCanComplete } from "./open-subtasks";
+import { positionAt } from "./position";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
@@ -20,6 +21,11 @@ export type TaskPatch = {
   /** Internal ids: the caller has already resolved public ids inside this Workspace and project. */
   statusId?: number;
   assigneeMemberId?: number | null;
+  /**
+   * Gives a top-level task a new spot in the project's order: right above `beforeTaskUuid`, or else right below
+   * `afterTaskUuid`. With neither it stays where it is. The List uses it to reorder inside any grouping.
+   */
+  place?: { beforeTaskUuid: string | null; afterTaskUuid: string | null };
 };
 
 /**
@@ -44,6 +50,7 @@ export async function updateTask(
         dueAt: tasks.dueAt,
         statusId: tasks.statusId,
         assigneeMemberId: tasks.assigneeMemberId,
+        parentTaskId: tasks.parentTaskId,
       })
       .from(tasks)
       .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
@@ -67,6 +74,30 @@ export async function updateTask(
       await assertCanComplete(tx, ws, { id: task.id, statusId: task.statusId }, status.category, confirmOpenSubtasks);
       set.statusId = patch.statusId;
       set.completedAt = status.category === "done" ? (task.completedAt ?? new Date()) : null;
+    }
+
+    if (patch.place && (patch.place.beforeTaskUuid || patch.place.afterTaskUuid)) {
+      // Only top-level tasks have a place in the project's order; subtasks are ordered under their parent.
+      if (task.parentTaskId !== null) return false;
+      const siblings = await tx
+        .select({ id: tasks.id, uuid: tasks.uuid, position: tasks.position })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.workspaceId, ws.id),
+            eq(tasks.projectId, projectId),
+            ne(tasks.id, task.id),
+            isNull(tasks.parentTaskId),
+            isNull(tasks.deletedAt),
+            isNull(tasks.archivedAt),
+          ),
+        )
+        .orderBy(asc(tasks.position), asc(tasks.id));
+      let index: number;
+      if (patch.place.beforeTaskUuid) index = siblings.findIndex((t) => t.uuid === patch.place?.beforeTaskUuid);
+      else index = siblings.findIndex((t) => t.uuid === patch.place?.afterTaskUuid) + 1 || -1;
+      if (index < 0) return false;
+      set.position = await positionAt(tx, siblings, index);
     }
 
     if (Object.keys(set).length > 0) await tx.update(tasks).set(set).where(eq(tasks.id, task.id));
