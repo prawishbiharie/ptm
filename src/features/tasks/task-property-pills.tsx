@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Check, Plus, Tag } from "lucide-react";
+import { Calendar, Check, Folder, Plus, Tag } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { LabelChip, LabelChips } from "@/components/ui/label-chip";
 import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
@@ -11,6 +11,7 @@ import { StatusGlyph } from "@/components/ui/status-glyph";
 import { cn } from "@/lib/cn";
 import { addDays, formatDue, weekdayOf } from "@/lib/dates";
 import { MAX_LABEL_NAME_LENGTH, cleanLabelName, type LabelSummary } from "@/lib/labels";
+import type { SectionSummary } from "@/lib/sections";
 import { priorityLabel, type Priority } from "@/lib/task-fields";
 import type { StatusSummary } from "@/server/tasks/queries";
 
@@ -273,5 +274,39 @@ export function LabelPicker({
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+const NO_SECTION_VALUE = "no-section";
+
+/** The section of a top-level task: a pill that opens a list of the project's sections (plus "No section"). */
+export function SectionPicker({
+  sections,
+  value,
+  onChange,
+}: {
+  sections: SectionSummary[];
+  value: string | null;
+  onChange: (sectionUuid: string | null) => void;
+}) {
+  const current = sections.find((s) => s.uuid === value);
+  return (
+    <Menu>
+      <MenuTrigger className={pillClass} aria-label={`Section: ${current?.name ?? "none"}`}>
+        <Folder size={14} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
+        <span className="truncate">{current?.name ?? "Section"}</span>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuLabel>Section</MenuLabel>
+        <MenuRadioGroup value={value ?? NO_SECTION_VALUE} onValueChange={(next) => onChange(next === NO_SECTION_VALUE ? null : next)}>
+          <MenuRadioItem value={NO_SECTION_VALUE}>No section</MenuRadioItem>
+          {sections.map((section) => (
+            <MenuRadioItem key={section.uuid} value={section.uuid}>
+              <span className="truncate">{section.name}</span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
   );
 }

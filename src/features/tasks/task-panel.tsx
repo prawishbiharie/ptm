@@ -8,23 +8,25 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import type { LabelSummary } from "@/lib/labels";
+import type { SectionSummary } from "@/lib/sections";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { ActivityRow } from "@/server/activity/log";
 import type { CommentRow } from "@/server/comments/queries";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
 import { createLabelAction, setTaskLabelsAction } from "@/features/labels/actions";
+import { setTaskSectionAction } from "@/features/sections/actions";
 import { deleteTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
 import { ActivitySection } from "./activity-section";
 import { CommentsSection } from "./comments-section";
 import { DescriptionField } from "./description-field";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { SubtasksSection } from "./subtasks-section";
-import { AssigneePicker, DuePicker, LabelPicker, PriorityPicker, StatusPicker, type Person } from "./task-property-pills";
+import { AssigneePicker, DuePicker, LabelPicker, PriorityPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
 import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
 
-type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignee" | "labels">>;
+type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignee" | "labels" | "sectionUuid">>;
 
 const iconButtonClass =
   "inline-flex size-8 flex-none items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg";
@@ -47,6 +49,7 @@ export function TaskPanel({
   statuses,
   people,
   labels,
+  sections,
   serverToday,
   closeHref,
 }: {
@@ -69,6 +72,8 @@ export function TaskPanel({
   people: Person[];
   /** Every label of the Workspace, for the label picker. */
   labels: LabelSummary[];
+  /** The project's sections, for the section picker (hidden when there are none). */
+  sections: SectionSummary[];
   serverToday: string;
   closeHref: string;
 }) {
@@ -124,6 +129,16 @@ export function TaskPanel({
     startTransition(async () => {
       applyPatch({ labels: next });
       const result = await setTaskLabelsAction(projectUuid, task.uuid, next.map((l) => l.uuid));
+      if (!result.ok) setError(result.error);
+    });
+  }
+
+  /** Puts the task in a section (or none). */
+  function changeSection(sectionUuid: string | null) {
+    setError(null);
+    startTransition(async () => {
+      applyPatch({ sectionUuid });
+      const result = await setTaskSectionAction(projectUuid, task.uuid, sectionUuid);
       if (!result.ok) setError(result.error);
     });
   }
@@ -243,6 +258,7 @@ export function TaskPanel({
             />
             <DuePicker value={shown.dueDate} today={today} onChange={(dueDate) => change({ dueDate }, { dueDate })} />
             <PriorityPicker value={shown.priority} onChange={(priority: Priority) => change({ priority }, { priority })} />
+            {!parent && sections.length > 0 && <SectionPicker sections={sections} value={shown.sectionUuid} onChange={changeSection} />}
             <LabelPicker labels={allLabels} value={shown.labels} onChange={changeLabels} onCreate={makeLabel} />
           </div>
 

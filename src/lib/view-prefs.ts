@@ -4,11 +4,12 @@ import { NO_LABEL } from "@/lib/labels";
 import { priorities, type Priority, type StatusCategory } from "@/lib/task-fields";
 
 /** How the List groups its tasks. The Board always has one column per status. */
-export const groupings = ["status", "assignee", "priority", "none"] as const;
+export const groupings = ["status", "section", "assignee", "priority", "none"] as const;
 export type Grouping = (typeof groupings)[number];
 
 export const groupingLabel: Record<Grouping, string> = {
   status: "Status",
+  section: "Section",
   assignee: "Assignee",
   priority: "Priority",
   none: "No grouping",

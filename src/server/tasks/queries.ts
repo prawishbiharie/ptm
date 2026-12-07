@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
-import { statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
+import { sections, statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
 import type { LabelSummary } from "@/lib/labels";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority, StatusCategory } from "@/lib/task-fields";
@@ -30,6 +30,8 @@ export type TaskRow = {
   assignee: { uuid: string; name: string } | null;
   /** The labels on the task, A to Z. */
   labels: LabelSummary[];
+  /** The section the task is in, or null. Only top-level tasks have one. */
+  sectionUuid: string | null;
   /** The parent task's id when this is a subtask, else null. */
   parentUuid: string | null;
   subtaskTotal: number;
@@ -61,12 +63,14 @@ async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: 
       dueAt: tasks.dueAt,
       statusUuid: statuses.uuid,
       parentUuid: parentTask.uuid,
+      sectionUuid: sections.uuid,
       assigneeUuid: workspaceMembers.uuid,
       assigneeName: users.name,
     })
     .from(tasks)
     .innerJoin(statuses, and(eq(statuses.id, tasks.statusId), eq(statuses.projectId, tasks.projectId)))
     .leftJoin(parentTask, eq(parentTask.id, tasks.parentTaskId))
+    .leftJoin(sections, and(eq(sections.id, tasks.sectionId), eq(sections.projectId, tasks.projectId)))
     .leftJoin(workspaceMembers, and(eq(workspaceMembers.id, tasks.assigneeMemberId), eq(workspaceMembers.workspaceId, tasks.workspaceId)))
     .leftJoin(users, eq(users.id, workspaceMembers.userId))
     .where(and(eq(tasks.workspaceId, ws.id), eq(tasks.projectId, project.id), isNull(tasks.deletedAt), isNull(tasks.archivedAt), scope))
@@ -92,6 +96,7 @@ async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: 
     statusUuid: r.statusUuid,
     assignee: r.assigneeUuid && r.assigneeName ? { uuid: r.assigneeUuid, name: r.assigneeName } : null,
     labels: taskLabelMap.get(r.id) ?? [],
+    sectionUuid: r.sectionUuid,
     parentUuid: r.parentUuid,
     subtaskTotal: subtaskCounts.get(r.id)?.total ?? 0,
     subtaskDone: subtaskCounts.get(r.id)?.done ?? 0,
