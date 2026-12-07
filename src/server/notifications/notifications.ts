@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { comments, notifications, projectMembers, projects, tasks, users, workspaceMembers } from "@/server/db/schema";
@@ -128,8 +129,8 @@ export async function listNotifications(ws: WorkspaceContext, limit = 20): Promi
   }));
 }
 
-/** How many of the member's notifications are unread. */
-export async function countUnread(ws: WorkspaceContext): Promise<number> {
+/** How many of the member's notifications are unread. Asked for by more than one part of a page, so it runs once per request. */
+export const countUnread = cache(async (ws: WorkspaceContext): Promise<number> => {
   const [row] = await db
     .select({ n: count() })
     .from(notifications)
@@ -138,7 +139,7 @@ export async function countUnread(ws: WorkspaceContext): Promise<number> {
     .innerJoin(comments, eq(comments.id, notifications.commentId))
     .where(and(inboxQuery(ws), isNull(notifications.readAt)));
   return row?.n ?? 0;
-}
+});
 
 /** Marks one of the member's own notifications read (or every unread one when no id is given). */
 export async function markRead(ws: WorkspaceContext, notificationUuid?: string) {
