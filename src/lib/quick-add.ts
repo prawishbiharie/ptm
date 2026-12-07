@@ -1,8 +1,10 @@
+import type { Tone } from "@/components/ui/tone";
 import { addDays, weekdayOf } from "@/lib/dates";
 import type { Priority } from "@/lib/task-fields";
 
 export type QuickAddProject = { uuid: string; name: string; key: string };
 export type QuickAddPerson = { uuid: string; name: string };
+export type QuickAddLabel = { uuid: string; name: string; color: Tone };
 
 export type QuickAddResult = {
   /** What is left of the text once recognized parts are taken out. */
@@ -12,6 +14,8 @@ export type QuickAddResult = {
   /** Calendar day ("YYYY-MM-DD"). */
   dueDate: string | null;
   assignee: QuickAddPerson | null;
+  /** The Workspace labels named with `@label`, each at most once. */
+  labels: QuickAddLabel[];
 };
 
 const PRIORITY_BY_TOKEN: Record<string, Priority> = { p1: "urgent", p2: "high", p3: "medium", p4: "low" };
@@ -58,13 +62,13 @@ function monthDay(today: string, month: number, day: number) {
  * Recognized: `#project` (name or key), `+person`, `p1` to `p4`, and dates (today, tomorrow,
  * a weekday name, "in 3 days", "Dec 10", "2026-12-10"). Anything not recognized stays in the
  * title as plain text; an ambiguous or unknown name is never guessed. Pure: `today` is passed in.
- * Times and `@label` are not read yet.
+ * `@label` names a Workspace label (any number; an unknown or ambiguous name stays in the title, a label is never made here). Times are not read yet.
  */
 export function parseQuickAdd(
   text: string,
-  context: { projects: QuickAddProject[]; people: QuickAddPerson[]; today: string },
+  context: { projects: QuickAddProject[]; people: QuickAddPerson[]; labels?: QuickAddLabel[]; today: string },
 ): QuickAddResult {
-  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, assignee: null };
+  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, assignee: null, labels: [] };
   const tokens = text.split(/\s+/).filter(Boolean);
   const kept: string[] = [];
 
@@ -83,6 +87,12 @@ export function parseQuickAdd(
       const person = resolveName(token.slice(1), context.people);
       if (person) {
         result.assignee = person;
+        continue;
+      }
+    } else if (token.startsWith("@")) {
+      const label = resolveName(token.slice(1), context.labels ?? []);
+      if (label) {
+        if (!result.labels.some((l) => l.uuid === label.uuid)) result.labels.push(label);
         continue;
       }
     } else if (PRIORITY_BY_TOKEN[lower] && !result.priority) {

@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState, useTransition 
 import { usePathname } from "next/navigation";
 import { Calendar, Plus, User } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { LabelChip } from "@/components/ui/label-chip";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DueChip } from "@/components/ui/due-chip";
@@ -11,7 +12,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { ProjectIcon } from "@/components/ui/project-icon";
 import { localToday } from "@/lib/dates";
-import { parseQuickAdd, type QuickAddPerson, type QuickAddProject } from "@/lib/quick-add";
+import { parseQuickAdd, type QuickAddLabel, type QuickAddPerson, type QuickAddProject } from "@/lib/quick-add";
 import { priorityLabel } from "@/lib/task-fields";
 import { createTaskAction } from "./actions";
 
@@ -43,10 +44,12 @@ function isTyping(target: EventTarget | null) {
 export function QuickAddProvider({
   projects,
   people,
+  labels,
   children,
 }: {
   projects: QuickAddProject[];
   people: QuickAddPerson[];
+  labels: QuickAddLabel[];
   children: React.ReactNode;
 }) {
   // The project on screen (`/projects/<uuid>`), if any.
@@ -93,6 +96,7 @@ export function QuickAddProvider({
         onOpenChange={setIsOpen}
         projects={projects}
         people={people}
+        labels={labels}
         defaultProjectUuid={defaultProjectUuid}
         today={today}
         target={target}
@@ -119,6 +123,7 @@ function QuickAddDialog({
   onOpenChange,
   projects,
   people,
+  labels,
   defaultProjectUuid,
   today,
   target,
@@ -128,6 +133,7 @@ function QuickAddDialog({
   onOpenChange: (open: boolean) => void;
   projects: QuickAddProject[];
   people: QuickAddPerson[];
+  labels: QuickAddLabel[];
   defaultProjectUuid: string | null;
   today: string;
   target: QuickAddTarget | null;
@@ -136,7 +142,7 @@ function QuickAddDialog({
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const parsed = useMemo(() => parseQuickAdd(text, { projects, people, today: today || "1970-01-01" }), [text, projects, people, today]);
+  const parsed = useMemo(() => parseQuickAdd(text, { projects, people, labels, today: today || "1970-01-01" }), [text, projects, people, labels, today]);
   const fallback = projects.find((p) => p.uuid === target?.projectUuid) ?? projects.find((p) => p.uuid === defaultProjectUuid) ?? projects.find((p) => p.key === "GEN") ?? projects[0];
   const project = parsed.project ?? fallback;
   // The column's status only applies while the task still goes to that column's project (`#other` overrides it).
@@ -154,6 +160,7 @@ function QuickAddDialog({
         priority: parsed.priority ?? "none",
         dueDate: parsed.dueDate,
         assigneeUuid: parsed.assignee?.uuid ?? null,
+        labelUuids: parsed.labels.map((l) => l.uuid),
         statusUuid: status?.statusUuid ?? null,
       });
       if (!result.ok) return setMessage({ kind: "error", text: result.error });
@@ -225,11 +232,14 @@ function QuickAddDialog({
                   {parsed.assignee.name}
                 </Chip>
               )}
-              {!parsed.dueDate && !parsed.assignee && !parsed.priority && (
+              {parsed.labels.map((label) => (
+                <LabelChip key={label.uuid} label={label} className="h-7 px-2 text-[13px]" />
+              ))}
+              {!parsed.dueDate && !parsed.assignee && !parsed.priority && parsed.labels.length === 0 && (
                 <span className="flex items-center gap-1.5 text-xs text-fg-3">
                   <Calendar size={12} strokeWidth={1.75} aria-hidden="true" />
                   <User size={12} strokeWidth={1.75} aria-hidden="true" />
-                  Add <code className="font-mono">#project</code> <code className="font-mono">+person</code>{" "}
+                  Add <code className="font-mono">#project</code> <code className="font-mono">+person</code> <code className="font-mono">@label</code>{" "}
                   <code className="font-mono">p1</code> or a date like <code className="font-mono">tomorrow</code>
                 </span>
               )}
