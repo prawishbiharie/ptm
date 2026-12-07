@@ -19,6 +19,7 @@ import { DescriptionField } from "./description-field";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { SubtasksSection } from "./subtasks-section";
 import { AssigneePicker, DuePicker, PriorityPicker, StatusPicker, type Person } from "./task-property-pills";
+import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
 
 type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignee">>;
@@ -77,6 +78,10 @@ export function TaskPanel({
   const [confirmDoneStatus, setConfirmDoneStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  // The box at the bottom where a phone shows the comment bar, and how much an open keyboard covers of the panel.
+  const [dock, setDock] = useState<HTMLElement | null>(null);
+  const keyboardLift = useKeyboardLift(panelRef, dock);
   const [deleting, startDelete] = useTransition();
 
   // Escape closes the panel, unless a menu, popover or dialog is open (those take Escape first).
@@ -148,89 +153,99 @@ export function TaskPanel({
   }
 
   return (
-    <aside aria-label="Task details" className="flex w-[420px] flex-none flex-col overflow-y-auto border-l border-line bg-s1 @max-[900px]:w-[360px] max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full! max-md:border-l-0">
-      <div className="flex items-center gap-1 px-5 pt-4 max-md:pt-3">
-        <Link href={closeHref} scroll={false} aria-label="Back to the list" className={`${iconButtonClass} -ml-2 md:hidden`}>
-          <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
-        </Link>
-        {parent && (
-          <>
-            <Link href={`${taskHrefBase}${parent.uuid}`} scroll={false} title={parent.title} className="font-mono text-xs text-fg-3 hover:text-fg hover:underline">
-              {parent.key}
-            </Link>
-            <span className="text-xs text-fg-3" aria-hidden="true">
-              ›
-            </span>
-          </>
-        )}
-        <span className="font-mono text-xs text-fg-3">{shown.key}</span>
-        <div className="ml-auto flex items-center gap-0.5">
-          <Menu>
-            <MenuTrigger className={iconButtonClass} aria-label="Task actions" title="Task actions">
-              <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
-            </MenuTrigger>
-            <MenuContent align="end">
-              <MenuItem destructive onClick={() => setConfirmingDelete(true)}>
-                Delete task
-              </MenuItem>
-            </MenuContent>
-          </Menu>
-          <Link href={closeHref} scroll={false} aria-label="Close panel" title="Close (Esc)" className={`${iconButtonClass} max-md:hidden`}>
-            <X size={18} strokeWidth={1.75} aria-hidden="true" />
+    <aside
+      ref={panelRef}
+      aria-label="Task details"
+      style={{ paddingBottom: keyboardLift || undefined }}
+      className="flex w-[420px] flex-none flex-col overflow-hidden border-l border-line bg-s1 @max-[900px]:w-[360px] max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full! max-md:border-l-0"
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex items-center gap-1 px-5 pt-4 max-md:pt-3">
+          <Link href={closeHref} scroll={false} aria-label="Back to the list" className={`${iconButtonClass} -ml-2 md:hidden`}>
+            <ChevronLeft size={20} strokeWidth={1.75} aria-hidden="true" />
           </Link>
+          {parent && (
+            <>
+              <Link href={`${taskHrefBase}${parent.uuid}`} scroll={false} title={parent.title} className="font-mono text-xs text-fg-3 hover:text-fg hover:underline">
+                {parent.key}
+              </Link>
+              <span className="text-xs text-fg-3" aria-hidden="true">
+                ›
+              </span>
+            </>
+          )}
+          <span className="font-mono text-xs text-fg-3">{shown.key}</span>
+          <div className="ml-auto flex items-center gap-0.5">
+            <Menu>
+              <MenuTrigger className={iconButtonClass} aria-label="Task actions" title="Task actions">
+                <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
+              </MenuTrigger>
+              <MenuContent align="end">
+                <MenuItem destructive onClick={() => setConfirmingDelete(true)}>
+                  Delete task
+                </MenuItem>
+              </MenuContent>
+            </Menu>
+            <Link href={closeHref} scroll={false} aria-label="Close panel" title="Close (Esc)" className={`${iconButtonClass} max-md:hidden`}>
+              <X size={18} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          </div>
         </div>
-      </div>
 
-      <div className="px-5 pb-6">
-        <TitleField
-          key={task.uuid}
-          value={shown.title}
-          onSave={(title) => change({ title }, { title })}
-        />
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          <StatusPicker
-            statuses={statuses}
-            value={shown.statusUuid}
-            onChange={changeStatus}
+        <div className="px-5 pb-6">
+          <TitleField
+            key={task.uuid}
+            value={shown.title}
+            onSave={(title) => change({ title }, { title })}
           />
-          <AssigneePicker
-            people={people}
-            value={shown.assignee}
-            onChange={(person) => change({ assignee: person }, { assigneeUuid: person?.uuid ?? null })}
-          />
-          <DuePicker value={shown.dueDate} today={today} onChange={(dueDate) => change({ dueDate }, { dueDate })} />
-          <PriorityPicker value={shown.priority} onChange={(priority: Priority) => change({ priority }, { priority })} />
-        </div>
 
-        <DescriptionField initial={description} onSave={saveDescription} />
+          <div className="mt-4 flex flex-wrap gap-2">
+            <StatusPicker
+              statuses={statuses}
+              value={shown.statusUuid}
+              onChange={changeStatus}
+            />
+            <AssigneePicker
+              people={people}
+              value={shown.assignee}
+              onChange={(person) => change({ assignee: person }, { assigneeUuid: person?.uuid ?? null })}
+            />
+            <DuePicker value={shown.dueDate} today={today} onChange={(dueDate) => change({ dueDate }, { dueDate })} />
+            <PriorityPicker value={shown.priority} onChange={(priority: Priority) => change({ priority }, { priority })} />
+          </div>
 
-        {!parent && (
-          <SubtasksSection
+          <DescriptionField initial={description} onSave={saveDescription} />
+
+          {!parent && (
+            <SubtasksSection
+              projectUuid={projectUuid}
+              parentUuid={task.uuid}
+              subtasks={shownSubtasks}
+              categoryOf={categoryOf}
+              taskHrefBase={taskHrefBase}
+              onToggleDone={toggleSubtask}
+            />
+          )}
+
+          <p role="status" className="mt-3 min-h-4 text-xs text-danger-text">
+            {error}
+          </p>
+
+          <CommentsSection
             projectUuid={projectUuid}
-            parentUuid={task.uuid}
-            subtasks={shownSubtasks}
-            categoryOf={categoryOf}
-            taskHrefBase={taskHrefBase}
-            onToggleDone={toggleSubtask}
+            taskUuid={task.uuid}
+            comments={comments}
+            people={people}
+            currentMemberUuid={currentMemberUuid}
+            canModerate={canModerate}
+            dock={dock}
           />
-        )}
 
-        <p role="status" className="mt-3 min-h-4 text-xs text-danger-text">
-          {error}
-        </p>
-
-        <CommentsSection
-          projectUuid={projectUuid}
-          taskUuid={task.uuid}
-          comments={comments}
-          people={people}
-          currentMemberUuid={currentMemberUuid}
-          canModerate={canModerate}
-        />
-
-        <ActivitySection activity={activity} />
+          <ActivitySection activity={activity} />
+        </div>
       </div>
+      {/* The phone's comment bar is drawn here (by CommentsSection) so it stays put while the page scrolls. */}
+      <div ref={setDock} className="flex-none md:hidden" />
 
       <OpenSubtasksDialog
         prompt={confirmDoneStatus ? { title: shown.title, count: openSubtasks } : null}
