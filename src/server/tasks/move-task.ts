@@ -4,11 +4,8 @@ import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
 import { recordStatusChange } from "@/server/activity/log";
 import { assertCanComplete } from "./open-subtasks";
+import { positionAt } from "./position";
 import type { WorkspaceContext } from "@/server/workspaces/context";
-
-/** Neighbors closer than this are renumbered instead of split again. */
-const MIN_GAP = 1e-6;
-const STEP = 1000;
 
 /**
  * Puts a task into a status column of its project, right above `beforeTaskUuid`, or at the end
@@ -61,25 +58,7 @@ export async function moveTask(
       index = column.findIndex((t) => t.uuid === target.beforeTaskUuid);
       if (index < 0) return false;
     }
-    const previous = column[index - 1];
-    const next = column[index];
-
-    let position: number;
-    if (previous && next) {
-      position = (previous.position + next.position) / 2;
-      if (next.position - previous.position < MIN_GAP) {
-        // No room between the neighbors: space the whole column out again, leaving a slot for the task.
-        for (const [i, t] of column.entries()) {
-          await tx
-            .update(tasks)
-            .set({ position: (i < index ? i + 1 : i + 2) * STEP })
-            .where(eq(tasks.id, t.id));
-        }
-        position = (index + 1) * STEP;
-      }
-    } else if (previous) position = previous.position + STEP;
-    else if (next) position = next.position - STEP;
-    else position = STEP;
+    const position = await positionAt(tx, column, index);
 
     await tx
       .update(tasks)

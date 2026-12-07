@@ -29,6 +29,7 @@ import { isClosed, visibleTasks } from "@/lib/view-prefs";
 import { useViewPrefs } from "@/features/projects/view-prefs";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
 import { moveTaskAction } from "./actions";
+import { dragY, middleOf } from "./drag-utils";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { BoardCard } from "./board-card";
 import { useQuickAdd } from "./quick-add";
@@ -40,23 +41,10 @@ type Change = { taskUuid: string; statusUuid: string; beforeUuid: string | null 
 /** Where a dragged card would land: the column, the card it goes above, and its place for announcements. */
 type Drop = { statusUuid: string; beforeUuid: string | null; place: number; total: number };
 
-/** The vertical spot the drag is at: the pointer when dragging with a mouse, else the dragged card's center. */
-function dragY(event: DragMoveEvent | DragEndEvent): number | null {
-  const start = event.activatorEvent;
-  if ("clientY" in start && typeof start.clientY === "number") return start.clientY + event.delta.y;
-  const rect = event.active.rect.current.translated;
-  return rect ? rect.top + rect.height / 2 : null;
-}
-
 /** The cards of a column as they are on screen right now, without the one being dragged. */
 function columnCards(column: ParentNode, activeId: UniqueIdentifier | null) {
   return [...column.querySelectorAll<HTMLElement>("[data-task-uuid]")].filter((el) => el.dataset.taskUuid !== String(activeId));
 }
-
-const middleOf = (el: HTMLElement) => {
-  const rect = el.getBoundingClientRect();
-  return rect.top + rect.height / 2;
-};
 
 /** Finds the column under the drag and the first card whose middle is below the drag spot: the card goes above it. */
 function dropFor(event: DragMoveEvent | DragEndEvent): Drop | null {
