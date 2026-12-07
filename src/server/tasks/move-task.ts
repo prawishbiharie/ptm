@@ -3,6 +3,7 @@ import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
 import { recordStatusChange } from "@/server/activity/log";
+import { assertCanComplete } from "./open-subtasks";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 /** Neighbors closer than this are renumbered instead of split again. */
@@ -14,13 +15,15 @@ const STEP = 1000;
  * of the column when that is null. The new position is the midpoint between its neighbors, so
  * only this one row changes; when the neighbors have no room left, the column is renumbered.
  * Entering a Done status sets `completed_at` (kept if already done) and leaving clears it.
- * Returns false when the task, the status or the anchor task is not in this project.
+ * Returns false when the task, the status or the anchor task is not in this project. Moving into Done with open
+ * subtasks throws OpenSubtasksError unless `confirmOpenSubtasks` is true.
  */
 export async function moveTask(
   ws: WorkspaceContext,
   projectId: number,
   taskUuid: string,
   target: { statusId: number; beforeTaskUuid: string | null },
+  confirmOpenSubtasks = false,
 ) {
   return db.transaction(async (tx) => {
     const [task] = await tx
@@ -34,6 +37,7 @@ export async function moveTask(
       .from(statuses)
       .where(and(eq(statuses.id, target.statusId), eq(statuses.workspaceId, ws.id), eq(statuses.projectId, projectId)));
     if (!status) return false;
+    await assertCanComplete(tx, ws, { id: task.id, statusId: task.statusId }, status.category, confirmOpenSubtasks);
 
     // The column as it is without the moved task, in display order.
     const column = await tx

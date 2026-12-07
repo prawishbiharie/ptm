@@ -3,14 +3,16 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
 import { recordStatusChange } from "@/server/activity/log";
+import { assertCanComplete } from "./open-subtasks";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 /**
  * Completes a task (moves it to the project's first Done status) or reopens it (back to the
  * default status). `completed_at` is set on entering a Done status and cleared on leaving.
- * Returns false when the task does not exist in this project.
+ * Returns false when the task does not exist in this project. Completing a task that has open subtasks throws
+ * OpenSubtasksError unless `confirmOpenSubtasks` is true.
  */
-export async function setTaskDone(ws: WorkspaceContext, projectId: number, taskUuid: string, done: boolean) {
+export async function setTaskDone(ws: WorkspaceContext, projectId: number, taskUuid: string, done: boolean, confirmOpenSubtasks = false) {
   return db.transaction(async (tx) => {
     const [task] = await tx
       .select({ id: tasks.id, projectId: tasks.projectId, statusId: tasks.statusId })
@@ -31,6 +33,7 @@ export async function setTaskDone(ws: WorkspaceContext, projectId: number, taskU
       .orderBy(asc(statuses.position))
       .limit(1);
     if (!target) return false;
+    if (done) await assertCanComplete(tx, ws, { id: task.id, statusId: task.statusId }, "done", confirmOpenSubtasks);
 
     await tx
       .update(tasks)

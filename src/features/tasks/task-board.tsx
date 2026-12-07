@@ -216,10 +216,15 @@ export function TaskBoard({
     move(task, target);
   }
 
-  function move(task: TaskRow, target: Drop) {
+  function move(task: TaskRow, target: Drop, confirmOpenSubtasks = false) {
     startTransition(async () => {
       applyChange({ taskUuid: task.uuid, statusUuid: target.statusUuid, beforeUuid: target.beforeUuid });
-      const result = await moveTaskAction(projectUuid, task.uuid, { statusUuid: target.statusUuid, beforeTaskUuid: target.beforeUuid });
+      const result = await moveTaskAction(
+        projectUuid,
+        task.uuid,
+        { statusUuid: target.statusUuid, beforeTaskUuid: target.beforeUuid },
+        confirmOpenSubtasks,
+      );
       if (!result.ok) setError(result.error);
     });
   }
@@ -297,7 +302,7 @@ export function TaskBoard({
       <OpenSubtasksDialog
         prompt={pendingMove ? { title: pendingMove.task.title, count: pendingMove.task.subtaskOpen } : null}
         onResolve={(confirmed) => {
-          if (confirmed && pendingMove) move(pendingMove.task, pendingMove.target);
+          if (confirmed && pendingMove) move(pendingMove.task, pendingMove.target, true);
           setPendingMove(null);
         }}
       />

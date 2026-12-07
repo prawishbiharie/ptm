@@ -99,11 +99,11 @@ export function TaskPanel({
   }, [router, closeHref]);
 
   /** Shows `patch` at once, sends `send` to the server, and reports a failure. */
-  function change(patch: Patch, send: Parameters<typeof updateTaskAction>[2]) {
+  function change(patch: Patch, send: Parameters<typeof updateTaskAction>[2], confirmOpenSubtasks = false) {
     setError(null);
     startTransition(async () => {
       applyPatch(patch);
-      const result = await updateTaskAction(projectUuid, task.uuid, send);
+      const result = await updateTaskAction(projectUuid, task.uuid, send, confirmOpenSubtasks);
       if (!result.ok) setError(result.error);
     });
   }
@@ -250,7 +250,7 @@ export function TaskPanel({
       <OpenSubtasksDialog
         prompt={confirmDoneStatus ? { title: shown.title, count: openSubtasks } : null}
         onResolve={(confirmed) => {
-          if (confirmed && confirmDoneStatus) change({ statusUuid: confirmDoneStatus }, { statusUuid: confirmDoneStatus });
+          if (confirmed && confirmDoneStatus) change({ statusUuid: confirmDoneStatus }, { statusUuid: confirmDoneStatus }, true);
           setConfirmDoneStatus(null);
         }}
       />

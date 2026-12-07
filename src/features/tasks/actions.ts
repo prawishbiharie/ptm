@@ -9,6 +9,7 @@ import { requireUser } from "@/server/auth/session";
 import { findProjectForUser } from "@/server/projects/queries";
 import { createTask } from "@/server/tasks/create-task";
 import { moveTask } from "@/server/tasks/move-task";
+import { OpenSubtasksError } from "@/server/tasks/open-subtasks";
 import { setTaskDone } from "@/server/tasks/set-task-done";
 import { deleteTask, updateTask, type TaskPatch } from "@/server/tasks/update-task";
 import { MAX_RICH_TEXT_LENGTH } from "@/lib/rich-text";
@@ -90,16 +91,39 @@ export async function createSubtaskAction(projectUuid: string, parentUuid: strin
   return { ok: true, key: `${found.project.key}-${task.number}` };
 }
 
-/** Completes or reopens a task. */
-export async function setTaskDoneAction(projectUuid: string, taskUuid: string, done: boolean) {
+/** The answer for a task that cannot be marked Done yet because subtasks are open and nobody confirmed. Refreshes the pages so the next try sees the real count. */
+function openSubtasksResult(error: OpenSubtasksError): UpdateTaskResult {
+  revalidatePath("/", "layout");
+  const { count } = error;
+  return {
+    ok: false,
+    error: `This task has ${count} open ${count === 1 ? "subtask" : "subtasks"}. Try again to mark it as done anyway.`,
+    openSubtasks: count,
+  };
+}
+
+/** Completes or reopens a task. A task with open subtasks is only completed when `confirmOpenSubtasks` is true. */
+export async function setTaskDoneAction(
+  projectUuid: string,
+  taskUuid: string,
+  done: boolean,
+  confirmOpenSubtasks = false,
+): Promise<UpdateTaskResult> {
   const ids = z.object({ projectUuid: z.uuid(), taskUuid: z.uuid() }).safeParse({ projectUuid, taskUuid });
-  if (!ids.success) return;
+  if (!ids.success) return { ok: false, error: "That task is not valid." };
   const user = await requireUser();
   const found = await findProjectForUser(user, ids.data.projectUuid);
-  if (!found) return;
-  if (await setTaskDone(found.workspace, found.project.id, ids.data.taskUuid, done)) {
-    revalidatePath("/", "layout");
+  if (!found) return { ok: false, error: "That project is not available." };
+  try {
+    if (!(await setTaskDone(found.workspace, found.project.id, ids.data.taskUuid, done, confirmOpenSubtasks === true))) {
+      return { ok: false, error: "That task no longer exists." };
+    }
+  } catch (error) {
+    if (error instanceof OpenSubtasksError) return openSubtasksResult(error);
+    throw error;
   }
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 const richTextSchema = z
@@ -115,13 +139,14 @@ const patchSchema = z.object({
   assigneeUuid: z.uuid().nullable().optional(),
 });
 
-export type UpdateTaskResult = { ok: true } | { ok: false; error: string };
+export type UpdateTaskResult = { ok: true } | { ok: false; error: string; openSubtasks?: number };
 
 /** Changes the title, status, priority, due date or assignee of a task. Only the fields sent change. */
 export async function updateTaskAction(
   projectUuid: string,
   taskUuid: string,
   patch: z.input<typeof patchSchema>,
+  confirmOpenSubtasks = false,
 ): Promise<UpdateTaskResult> {
   const ids = z.object({ projectUuid: z.uuid(), taskUuid: z.uuid() }).safeParse({ projectUuid, taskUuid });
   const fields = patchSchema.safeParse(patch);
@@ -163,7 +188,14 @@ export async function updateTaskAction(
     }
   }
 
-  if (!(await updateTask(workspace, project.id, ids.data.taskUuid, resolved))) return { ok: false, error: "That task no longer exists." };
+  try {
+    if (!(await updateTask(workspace, project.id, ids.data.taskUuid, resolved, confirmOpenSubtasks === true))) {
+      return { ok: false, error: "That task no longer exists." };
+    }
+  } catch (error) {
+    if (error instanceof OpenSubtasksError) return openSubtasksResult(error);
+    throw error;
+  }
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -173,6 +205,7 @@ export async function moveTaskAction(
   projectUuid: string,
   taskUuid: string,
   target: { statusUuid: string; beforeTaskUuid: string | null },
+  confirmOpenSubtasks = false,
 ): Promise<UpdateTaskResult> {
   const parsed = z
     .object({ projectUuid: z.uuid(), taskUuid: z.uuid(), statusUuid: z.uuid(), beforeTaskUuid: z.uuid().nullable() })
@@ -190,10 +223,19 @@ export async function moveTaskAction(
     .where(and(eq(statuses.uuid, parsed.data.statusUuid), eq(statuses.workspaceId, workspace.id), eq(statuses.projectId, project.id)));
   if (!status) return { ok: false, error: "That status is not in this project." };
 
-  const moved = await moveTask(workspace, project.id, parsed.data.taskUuid, {
-    statusId: status.id,
-    beforeTaskUuid: parsed.data.beforeTaskUuid,
-  });
+  let moved: boolean;
+  try {
+    moved = await moveTask(
+      workspace,
+      project.id,
+      parsed.data.taskUuid,
+      { statusId: status.id, beforeTaskUuid: parsed.data.beforeTaskUuid },
+      confirmOpenSubtasks === true,
+    );
+  } catch (error) {
+    if (error instanceof OpenSubtasksError) return openSubtasksResult(error);
+    throw error;
+  }
   if (!moved) return { ok: false, error: "That task no longer exists." };
   revalidatePath("/", "layout");
   return { ok: true };
