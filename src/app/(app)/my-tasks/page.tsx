@@ -3,6 +3,7 @@ import { MyTasks } from "@/features/tasks/my-tasks";
 import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { requireUser } from "@/server/auth/session";
 import { listMyTasks } from "@/server/tasks/my-tasks";
+import { getToday } from "@/server/time/today";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 
 export const metadata = { title: "My Tasks · PTM" };
@@ -12,7 +13,7 @@ export default async function MyTasksPage() {
   const workspace = await getActiveWorkspace(user);
   const tasks = await listMyTasks(workspace);
   // The browser's own date takes over right after the first paint (see useToday).
-  const serverToday = new Date().toISOString().slice(0, 10);
+  const serverToday = await getToday();
 
   return (
     <>

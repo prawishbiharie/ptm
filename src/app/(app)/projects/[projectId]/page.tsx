@@ -13,6 +13,7 @@ import { listTaskActivity } from "@/server/activity/log";
 import { listTaskComments } from "@/server/comments/queries";
 import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
 import { getActiveWorkspace } from "@/server/workspaces/context";
+import { getToday } from "@/server/time/today";
 import { getTaskDescription, listProjectStatuses, listProjectSubtasks, listProjectTasks } from "@/server/tasks/queries";
 
 const openTask = (value: string | undefined) => z.uuid().safeParse(value).success;
@@ -55,8 +56,8 @@ export default async function ProjectPage({
     openTaskUuid.success ? listTaskActivity(found.workspace, found.project.id, openTaskUuid.data) : [],
   ]);
 
-  // "Today" is the UTC date for now; a per-user time zone comes with user settings.
-  const today = new Date().toISOString().slice(0, 10);
+  // The date where this person is (from the browser's time zone), so the overdue count agrees with what the list shows.
+  const today = await getToday();
   const closed = new Set(statuses.filter((s) => s.category === "done" || s.category === "canceled").map((s) => s.uuid));
   // The panel opens for a task or for a subtask; the board shows only the tasks.
   const selectedTask = tasks.find((t) => t.uuid === taskParam) ?? subtasks.find((t) => t.uuid === taskParam) ?? null;

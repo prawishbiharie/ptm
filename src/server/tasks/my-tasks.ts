@@ -3,6 +3,7 @@ import { and, asc, count, eq, gte, inArray, isNotNull, isNull, ne, or, sql } fro
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
 import { projects, statuses, tasks } from "@/server/db/schema";
+import { addDays } from "@/lib/dates";
 import type { Priority } from "@/lib/task-fields";
 import { visibleProjects } from "@/server/projects/queries";
 import { countSubtasks } from "./queries";
@@ -90,12 +91,13 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
 export type DueCount = { date: string; count: number };
 
 /**
- * The open tasks assigned to the member (in projects they can see) that are due up to the day
- * after tomorrow UTC, as a count per due day: the sidebar's My Tasks number. Which of those days
- * are "today or earlier" depends on the browser's date, which can differ from UTC by a day, so
- * the browser adds them up (see MyTasksCount). Done and canceled tasks do not count.
+ * The open tasks assigned to the member (in projects they can see) that are due up to tomorrow,
+ * as a count per due day: the sidebar's My Tasks number. `today` is the member's own date (see
+ * getToday). The browser adds up the days that are "today or earlier" itself (see MyTasksCount),
+ * so a page left open past midnight still counts right; tomorrow is included for that reason.
+ * Done and canceled tasks do not count.
  */
-export async function listMyTaskDueCounts(ws: WorkspaceContext): Promise<DueCount[]> {
+export async function listMyTaskDueCounts(ws: WorkspaceContext, today: string): Promise<DueCount[]> {
   const day = sql<string>`to_char(${tasks.dueAt} at time zone 'UTC', 'YYYY-MM-DD')`;
   return db
     .select({ date: day, count: count() })
@@ -110,7 +112,7 @@ export async function listMyTaskDueCounts(ws: WorkspaceContext): Promise<DueCoun
         isNull(tasks.archivedAt),
         inArray(statuses.category, ["not_started", "active"]),
         isNotNull(tasks.dueAt),
-        sql`${tasks.dueAt} < (date_trunc('day', now() at time zone 'UTC') + interval '2 days') at time zone 'UTC'`,
+        sql`${day} <= ${addDays(today, 1)}`,
       ),
     )
     .groupBy(day);
