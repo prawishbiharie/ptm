@@ -9,6 +9,7 @@ import { countUnread } from "@/server/notifications/notifications";
 import { getSidebarProjects, listProjectOptions, listWorkspaceMembers } from "@/server/projects/queries";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 import { BottomBar } from "./bottom-bar";
+import { KeyboardPanReset } from "./keyboard-pan-reset";
 import { Sidebar } from "./sidebar";
 import { ShellRefresher } from "./shell-refresher";
 import { ShellShortcuts } from "./sidebar-toggle";
@@ -57,6 +58,7 @@ export async function AppShell({
               </div>
               <BottomBar />
               <ShellShortcuts />
+              <KeyboardPanReset />
               <ShellRefresher workspaceUuid={workspace.uuid} />
               <TimeZoneSync />
             </div>
