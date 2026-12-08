@@ -7,8 +7,8 @@ import { updateNameAction } from "./actions";
 
 const MAX_NAME_LENGTH = 80;
 
-/** The person's name (editable) and email (shown, not editable yet). */
-export function ProfileForm({ name, email }: { name: string; email: string }) {
+/** The person's name (editable). The email has its own section next to it (email-section.tsx). */
+export function ProfileForm({ name }: { name: string }) {
   const [value, setValue] = useState(name);
   const [error, setError] = useState<string | undefined>();
   const [saved, setSaved] = useState(false);
@@ -44,13 +44,6 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
           setError(undefined);
           setSaved(false);
         }}
-      />
-      <TextField
-        label="Email"
-        value={email}
-        readOnly
-        disabled
-        hint="You sign in with this address. Changing it will come with email verification, which needs an email sender we have not set up yet."
       />
       <div className="flex items-center gap-3">
         <Button type="submit" variant="secondary" disabled={pending || unchanged || !value.trim()}>

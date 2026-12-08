@@ -1,3 +1,4 @@
+import { EmailSection } from "@/features/account/email-section";
 import { EmailNotifications } from "@/features/account/email-notifications";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { Devices } from "@/features/account/devices";
@@ -24,7 +25,10 @@ export default async function AccountSettings() {
         <SidebarToggle className="-ml-2" />
         <h1 className="text-xl font-medium text-fg">Account settings</h1>
       </div>
-      <ProfileForm name={user.name} email={user.email} />
+      <ProfileForm name={user.name} />
+      <div className="mt-5">
+        <EmailSection email={user.email} verified={user.emailVerified} />
+      </div>
 
       <section aria-labelledby="account-password" className="mt-8 max-w-xl border-t border-line pt-5">
         <h2 id="account-password" className="m-0 mb-3 text-[13px] font-medium text-fg">

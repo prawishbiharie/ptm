@@ -5,7 +5,17 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
-import { deleteAccount, setEmailNotifications, signOutDevice, signOutOtherDevices, updateName, type AccountResult } from "@/server/account/account";
+import {
+  deleteAccount,
+  requestEmailChange,
+  requestVerification,
+  setEmailNotifications,
+  signOutDevice,
+  signOutOtherDevices,
+  updateName,
+  type AccountResult,
+  type EmailChangeStep,
+} from "@/server/account/account";
 import { auth } from "@/server/auth";
 import { rateLimit } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
@@ -19,6 +29,17 @@ export async function updateNameAction(name: string): Promise<AccountResult<{ na
   const result = await updateName(await requireUser(), parsed.data);
   if (result.ok) revalidatePath("/", "layout");
   return result;
+}
+
+/** Emails a fresh verification link to the signed-in person's current address. */
+export async function sendVerificationAction(): Promise<AccountResult> {
+  return requestVerification(await requireUser());
+}
+
+/** Starts changing the sign-in address; it only changes once the emailed links are confirmed. */
+export async function changeEmailAction(newEmail: string, password: string): Promise<AccountResult<{ step: EmailChangeStep; sentTo: string }>> {
+  if (typeof newEmail !== "string" || typeof password !== "string" || password.length > 128) return { ok: false, error: "That did not look right." };
+  return requestEmailChange(await requireUser(), newEmail, password);
 }
 
 /** Turns emails about mentions and assignments on or off for the signed-in person. */

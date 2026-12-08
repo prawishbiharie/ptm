@@ -70,3 +70,24 @@ export function notificationEmail(input: {
   const subject = input.kind === "mention" ? `${input.actorName} mentioned you on ${input.taskKey}: ${input.taskTitle}` : `${input.actorName} assigned you ${input.taskKey}: ${input.taskTitle}`;
   return { subject, text, html };
 }
+
+export function verifyEmailEmail(input: { name: string; url: string }): EmailContent {
+  const { html, text } = layout({
+    heading: "Confirm your email address",
+    paragraphs: [`Hi ${input.name}, confirm that this is your email address for PTM.`],
+    button: { label: "Confirm my email", url: input.url },
+    note: "The link works for 24 hours. If you did not ask for this, ignore the email.",
+  });
+  return { subject: "Confirm your PTM email address", text, html };
+}
+
+/** Sent to the current address when someone asks to change it: the change only goes ahead if this is confirmed. */
+export function changeEmailConfirmEmail(input: { name: string; newEmail: string; url: string }): EmailContent {
+  const { html, text } = layout({
+    heading: "Confirm the change of your email address",
+    paragraphs: [`Hi ${input.name}, a request was made to change the email address of your PTM account to ${input.newEmail}. Confirm it to go ahead; we then send a link to the new address to finish.`],
+    button: { label: "Confirm the change", url: input.url },
+    note: "The link works for 24 hours. If this was not you, ignore the email and your address stays as it is. You may want to change your password.",
+  });
+  return { subject: "Confirm your PTM email address change", text, html };
+}
