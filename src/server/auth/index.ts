@@ -1,11 +1,13 @@
 import "server-only";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { after } from "next/server";
 import { db } from "@/server/db";
 import { accounts, sessions, users, verifications } from "@/server/db/schema";
 import { RESET_VALID_SECONDS, sendPasswordResetEmail } from "@/server/email/password-reset";
+import { checkSignUp, signUpRefusal } from "./signup-policy";
 import { sendChangeConfirmationLink, sendVerificationLink } from "@/server/email/verification";
 
 /**
@@ -52,6 +54,17 @@ export const auth = betterAuth({
     // The send runs after the response, so how long it takes does not show whether the account exists.
     sendResetPassword: async ({ user, token }) => {
       after(() => sendPasswordResetEmail({ id: Number(user.id), name: user.name, email: user.email }, token));
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        // The sign-up form checks this first for a friendlier answer; this is the backstop for any other way in.
+        before: async (user) => {
+          const decision = await checkSignUp(user.email.trim().toLowerCase());
+          if (!decision.ok) throw new APIError("FORBIDDEN", { message: signUpRefusal(decision.reason) });
+        },
+      },
     },
   },
   session: { expiresIn: 60 * 60 * 24 * 30 },
