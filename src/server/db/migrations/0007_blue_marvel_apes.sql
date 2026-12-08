@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "statuses_project_name_lower_unique" ON "statuses" USING btree ("project_id",lower("name"));

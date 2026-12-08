@@ -1,8 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, ilike, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
-import { projects, statuses, tasks } from "@/server/db/schema";
+import { projectKeyAliases, projects, statuses, tasks } from "@/server/db/schema";
 import type { StatusCategory } from "@/lib/task-fields";
 import { visibleProjects } from "@/server/projects/queries";
 import type { WorkspaceContext } from "@/server/workspaces/context";
@@ -43,7 +43,21 @@ export async function searchWorkspace(ws: WorkspaceContext, query: string): Prom
 
   // `WEB-42` (or `web-42`) names one task: the project key and its task number.
   const keyed = /^([A-Za-z][A-Za-z0-9]*)-(\d+)$/.exec(text);
-  const byKey = keyed ? and(eq(sql`upper(${projects.key})`, keyed[1].toUpperCase()), eq(tasks.number, Number(keyed[2]))) : undefined;
+  // A project's old keys still find its tasks: `OLD-12` works after OLD was changed to NEW.
+  const byKey = keyed
+    ? and(
+        or(
+          eq(sql`upper(${projects.key})`, keyed[1].toUpperCase()),
+          exists(
+            db
+              .select({ one: sql`1` })
+              .from(projectKeyAliases)
+              .where(and(eq(projectKeyAliases.projectId, projects.id), eq(sql`upper(${projectKeyAliases.key})`, keyed[1].toUpperCase()))),
+          ),
+        ),
+        eq(tasks.number, Number(keyed[2])),
+      )
+    : undefined;
 
   const taskRows = await db
     .select({

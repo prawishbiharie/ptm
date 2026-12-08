@@ -94,6 +94,27 @@ export function describeWorkspaceActivity(action: string, changes: Record<string
       return `removed ${text(c.member)} from the Workspace`;
     case "member.left":
       return "left the Workspace";
+    case "project.renamed":
+      return `renamed the project ${quote(text(c.from))} to ${quote(text(c.to))}`;
+    case "project.key_changed":
+      return `changed the key of ${quote(text(c.project))} from ${text(c.from)} to ${text(c.to)}`;
+    case "project.archived":
+      return `archived the project ${quote(text(c.project))}`;
+    case "project.restored":
+      return `restored the project ${quote(text(c.project))}`;
+    case "project.deleted":
+      return `deleted the project ${quote(text(c.project))}`;
+    case "project.status_added":
+      return `added the status ${quote(text(c.status))} to ${quote(text(c.project))}`;
+    case "project.status_renamed":
+      return `renamed the status ${quote(text(c.from))} to ${quote(text(c.to))} in ${quote(text(c.project))}`;
+    case "project.status_default":
+      return `made ${quote(text(c.status))} the default status of ${quote(text(c.project))}`;
+    case "project.status_deleted": {
+      const moved = typeof c.moved === "number" ? c.moved : 0;
+      const tail = moved > 0 ? `, moving ${moved} ${moved === 1 ? "task" : "tasks"} to ${quote(text(c.to))}` : "";
+      return `deleted the status ${quote(text(c.status))} from ${quote(text(c.project))}${tail}`;
+    }
     default:
       return "made a change";
   }

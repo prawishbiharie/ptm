@@ -13,6 +13,16 @@ export function canEditWorkspace(role: WorkspaceRole) {
   return role === "owner" || role === "admin";
 }
 
+/** Owners, Admins and Members change a project's name, key, statuses and archive it (docs/permissions.md). Guests never do. */
+export function canEditProject(role: WorkspaceRole) {
+  return role !== "guest";
+}
+
+/** Only Owners and Admins delete a project (docs/permissions.md). */
+export function canDeleteProject(role: WorkspaceRole) {
+  return role === "owner" || role === "admin";
+}
+
 /** The longest Workspace name, in characters. */
 export const MAX_WORKSPACE_NAME_LENGTH = 80;
 

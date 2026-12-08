@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { rolesAssignableBy } from "@/lib/roles";
+import { canEditProject, rolesAssignableBy } from "@/lib/roles";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProjectHeader } from "@/features/projects/project-header";
 import { TaskBoard } from "@/features/tasks/task-board";
@@ -81,6 +81,7 @@ export default async function ProjectPage({
               view={view}
               overdueCount={overdueCount}
               inviteRoles={rolesAssignableBy(found.workspace.role)}
+              canEditProject={canEditProject(found.workspace.role)}
               statuses={statuses}
               labels={labels}
               sections={sections}

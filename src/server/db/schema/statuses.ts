@@ -29,6 +29,8 @@ export const statuses = pgTable(
     unique("statuses_id_project_unique").on(t.id, t.projectId),
     // New tasks start in the project's one default status.
     uniqueIndex("statuses_one_default").on(t.projectId).where(sql`${t.isDefault}`),
+    // Two statuses of a project cannot share a name, whatever the capitals.
+    uniqueIndex("statuses_project_name_lower_unique").on(t.projectId, sql`lower(${t.name})`),
     index("statuses_project_idx").on(t.workspaceId, t.projectId, t.position),
   ],
 );

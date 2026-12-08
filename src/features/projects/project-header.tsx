@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { Settings } from "lucide-react";
 import { AvatarStack } from "@/components/ui/avatar";
 import { ProjectIcon } from "@/components/ui/project-icon";
 import type { LabelSummary } from "@/lib/labels";
@@ -16,6 +18,7 @@ export function ProjectHeader({
   view = "list",
   overdueCount = 0,
   inviteRoles = [],
+  canEditProject = false,
   statuses,
   labels,
   sections,
@@ -28,6 +31,8 @@ export function ProjectHeader({
   overdueCount?: number;
   /** The roles the signed-in member may invite with; empty hides the Invite button. */
   inviteRoles?: WorkspaceRole[];
+  /** Shows the link to the project's settings (everyone but Guests). */
+  canEditProject?: boolean;
   /** The project's statuses, for the Filter menu. */
   statuses: ControlStatus[];
   /** The Workspace's labels, for the Filter menu. */
@@ -47,6 +52,16 @@ export function ProjectHeader({
         <div className="ml-auto flex items-center gap-3">
           <AvatarStack people={members} />
           {inviteRoles.length > 0 && <InviteButton roles={inviteRoles} iconOnly />}
+          {canEditProject && (
+            <Link
+              href={`/projects/${project.uuid}/settings`}
+              aria-label="Project settings"
+              title="Project settings"
+              className="inline-flex size-8 flex-none items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg"
+            >
+              <Settings size={17} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          )}
         </div>
       </div>
       <div className="mt-3 flex items-end justify-between gap-4">
