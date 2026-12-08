@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Check, ChevronsUpDown, Settings, Tag, Users } from "lucide-react";
+import { Check, ChevronsUpDown, Settings, Tag, Trash2, Users } from "lucide-react";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { switchWorkspaceAction } from "./actions";
 
@@ -55,6 +55,10 @@ export function WorkspaceMenu({ current, all, canEdit }: { current: WorkspaceOpt
         <MenuItem onClick={() => router.push("/labels")}>
           <Tag size={16} strokeWidth={1.75} aria-hidden="true" />
           Labels
+        </MenuItem>
+        <MenuItem onClick={() => router.push("/trash")}>
+          <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+          Trash
         </MenuItem>
       </MenuContent>
     </Menu>
