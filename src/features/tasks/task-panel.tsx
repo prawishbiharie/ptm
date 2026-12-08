@@ -307,7 +307,7 @@ export function TaskPanel({
         <DialogContent className="max-w-sm p-5">
           <DialogTitle>Delete this task?</DialogTitle>
           <DialogDescription className="mt-1.5">
-            “{shown.title}” and its subtasks will be removed from the project.
+            “{shown.title}” and its subtasks move to the Trash. You can restore them from the Workspace menu.
           </DialogDescription>
           <div className="mt-5 flex justify-end gap-2">
             <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>

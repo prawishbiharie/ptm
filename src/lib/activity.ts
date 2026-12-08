@@ -15,7 +15,8 @@ export type ActivityAction =
   | "task.description_changed"
   | "task.subtask_added"
   | "task.comment_deleted"
-  | "task.deleted";
+  | "task.deleted"
+  | "task.restored";
 
 /** The stored details of one entry: before and after for a change, or a few labels for the rest. */
 export type ActivityChanges = { from?: string | null; to?: string | null; title?: string; key?: string; author?: string };
@@ -66,6 +67,8 @@ export function describeActivity(action: string, changes: ActivityChanges | null
       return c.author ? `deleted a comment by ${c.author}` : "deleted a comment";
     case "task.deleted":
       return "deleted this task";
+    case "task.restored":
+      return "restored this task from the Trash";
     default:
       return "made a change";
   }
