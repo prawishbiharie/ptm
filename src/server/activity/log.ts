@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/server/db";
 import { activityLog, statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
 import type { ActivityChanges } from "@/lib/activity";
@@ -34,6 +34,24 @@ export async function recordWorkspaceActivity(
     actorMemberId: ws.memberId,
     action,
     changes: changes ?? null,
+  });
+}
+
+/** Writes one history entry about a project's settings (name, key, statuses, archive, delete). Shown in the Workspace's Activity. */
+export async function recordProjectActivity(
+  tx: Writer,
+  ws: { id: number; memberId: number },
+  projectId: number,
+  action: string,
+  changes: Record<string, unknown>,
+) {
+  await tx.insert(activityLog).values({
+    workspaceId: ws.id,
+    entityType: "project",
+    entityId: projectId,
+    actorMemberId: ws.memberId,
+    action,
+    changes,
   });
 }
 
@@ -129,7 +147,12 @@ export async function listWorkspaceActivity(ws: WorkspaceContext, limit = 50): P
     .from(activityLog)
     .innerJoin(workspaceMembers, and(eq(workspaceMembers.id, activityLog.actorMemberId), eq(workspaceMembers.workspaceId, activityLog.workspaceId)))
     .innerJoin(users, eq(users.id, workspaceMembers.userId))
-    .where(and(eq(activityLog.workspaceId, ws.id), eq(activityLog.entityType, "workspace"), eq(activityLog.entityId, ws.id)))
+    .where(
+      and(
+        eq(activityLog.workspaceId, ws.id),
+        or(and(eq(activityLog.entityType, "workspace"), eq(activityLog.entityId, ws.id)), eq(activityLog.entityType, "project")),
+      ),
+    )
     .orderBy(desc(activityLog.createdAt), desc(activityLog.id))
     .limit(limit);
 

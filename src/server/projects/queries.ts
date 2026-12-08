@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { and, asc, count, desc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { projects, projectMembers, projectUserState, statuses, tasks, users, workspaceMembers, workspaces } from "@/server/db/schema";
 import { parseViewPrefs, type ViewPrefs } from "@/lib/view-prefs";
@@ -17,14 +17,15 @@ export type ProjectSummary = {
 
 /**
  * Projects the member can see in a Workspace: not deleted or archived, and open ones for everyone;
- * private ones only for project members, Owners and Admins (docs/permissions.md).
+ * private ones only for project members, Owners and Admins (docs/permissions.md). `archived: true`
+ * keeps archived projects in (only the settings page and the archived list want them).
  */
-export function visibleProjects(ws: WorkspaceContext) {
+export function visibleProjects(ws: WorkspaceContext, { archived = false }: { archived?: boolean } = {}) {
   const seesPrivate = ws.role === "owner" || ws.role === "admin";
   return and(
     eq(projects.workspaceId, ws.id),
     isNull(projects.deletedAt),
-    isNull(projects.archivedAt),
+    archived ? undefined : isNull(projects.archivedAt),
     seesPrivate
       ? undefined
       : or(
@@ -110,7 +111,7 @@ export async function listProjects(ws: WorkspaceContext) {
  * Returns null when it does not exist or the user cannot see it: callers answer 404 either way,
  * so a URL never reveals whether a project exists.
  */
-export const findProjectForUser = cache(async (user: CurrentUser, projectUuid: string) => {
+export const findProjectForUser = cache(async (user: CurrentUser, projectUuid: string, includeArchived = false) => {
   const [row] = await db
     .select({
       project: { id: projects.id, uuid: projects.uuid, name: projects.name, key: projects.key, description: projects.description },
@@ -141,10 +142,20 @@ export const findProjectForUser = cache(async (user: CurrentUser, projectUuid: s
   if (!row) return null;
 
   const ws: WorkspaceContext = row.workspace;
-  const [visible] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, row.project.id), visibleProjects(ws)));
+  const [visible] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, row.project.id), visibleProjects(ws, { archived: includeArchived })));
   if (!visible) return null;
   return { project: row.project, workspace: ws, isFavorite: row.isFavorite ?? false, viewPrefs: parseViewPrefs(row.viewPrefs) };
 });
+
+/** Archived projects the member can see, newest archived first: what the All projects page offers to restore. */
+export async function listArchivedProjects(ws: WorkspaceContext) {
+  const rows = await db
+    .select({ uuid: projects.uuid, name: projects.name, key: projects.key, archivedAt: projects.archivedAt })
+    .from(projects)
+    .where(and(visibleProjects(ws, { archived: true }), isNotNull(projects.archivedAt)))
+    .orderBy(desc(projects.archivedAt), asc(projects.id));
+  return rows.map((r) => ({ uuid: r.uuid, name: r.name, key: r.key, archivedAt: r.archivedAt!.toISOString() }));
+}
 
 /** Id, name and key of every project the member can see: what quick-add needs to resolve `#project`. */
 export const listProjectOptions = cache(async (ws: WorkspaceContext) => {
