@@ -4,6 +4,7 @@ import { db } from "@/server/db";
 import { projects, statuses, tasks } from "@/server/db/schema";
 import { recordTaskActivity } from "@/server/activity/log";
 import { notifyAssignment } from "@/server/notifications/notifications";
+import { queueNotificationEmails } from "@/server/notifications/email";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -28,7 +29,7 @@ export type NewTask = {
  * The caller has already checked that the member may use the project.
  */
 export async function createTask(ws: WorkspaceContext, input: NewTask) {
-  return db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     const [project] = await tx
       .update(projects)
       .set({ nextTaskNumber: sql`${projects.nextTaskNumber} + 1` })
@@ -88,4 +89,7 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
     }
     return task;
   });
+  // After the commit, so the notice exists when the emailer looks for it.
+  if (input.assigneeMemberId) await queueNotificationEmails(ws.id);
+  return created;
 }

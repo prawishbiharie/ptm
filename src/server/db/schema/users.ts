@@ -11,6 +11,8 @@ export const users = pgTable(
     emailVerified: boolean().notNull().default(false),
     name: text().notNull(),
     avatarUrl: text(),
+    /** Whether the person is emailed about @mentions and assignments (needs email set up in the Workspace). */
+    emailNotifications: boolean().notNull().default(true),
     ...timestamps,
   },
   (t) => [

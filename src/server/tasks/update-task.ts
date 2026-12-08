@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
 import { notifyAssignment } from "@/server/notifications/notifications";
+import { queueNotificationEmails } from "@/server/notifications/email";
 import { recordDescriptionEdit, recordStatusChange, recordTaskActivity } from "@/server/activity/log";
 import { assertCanComplete } from "./open-subtasks";
 import { positionAt } from "./position";
@@ -40,7 +41,7 @@ export async function updateTask(
   patch: TaskPatch,
   confirmOpenSubtasks = false,
 ) {
-  return db.transaction(async (tx) => {
+  const updated = await db.transaction(async (tx) => {
     const [task] = await tx
       .select({
         id: tasks.id,
@@ -125,6 +126,9 @@ export async function updateTask(
     if (patch.description !== undefined) await recordDescriptionEdit(tx, ws, task.id);
     return true;
   });
+  // After the commit, so a new assignment notice exists when the emailer looks for it.
+  if (updated && patch.assigneeMemberId) await queueNotificationEmails(ws.id);
+  return updated;
 }
 
 /** Soft-deletes a task and its subtasks: they leave every view but stay in the database. */

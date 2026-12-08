@@ -46,3 +46,27 @@ export function testEmail(input: { workspaceName: string }): EmailContent {
   });
   return { subject: "PTM test email", text, html };
 }
+
+export function notificationEmail(input: {
+  kind: "mention" | "assignment";
+  actorName: string;
+  taskKey: string;
+  taskTitle: string;
+  projectName: string;
+  snippet: string;
+  url: string;
+  accountUrl: string;
+}): EmailContent {
+  const what =
+    input.kind === "mention"
+      ? `${input.actorName} mentioned you in a comment on ${input.taskKey} “${input.taskTitle}” in ${input.projectName}.`
+      : `${input.actorName} assigned you ${input.taskKey} “${input.taskTitle}” in ${input.projectName}.`;
+  const { html, text } = layout({
+    heading: input.kind === "mention" ? `${input.actorName} mentioned you` : `${input.actorName} assigned you a task`,
+    paragraphs: [what, ...(input.snippet ? [`“${input.snippet}”`] : [])],
+    button: { label: "Open the task", url: input.url },
+    note: `You get these emails when someone mentions you or assigns you a task. To stop them, turn them off in your account settings: ${input.accountUrl}`,
+  });
+  const subject = input.kind === "mention" ? `${input.actorName} mentioned you on ${input.taskKey}: ${input.taskTitle}` : `${input.actorName} assigned you ${input.taskKey}: ${input.taskTitle}`;
+  return { subject, text, html };
+}
