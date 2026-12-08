@@ -1,16 +1,22 @@
+import { EmailNotifications } from "@/features/account/email-notifications";
 import { DeleteAccount } from "@/features/account/delete-account";
 import { Devices } from "@/features/account/devices";
 import { PasswordForm } from "@/features/account/password-form";
 import { ProfileForm } from "@/features/account/profile-form";
 import { SidebarToggle } from "@/features/shell/sidebar-toggle";
-import { deletionBlockers, listDevices, workspacesDeletedWithAccount } from "@/server/account/account";
+import { deletionBlockers, getEmailNotifications, listDevices, workspacesDeletedWithAccount } from "@/server/account/account";
 import { requireUser } from "@/server/auth/session";
 
 export const metadata = { title: "Account settings · PTM" };
 
 export default async function AccountSettings() {
   const user = await requireUser();
-  const [devices, blockers, deletedWithYou] = await Promise.all([listDevices(user), deletionBlockers(user), workspacesDeletedWithAccount(user)]);
+  const [devices, blockers, deletedWithYou, emailNotifications] = await Promise.all([
+    listDevices(user),
+    deletionBlockers(user),
+    workspacesDeletedWithAccount(user),
+    getEmailNotifications(user),
+  ]);
 
   return (
     <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
@@ -25,6 +31,13 @@ export default async function AccountSettings() {
           Password
         </h2>
         <PasswordForm />
+      </section>
+
+      <section aria-labelledby="account-notifications" className="mt-8 max-w-xl border-t border-line pt-5">
+        <h2 id="account-notifications" className="m-0 mb-3 text-[13px] font-medium text-fg">
+          Notifications
+        </h2>
+        <EmailNotifications initial={emailNotifications} />
       </section>
 
       <section aria-labelledby="account-devices" className="mt-8 max-w-xl border-t border-line pt-5">

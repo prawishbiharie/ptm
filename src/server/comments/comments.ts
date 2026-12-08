@@ -4,6 +4,7 @@ import { db } from "@/server/db";
 import { comments, tasks, users, workspaceMembers } from "@/server/db/schema";
 import { recordTaskActivity } from "@/server/activity/log";
 import { notifyMentions } from "@/server/notifications/notifications";
+import { queueNotificationEmails } from "@/server/notifications/email";
 import { keepOnlyMentionsOf, mentionedIds, type RichText } from "@/lib/rich-text";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -33,6 +34,7 @@ export async function addComment(ws: WorkspaceContext, projectId: number, taskUu
       .returning({ id: comments.id });
     await notifyMentions(tx, ws, { projectId, taskId: task.id, commentId: comment.id }, clean);
   });
+  await queueNotificationEmails(ws.id);
   return true;
 }
 
@@ -46,6 +48,7 @@ export async function editComment(ws: WorkspaceContext, projectId: number, comme
     // Only people mentioned for the first time hear about it (one notice per person per comment).
     await notifyMentions(tx, ws, { projectId, taskId: comment.taskId, commentId: comment.id }, clean);
   });
+  await queueNotificationEmails(ws.id);
   return true;
 }
 

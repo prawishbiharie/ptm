@@ -23,6 +23,18 @@ export async function updateName(user: CurrentUser, rawName: string): Promise<Ac
   return { ok: true, name };
 }
 
+/** Whether the person is emailed about @mentions and assignments (when a Workspace has email set up). */
+export async function getEmailNotifications(user: CurrentUser): Promise<boolean> {
+  const [row] = await db.select({ on: users.emailNotifications }).from(users).where(eq(users.id, user.id));
+  return row?.on ?? true;
+}
+
+/** Turns emails about @mentions and assignments on or off for this person, in every Workspace. In-app notifications are not affected. */
+export async function setEmailNotifications(user: CurrentUser, on: boolean): Promise<AccountResult> {
+  await db.update(users).set({ emailNotifications: on, updatedAt: new Date() }).where(eq(users.id, user.id));
+  return { ok: true };
+}
+
 /** Whether `password` is this person's current password. */
 export async function checkPassword(userId: number, password: string): Promise<boolean> {
   const [account] = await db

@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
-import { deleteAccount, signOutDevice, signOutOtherDevices, updateName, type AccountResult } from "@/server/account/account";
+import { deleteAccount, setEmailNotifications, signOutDevice, signOutOtherDevices, updateName, type AccountResult } from "@/server/account/account";
 import { auth } from "@/server/auth";
 import { rateLimit } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
@@ -18,6 +18,14 @@ export async function updateNameAction(name: string): Promise<AccountResult<{ na
   if (!parsed.success) return { ok: false, error: "That name is not valid." };
   const result = await updateName(await requireUser(), parsed.data);
   if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+/** Turns emails about mentions and assignments on or off for the signed-in person. */
+export async function setEmailNotificationsAction(on: boolean): Promise<AccountResult> {
+  if (typeof on !== "boolean") return { ok: false, error: "That setting is not valid." };
+  const result = await setEmailNotifications(await requireUser(), on);
+  if (result.ok) revalidatePath("/account");
   return result;
 }
 
