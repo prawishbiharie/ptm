@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { EmailSettingsForm } from "@/features/settings/email-settings-form";
+import { ExportSection } from "@/features/settings/export-section";
 import { WorkspaceActivity } from "@/features/settings/workspace-activity";
 import { WorkspaceNameForm } from "@/features/settings/workspace-name-form";
 import { SidebarToggle } from "@/features/shell/sidebar-toggle";
@@ -58,6 +59,8 @@ export default async function Settings() {
         </section>
 
         {canEdit && <EmailSettingsForm saved={emailSettings} myEmail={user.email} />}
+
+        {canEdit && <ExportSection />}
 
         {activity && <WorkspaceActivity activity={activity} />}
       </div>
