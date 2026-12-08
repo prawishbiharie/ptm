@@ -1,0 +1,19 @@
+#!/bin/sh
+# Container start: check the configuration, apply database migrations, then start the app.
+set -eu
+
+fail() {
+  echo "{\"level\":\"error\",\"event\":\"bad_configuration\",\"message\":\"$1\"}" >&2
+  exit 1
+}
+
+[ -n "${DATABASE_URL:-}" ] || fail "DATABASE_URL is not set"
+[ -n "${BETTER_AUTH_URL:-}" ] || fail "BETTER_AUTH_URL is not set (the public address, for example https://tasks.example.com)"
+case "$BETTER_AUTH_URL" in https://*) ;; *) fail "BETTER_AUTH_URL must start with https:// in production" ;; esac
+[ -n "${BETTER_AUTH_SECRET:-}" ] || fail "BETTER_AUTH_SECRET is not set (generate one with: openssl rand -base64 32)"
+[ "${#BETTER_AUTH_SECRET}" -ge 32 ] || fail "BETTER_AUTH_SECRET must be at least 32 characters"
+[ "$BETTER_AUTH_SECRET" != "replace-with-a-random-32-byte-secret" ] || fail "BETTER_AUTH_SECRET is still the example value"
+
+MIGRATIONS_DIR=/migrate/migrations node /migrate/migrate.mjs
+
+exec node server.js
