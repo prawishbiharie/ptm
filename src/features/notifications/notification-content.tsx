@@ -11,7 +11,7 @@ export function NotificationContent({ item }: { item: NotificationItem }) {
       <span className="min-w-0 flex-1">
         <span className={cn("block text-[13px] leading-snug", item.read ? "text-fg-2" : "text-fg")}>
           <span className="font-medium">{item.actorName}</span> {item.type === "assignment" ? "assigned you" : "mentioned you in"}{" "}
-          <span className="text-fg-3">{item.taskKey}</span> {item.taskTitle}
+          <span className="whitespace-nowrap text-fg-3">{item.taskKey}</span> {item.taskTitle}
         </span>
         {item.snippet && <span className="mt-0.5 block truncate text-xs text-fg-3">{item.snippet}</span>}
         <span className="mt-0.5 block text-xs text-fg-3">{timeAgo(item.createdAt)}</span>

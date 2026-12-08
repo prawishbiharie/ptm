@@ -39,7 +39,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         <h1 className="min-w-0 truncate text-xl font-medium text-fg">{found.project.name} settings</h1>
         <Link
           href={archived ? "/projects" : `/projects/${found.project.uuid}`}
-          className="ml-auto flex-none text-[13px] text-accent-text hover:underline"
+          className="touch-target ml-auto flex-none text-[13px] text-accent-text hover:underline"
         >
           {archived ? "All projects" : "Back to project"}
         </Link>

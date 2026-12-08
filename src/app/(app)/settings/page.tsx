@@ -49,7 +49,7 @@ export default async function Settings() {
               <span aria-hidden="true" className="text-fg-3">
                 {" · "}
               </span>
-              <Link href="/members" className="text-accent-text hover:underline">
+              <Link href="/members" className="touch-target text-accent-text hover:underline">
                 View members
               </Link>
             </dd>

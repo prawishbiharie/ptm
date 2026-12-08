@@ -17,7 +17,7 @@ import type { StatusSummary } from "@/server/tasks/queries";
 
 /** The pill that opens a picker. Quiet: tinted fill and a hairline border, never a second primary button. */
 const pillClass =
-  "inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-line bg-neutral-tint px-3 text-[13px] text-fg transition-colors hover:border-line-strong data-[popup-open]:border-line-strong";
+  "touch-target inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-line bg-neutral-tint px-3 text-[13px] text-fg transition-colors hover:border-line-strong data-[popup-open]:border-line-strong";
 
 export type Person = { uuid: string; name: string };
 

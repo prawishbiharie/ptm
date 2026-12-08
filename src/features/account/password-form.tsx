@@ -59,7 +59,7 @@ export function PasswordForm() {
           setSaved(false);
         }}
       />
-      <label className="flex items-center gap-2 text-[13px] text-fg-2">
+      <label className="flex items-center gap-2 text-[13px] text-fg-2 max-md:py-3">
         <input type="checkbox" checked={signOutOthers} onChange={(event) => setSignOutOthers(event.target.checked)} className="size-4 accent-[var(--accent)]" />
         Sign out of my other devices
       </label>

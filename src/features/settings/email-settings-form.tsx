@@ -91,7 +91,7 @@ export function EmailSettingsForm({ saved, myEmail }: { saved: EmailSettingsView
                 aria-checked={security === option.value}
                 onClick={() => chooseSecurity(option.value)}
                 className={cn(
-                  "h-8 rounded-control border px-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-accent-tint",
+                  "touch-target h-8 rounded-control border px-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-accent-tint",
                   security === option.value ? "border-accent bg-accent-tint text-fg" : "border-line text-fg-2 hover:border-line-strong",
                 )}
               >
@@ -120,7 +120,7 @@ export function EmailSettingsForm({ saved, myEmail }: { saved: EmailSettingsView
           <TextField label="From name (optional)" value={fromName} placeholder="PTM" autoComplete="off" onChange={(e) => (setFromName(e.target.value), touch())} />
         </div>
 
-        <label className="flex items-center gap-2 text-[13px] text-fg">
+        <label className="flex items-center gap-2 text-[13px] text-fg max-md:py-3">
           <input type="checkbox" checked={enabled} onChange={(e) => (setEnabled(e.target.checked), touch())} className="size-4 accent-[var(--color-accent)]" />
           Send email from this Workspace
         </label>

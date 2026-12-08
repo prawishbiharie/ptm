@@ -208,7 +208,35 @@
 /* Phones zoom the page when a field under 16px gets focus, so text fields never go below it. */
 @media (max-width: 767.98px) {
   input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea,
   .ProseMirror {
     font-size: 16px !important;
+  }
+}
+
+/* Touch screens: pressing and holding a card or row starts a drag, so the system must not start selecting text or show a link preview instead. */
+@media (pointer: coarse) {
+  [aria-roledescription="draggable"],
+  [aria-roledescription="sortable"] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* An invisible, centered hit area of at least 44 x 44 px for a small control, on touch screens only. The control looks the same. */
+@utility touch-target {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
   }
 }

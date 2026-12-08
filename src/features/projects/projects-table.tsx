@@ -47,7 +47,7 @@ export function ProjectsTable({ projects }: { projects: Row[] }) {
             {rows.map((project) => (
               <tr key={project.uuid} className="h-[52px] border-b border-line hover:bg-hover">
                 <td>
-                  <Link href={`/projects/${project.uuid}`} className="flex items-center gap-3 font-medium text-fg">
+                  <Link href={`/projects/${project.uuid}`} className="touch-target flex items-center gap-3 font-medium text-fg">
                     <ProjectIcon id={project.uuid} name={project.name} size={24} />
                     {project.name}
                   </Link>
