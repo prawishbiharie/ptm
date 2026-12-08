@@ -57,7 +57,7 @@ export async function AppShell({
               </div>
               <BottomBar />
               <ShellShortcuts />
-              <ShellRefresher />
+              <ShellRefresher workspaceUuid={workspace.uuid} />
               <TimeZoneSync />
             </div>
           </UnreadProvider>

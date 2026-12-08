@@ -71,6 +71,13 @@
       "when": 1796768020861,
       "tag": "0009_serious_marrow",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796768634443,
+      "tag": "0010_realtime_triggers",
+      "breakpoints": true
     }
   ]
 }

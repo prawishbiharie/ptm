@@ -3,6 +3,7 @@
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
+import { useReportDragging } from "@/lib/drag-state";
 import {
   DndContext,
   DragOverlay,
@@ -368,6 +369,7 @@ function DraggableCard({
 }) {
   const router = useRouter();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.uuid });
+  useReportDragging(isDragging);
 
   return (
     <div

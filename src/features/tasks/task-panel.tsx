@@ -324,8 +324,15 @@ export function TaskPanel({
 /** The title as plain editable text: Enter or leaving the field saves, Escape puts the old title back. */
 function TitleField({ value, onSave }: { value: string; onSave: (title: string) => void }) {
   const [draft, setDraft] = useState(value);
+  const [editing, setEditing] = useState(false);
+  const [seen, setSeen] = useState(value);
   const ref = useRef<HTMLTextAreaElement>(null);
   const cancelled = useRef(false);
+  // Someone else renamed the task: show it, unless this person is typing in the field.
+  if (value !== seen) {
+    setSeen(value);
+    if (!editing) setDraft(value);
+  }
 
   function commit() {
     if (cancelled.current) {
@@ -346,7 +353,11 @@ function TitleField({ value, onSave }: { value: string; onSave: (title: string) 
       value={draft}
       maxLength={500}
       onChange={(event) => setDraft(event.target.value.replace(/\n/g, " "))}
-      onBlur={commit}
+      onFocus={() => setEditing(true)}
+      onBlur={() => {
+        setEditing(false);
+        commit();
+      }}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
           event.preventDefault();

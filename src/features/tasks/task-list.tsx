@@ -18,6 +18,7 @@ import {
   type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { Button, IconButton } from "@/components/ui/button";
+import { useReportDragging } from "@/lib/drag-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/cn";
 import { NO_SECTION, type SectionSummary } from "@/lib/sections";
@@ -491,6 +492,7 @@ function DraggableTaskRow({
   line: "above" | "below" | null;
 } & React.ComponentProps<typeof TaskRow>) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: props.task.uuid });
+  useReportDragging(isDragging);
   const itemProps = {
     ref: setNodeRef,
     ...listeners,
