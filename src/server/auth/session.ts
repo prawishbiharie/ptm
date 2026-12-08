@@ -14,6 +14,7 @@ export type CurrentUser = {
   uuid: string;
   name: string;
   email: string;
+  emailVerified: boolean;
 };
 
 /** The signed-in user for this request, or null. Cached per request. */
@@ -23,7 +24,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   const id = Number(session.user.id);
   const [row] = await db
-    .select({ id: users.id, uuid: users.uuid, name: users.name, email: users.email })
+    .select({ id: users.id, uuid: users.uuid, name: users.name, email: users.email, emailVerified: users.emailVerified })
     .from(users)
     .where(eq(users.id, id));
   return row ?? null;

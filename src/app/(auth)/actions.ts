@@ -4,9 +4,13 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
+import { peekEmailToken, type EmailTokenKind } from "@/lib/email-token";
 import { safeNext } from "@/lib/safe-next";
 import { auth } from "@/server/auth";
 import { rateLimit } from "@/server/auth/rate-limit";
+import { db } from "@/server/db";
+import { users } from "@/server/db/schema";
+import { sql } from "drizzle-orm";
 import { createWorkspace } from "@/server/workspaces/create-workspace";
 
 export type FormState = {
@@ -134,4 +138,34 @@ export async function resetPasswordAction(token: string, _previous: ResetFormSta
     throw error;
   }
   redirect("/sign-in?reset=1");
+}
+
+export type ConfirmEmailState = { done?: EmailTokenKind; error?: string };
+
+/**
+ * Confirms an emailed link: verifying an address, approving an address change, or finishing one.
+ * Better Auth checks the signed token; this page asks for a click first so a mail scanner that
+ * opens links cannot confirm anything by itself.
+ */
+export async function confirmEmailAction(token: string): Promise<ConfirmEmailState> {
+  const info = peekEmailToken(token);
+  if (!info || token.length > 2000) return { error: "This link is not valid." };
+  if (!rateLimit(`confirm-email:${await clientKey()}`, { max: 30, windowMs: 60 * 60 * 1000 })) return { error: "Too many attempts. Try again later." };
+  try {
+    await auth.api.verifyEmail({ query: { token }, headers: await headers() });
+  } catch (error) {
+    if (error instanceof APIError) {
+      const code = (error.body as { code?: string } | undefined)?.code;
+      if (code === "TOKEN_EXPIRED") return { error: "This link has expired. Ask for a new one from your account settings." };
+      if (code === "INVALID_USER") return { error: "This link is for a different account. Sign out and open it again." };
+      return { error: "This link is not valid, or was already used." };
+    }
+    console.error("[auth] email confirmation failed:", (error as Error).message);
+    return { error: "Something went wrong. Try again." };
+  }
+  // Opening the link at the new address proves the person owns it, whatever the old address was.
+  if (info.kind === "change-finish") {
+    await db.update(users).set({ emailVerified: true }).where(sql`lower(${users.email}) = ${info.email.toLowerCase()}`);
+  }
+  return { done: info.kind };
 }

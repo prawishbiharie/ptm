@@ -1,12 +1,16 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
+import { APIError } from "better-auth/api";
 import { and, count, desc, eq, isNull, ne } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/server/db";
 import { accounts, sessions, users, workspaceMembers, workspaces } from "@/server/db/schema";
 import { describeDevice } from "@/lib/user-agent";
 import { recordWorkspaceActivity } from "@/server/activity/log";
 import { auth } from "@/server/auth";
+import { rateLimit } from "@/server/auth/rate-limit";
+import { findEmailSenderWorkspace } from "@/server/email/sender";
 import type { CurrentUser } from "@/server/auth/session";
 import { takeOut } from "@/server/workspaces/members";
 
@@ -21,6 +25,48 @@ export async function updateName(user: CurrentUser, rawName: string): Promise<Ac
   if (name.length > MAX_NAME_LENGTH) return { ok: false, error: `Use ${MAX_NAME_LENGTH} characters or fewer.` };
   if (name !== user.name) await db.update(users).set({ name, updatedAt: new Date() }).where(eq(users.id, user.id));
   return { ok: true, name };
+}
+
+const NO_EMAIL_SETUP =
+  "None of your Workspaces can send email yet. Ask an Owner or Admin to set it up under Workspace settings > Email, then try again.";
+
+/** Emails a new verification link to the person's current address. */
+export async function requestVerification(user: CurrentUser): Promise<AccountResult> {
+  if (user.emailVerified) return { ok: false, error: "Your email address is already verified." };
+  if ((await findEmailSenderWorkspace(user.id)) === null) return { ok: false, error: NO_EMAIL_SETUP };
+  if (!rateLimit(`verify:${user.id}`, { max: 3, windowMs: 10 * 60 * 1000 })) return { ok: false, error: "Too many emails. Try again in a few minutes." };
+  try {
+    await auth.api.sendVerificationEmail({ body: { email: user.email }, headers: await headers() });
+  } catch (error) {
+    if (error instanceof APIError) return { ok: false, error: "Could not send the email. Try again." };
+    throw error;
+  }
+  return { ok: true };
+}
+
+export type EmailChangeStep = "approve-from-current" | "confirm-at-new";
+
+/**
+ * Starts an address change after checking the current password. The address changes only when links
+ * are confirmed: a verified person confirms from their current address first, then from the new one;
+ * someone who never verified confirms from the new one only. If the new address belongs to another
+ * account the answer is the same and nothing is sent, so this cannot be used to find out who is registered.
+ */
+export async function requestEmailChange(user: CurrentUser, rawNewEmail: string, password: string): Promise<AccountResult<{ step: EmailChangeStep; sentTo: string }>> {
+  const parsed = z.string().trim().toLowerCase().pipe(z.email().max(254)).safeParse(rawNewEmail);
+  if (!parsed.success) return { ok: false, error: "Enter a valid email address." };
+  const newEmail = parsed.data;
+  if (newEmail === user.email.toLowerCase()) return { ok: false, error: "That is already your email address." };
+  if (!rateLimit(`email-change:${user.id}`, { max: 5, windowMs: 15 * 60 * 1000 })) return { ok: false, error: "Too many attempts. Try again in a few minutes." };
+  if (!(await checkPassword(user.id, password))) return { ok: false, error: "Your password is not right." };
+  if ((await findEmailSenderWorkspace(user.id)) === null) return { ok: false, error: NO_EMAIL_SETUP };
+  try {
+    await auth.api.changeEmail({ body: { newEmail }, headers: await headers() });
+  } catch (error) {
+    if (error instanceof APIError) return { ok: false, error: "Could not start the change. Try again." };
+    throw error;
+  }
+  return user.emailVerified ? { ok: true, step: "approve-from-current", sentTo: user.email } : { ok: true, step: "confirm-at-new", sentTo: newEmail };
 }
 
 /** Whether the person is emailed about @mentions and assignments (when a Workspace has email set up). */

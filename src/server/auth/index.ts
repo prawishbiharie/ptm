@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { db } from "@/server/db";
 import { accounts, sessions, users, verifications } from "@/server/db/schema";
 import { RESET_VALID_SECONDS, sendPasswordResetEmail } from "@/server/email/password-reset";
+import { sendChangeConfirmationLink, sendVerificationLink } from "@/server/email/verification";
 
 /**
  * Authentication (Better Auth). Email and password only in v1; Google and Microsoft come in v2.
@@ -21,12 +22,28 @@ export const auth = betterAuth({
     provider: "pg",
     schema: { user: users, session: sessions, account: accounts, verification: verifications },
   }),
-  user: { fields: { image: "avatarUrl" } },
+  user: {
+    fields: { image: "avatarUrl" },
+    changeEmail: {
+      enabled: true,
+      // A verified person confirms the change from their current address first; Better Auth then asks the new address to confirm too.
+      sendChangeEmailConfirmation: async ({ user, newEmail, token }) => {
+        after(() => sendChangeConfirmationLink({ id: Number(user.id), name: user.name, email: user.email }, newEmail, token));
+      },
+    },
+  },
+  emailVerification: {
+    expiresIn: 60 * 60 * 24,
+    // Better Auth builds a link to its own (unmounted) routes; we send our own page's link with the token instead.
+    sendVerificationEmail: async ({ user, token }) => {
+      after(() => sendVerificationLink({ id: Number(user.id), name: user.name, email: user.email }, token));
+    },
+  },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
     maxPasswordLength: 128,
-    // Email verification is not built yet, so sign-in does not require it.
+    // Verification is optional: a new account has no Workspace that can send email yet, so requiring it would lock people out.
     requireEmailVerification: false,
     resetPasswordTokenExpiresIn: RESET_VALID_SECONDS,
     // A reset signs the account out everywhere, in case someone else had it.
