@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { signInAction, type FormState } from "../actions";
 
-export function SignInForm({ next, justReset }: { next?: string; justReset?: boolean }) {
+export function SignInForm({ next, justReset, canSignUp = true }: { next?: string; justReset?: boolean; canSignUp?: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(signInAction, {});
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
@@ -30,12 +30,14 @@ export function SignInForm({ next, justReset }: { next?: string; justReset?: boo
       <Button type="submit" variant="primary" size="lg" disabled={pending} className="mt-1 w-full">
         {pending ? "Signing in…" : "Sign in"}
       </Button>
-      <p className="text-center text-[13px] text-fg-2">
-        New to PTM?{" "}
-        <Link href={next ? `/sign-up?next=${encodeURIComponent(next)}` : "/sign-up"} className="font-medium text-accent-text hover:underline">
-          Create an account
-        </Link>
-      </p>
+      {canSignUp && (
+        <p className="text-center text-[13px] text-fg-2">
+          New to PTM?{" "}
+          <Link href={next ? `/sign-up?next=${encodeURIComponent(next)}` : "/sign-up"} className="font-medium text-accent-text hover:underline">
+            Create an account
+          </Link>
+        </p>
+      )}
     </form>
   );
 }

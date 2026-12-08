@@ -8,6 +8,7 @@ import { peekEmailToken, type EmailTokenKind } from "@/lib/email-token";
 import { safeNext } from "@/lib/safe-next";
 import { auth } from "@/server/auth";
 import { rateLimit } from "@/server/auth/rate-limit";
+import { checkSignUp, signUpRefusal } from "@/server/auth/signup-policy";
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema";
 import { sql } from "drizzle-orm";
@@ -54,6 +55,9 @@ export async function signUpAction(_previous: FormState, formData: FormData): Pr
   if (!rateLimit(`signup:${await clientKey()}`, { max: 10, windowMs: 60 * 60 * 1000 })) {
     return { error: "Too many attempts. Try again later.", values: raw };
   }
+
+  const decision = await checkSignUp(parsed.data.email);
+  if (!decision.ok) return { error: signUpRefusal(decision.reason), values: raw };
 
   try {
     // The request headers let Better Auth record the browser and address of the session (shown on the Account page).

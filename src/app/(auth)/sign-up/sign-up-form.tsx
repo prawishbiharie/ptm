@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { signUpAction, type FormState } from "../actions";
 
-export function SignUpForm({ next }: { next?: string }) {
+/** `invitedEmail` is the address an invitation was sent to: it starts in the box so the person does not retype it. */
+export function SignUpForm({ next, invitedEmail }: { next?: string; invitedEmail?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(signUpAction, {});
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
@@ -18,7 +19,7 @@ export function SignUpForm({ next }: { next?: string }) {
         </p>
       )}
       <TextField label="Name" name="name" autoComplete="name" autoFocus defaultValue={state.values?.name} error={state.fieldErrors?.name} />
-      <TextField label="Email" name="email" type="email" autoComplete="email" defaultValue={state.values?.email} error={state.fieldErrors?.email} />
+      <TextField label="Email" name="email" type="email" autoComplete="email" defaultValue={state.values?.email ?? invitedEmail} error={state.fieldErrors?.email} />
       <TextField
         label="Password"
         name="password"
