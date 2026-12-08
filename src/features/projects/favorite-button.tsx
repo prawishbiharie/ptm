@@ -22,7 +22,7 @@ export function FavoriteButton({ uuid, isFavorite, className }: { uuid: string; 
           await setFavoriteAction(uuid, !optimistic);
         })
       }
-      className={cn("inline-flex size-7 flex-none items-center justify-center rounded-md hover:bg-hover", className)}
+      className={cn("touch-target inline-flex size-7 flex-none items-center justify-center rounded-md hover:bg-hover", className)}
     >
       <Star
         size={17}

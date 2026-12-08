@@ -15,7 +15,7 @@ export function TabsTab({ className, ...props }: React.ComponentProps<typeof Bas
     <BaseTabs.Tab
       {...props}
       className={cn(
-        "-mb-px flex h-[42px] items-center gap-1.5 border-b-2 border-transparent text-sm text-fg-2 transition-colors hover:text-fg",
+        "touch-target -mb-px flex h-[42px] items-center gap-1.5 border-b-2 border-transparent text-sm text-fg-2 transition-colors hover:text-fg",
         "data-[active]:border-accent data-[active]:font-medium data-[active]:text-fg",
         className as string | undefined,
       )}

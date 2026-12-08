@@ -33,7 +33,7 @@ export function Button({
     <BaseButton
       {...props}
       className={cn(
-        "inline-flex flex-none items-center justify-center whitespace-nowrap rounded-control font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
+        "touch-target inline-flex flex-none items-center justify-center whitespace-nowrap rounded-control font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
         variantClass[variant],
         sizeClass[size],
         className as string | undefined,
@@ -55,7 +55,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex size-8 flex-none items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg disabled:pointer-events-none disabled:opacity-50",
+        "touch-target inline-flex size-8 flex-none items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg disabled:pointer-events-none disabled:opacity-50",
         className as string | undefined,
       )}
     >

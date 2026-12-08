@@ -24,7 +24,7 @@ export function EmailNotifications({ initial }: { initial: boolean }) {
 
   return (
     <div>
-      <label className="flex items-center gap-2 text-[13px] text-fg">
+      <label className="flex items-center gap-2 text-[13px] text-fg max-md:py-3">
         <input type="checkbox" checked={on} disabled={pending} onChange={(e) => change(e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
         Email me when someone mentions me or assigns me a task
       </label>

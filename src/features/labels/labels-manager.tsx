@@ -31,7 +31,7 @@ function ColorChoice({ value, onChange, name }: { value: Tone; onChange: (color:
           aria-label={colorNames[color]}
           onClick={() => onChange(color)}
           className={cn(
-            "rounded-full p-0.5 outline-none focus-visible:ring-[3px] focus-visible:ring-accent-tint",
+            "touch-target rounded-full p-0.5 outline-none focus-visible:ring-[3px] focus-visible:ring-accent-tint",
             value === color ? "ring-2 ring-accent" : "ring-1 ring-transparent hover:ring-line-strong",
           )}
         >

@@ -242,7 +242,7 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
           onKeyDown={onKeyDown}
           className="min-w-0 flex-1 bg-transparent text-[15px] text-fg outline-none placeholder:text-fg-3"
         />
-        <Kbd>Esc</Kbd>
+        <Kbd className="max-md:hidden">Esc</Kbd>
       </div>
 
       <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[50vh] overflow-y-auto px-2 pb-2 pt-1">
@@ -273,7 +273,7 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
         ))}
       </div>
 
-      <div className="flex items-center gap-4 border-t border-line px-4 py-2.5 text-xs text-fg-3">
+      <div className="flex items-center gap-4 border-t border-line px-4 py-2.5 text-xs text-fg-3 max-md:hidden">
         <span className="flex items-center gap-1.5">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd> move
