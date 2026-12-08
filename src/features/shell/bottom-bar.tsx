@@ -2,21 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FolderKanban, Plus, Search, SquareCheckBig } from "lucide-react";
+import { FolderKanban, Inbox, Plus, Search, SquareCheckBig } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useUnreadCount } from "@/features/notifications/unread";
 import { useCommandPalette } from "@/features/search/command-palette";
 import { useQuickAdd } from "@/features/tasks/quick-add";
 
-const itemClass = "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] outline-none focus-visible:bg-hover";
+const itemClass = "flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] outline-none focus-visible:bg-hover";
 
 /**
- * The phone's bottom bar: My Tasks, Projects, the one primary "+" (quick-add) and Search.
+ * The phone's bottom bar: My Tasks, Projects, the one primary "+" (quick-add) in the exact middle, then Inbox
+ * (with its unread count) and Search. Five equal slots, so the "+" stays centered.
  * Hidden from 768 px up, where the sidebar does these jobs.
  */
 export function BottomBar() {
   const pathname = usePathname();
   const quickAdd = useQuickAdd();
   const palette = useCommandPalette();
+  const unread = useUnreadCount();
   const inProjects = pathname === "/projects" || pathname.startsWith("/projects/");
 
   return (
@@ -32,7 +35,7 @@ export function BottomBar() {
         <FolderKanban size={22} strokeWidth={1.75} aria-hidden="true" />
         Projects
       </Link>
-      <div className="flex flex-1 items-center justify-center">
+      <div className="flex min-w-0 flex-1 items-center justify-center">
         <button
           type="button"
           aria-label="New task"
@@ -42,6 +45,25 @@ export function BottomBar() {
           <Plus size={24} strokeWidth={2} aria-hidden="true" />
         </button>
       </div>
+      <Link
+        href="/inbox"
+        aria-current={pathname === "/inbox" ? "page" : undefined}
+        aria-label={unread > 0 ? `Inbox, ${unread} unread` : "Inbox"}
+        className={cn(itemClass, pathname === "/inbox" ? "text-accent-text" : "text-fg-2")}
+      >
+        <span className="relative">
+          <Inbox size={22} strokeWidth={1.75} aria-hidden="true" />
+          {unread > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-medium leading-none text-accent-fg"
+            >
+              {unread > 9 ? "9+" : unread}
+            </span>
+          )}
+        </span>
+        Inbox
+      </Link>
       <button type="button" onClick={palette.open} className={cn(itemClass, "text-fg-2")}>
         <Search size={22} strokeWidth={1.75} aria-hidden="true" />
         Search
