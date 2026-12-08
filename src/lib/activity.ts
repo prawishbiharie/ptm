@@ -83,6 +83,8 @@ export function describeWorkspaceActivity(action: string, changes: Record<string
   switch (action) {
     case "workspace.renamed":
       return `renamed the Workspace from ${quote(text(c.from))} to ${quote(text(c.to))}`;
+    case "workspace.email_settings_changed":
+      return c.enabled === false ? "turned off sending email" : `updated the email (SMTP) settings${text(c.host) ? ` for ${text(c.host)}` : ""}`;
     case "workspace.ownership_transferred":
       return `made ${text(c.to)} the Owner`;
     case "member.invited":

@@ -10,11 +10,11 @@ import { roleLabel, type WorkspaceRole } from "@/lib/roles";
 import { inviteAction } from "./actions";
 
 /** A link that was just made, shown once: the server keeps only its hash. */
-export type NewInvite = { email: string; token: string };
+export type NewInvite = { email: string; token: string; emailed?: "sent" | "off" | "failed"; emailError?: string };
 
 /**
- * The Invite dialog: an email address and a role, then the link to send. No email is sent yet
- * (there is no mail service), so the inviter copies the link and shares it themselves.
+ * The Invite dialog: an email address and a role. When the Workspace has email set up the invitation is
+ * emailed; the link is always shown too, so the inviter can copy it (or share it when email is off or fails).
  */
 export function InviteDialog({
   open,
@@ -54,7 +54,7 @@ function InviteForm({ roles, initial, onDone }: { roles: WorkspaceRole[]; initia
     setError(null);
     startTransition(async () => {
       const result = await inviteAction(email, role);
-      if (result.ok) setMade({ email: result.email, token: result.token });
+      if (result.ok) setMade({ email: result.email, token: result.token, emailed: result.emailed, emailError: "emailError" in result ? result.emailError : undefined });
       else setError(result.error);
     });
   }
@@ -70,9 +70,17 @@ function InviteForm({ roles, initial, onDone }: { roles: WorkspaceRole[]; initia
       <div>
         <DialogTitle>Invitation ready</DialogTitle>
         <DialogDescription className="mt-1.5">
-          Send this link to {made.email}. It works once they sign in or sign up with that address, for 14 days. Anyone with the link can see
-          the invitation, so share it only with them.
+          {made.emailed === "sent"
+            ? `We emailed the invitation to ${made.email}. The link below is the same one, if you want to send it yourself.`
+            : `Send this link to ${made.email}.`}{" "}
+          It works once they sign in or sign up with that address, for 14 days. Anyone with the link can see the invitation, so share it only
+          with them.
         </DialogDescription>
+        {made.emailed === "failed" && (
+          <p role="alert" className="mt-2 rounded-lg bg-danger-tint px-3 py-2 text-xs text-danger-text">
+            The email could not be sent: {made.emailError} Send the link yourself instead.
+          </p>
+        )}
         <div className="mt-4 flex items-center gap-2">
           <input
             readOnly

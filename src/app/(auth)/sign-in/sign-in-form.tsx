@@ -6,12 +6,17 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { signInAction, type FormState } from "../actions";
 
-export function SignInForm({ next }: { next?: string }) {
+export function SignInForm({ next, justReset }: { next?: string; justReset?: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(signInAction, {});
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       {next && <input type="hidden" name="next" value={next} />}
       <h1 className="text-xl font-medium text-fg">Sign in</h1>
+      {justReset && !state.error && (
+        <p role="status" className="rounded-lg bg-success-tint px-3 py-2 text-[13px] text-success-text">
+          Your password was changed. Sign in with the new one.
+        </p>
+      )}
       {state.error && (
         <p role="alert" className="rounded-lg bg-danger-tint px-3 py-2 text-[13px] text-danger-text">
           {state.error}
@@ -19,6 +24,9 @@ export function SignInForm({ next }: { next?: string }) {
       )}
       <TextField label="Email" name="email" type="email" autoComplete="email" autoFocus defaultValue={state.values?.email} error={state.fieldErrors?.email} />
       <TextField label="Password" name="password" type="password" autoComplete="current-password" error={state.fieldErrors?.password} />
+      <Link href="/forgot-password" className="-mt-2 self-end text-[13px] text-accent-text hover:underline">
+        Forgot your password?
+      </Link>
       <Button type="submit" variant="primary" size="lg" disabled={pending} className="mt-1 w-full">
         {pending ? "Signing in…" : "Sign in"}
       </Button>

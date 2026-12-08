@@ -138,7 +138,7 @@ export function MembersList({
                   onClick={() =>
                     run(async () => {
                       const result = await inviteAction(invitation.email, invitation.role);
-                      if (result.ok) setLink({ email: result.email, token: result.token });
+                      if (result.ok) setLink({ email: result.email, token: result.token, emailed: result.emailed, emailError: "emailError" in result ? result.emailError : undefined });
                       return result;
                     })
                   }
