@@ -52,7 +52,8 @@ export async function signUpAction(_previous: FormState, formData: FormData): Pr
   }
 
   try {
-    const result = await auth.api.signUpEmail({ body: parsed.data });
+    // The request headers let Better Auth record the browser and address of the session (shown on the Account page).
+    const result = await auth.api.signUpEmail({ body: parsed.data, headers: await headers() });
     const userId = Number(result.user.id);
     await createWorkspace({ userId, name: `${parsed.data.name}'s workspace` });
   } catch (error) {
@@ -78,7 +79,7 @@ export async function signInAction(_previous: FormState, formData: FormData): Pr
   }
 
   try {
-    await auth.api.signInEmail({ body: parsed.data });
+    await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
   } catch (error) {
     if (error instanceof APIError) return { error: "Incorrect email or password.", values: raw };
     throw error;
