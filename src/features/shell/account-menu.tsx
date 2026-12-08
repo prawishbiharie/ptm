@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronsUpDown, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronsUpDown, LogOut, Monitor, Moon, Settings, Sun } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { signOutAction } from "@/app/(auth)/actions";
 import { getTheme, setTheme, type ThemePreference } from "./preferences";
 
-/** The account row at the bottom of the sidebar: theme choice and sign out. */
+/** The account row at the bottom of the sidebar: theme choice, Account settings and sign out. */
 export function AccountMenu({ user }: { user: { uuid: string; name: string } }) {
+  const router = useRouter();
   const [theme, setThemeState] = useState<ThemePreference>("system");
 
   return (
@@ -41,6 +43,9 @@ export function AccountMenu({ user }: { user: { uuid: string; name: string } }) 
           </MenuRadioItem>
         </MenuRadioGroup>
         <MenuSeparator />
+        <MenuItem onClick={() => router.push("/account")}>
+          <Settings size={15} strokeWidth={1.75} aria-hidden="true" /> Account settings
+        </MenuItem>
         <MenuItem onClick={() => signOutAction()}>
           <LogOut size={15} strokeWidth={1.75} aria-hidden="true" /> Sign out
         </MenuItem>

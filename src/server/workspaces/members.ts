@@ -115,7 +115,8 @@ export async function leaveWorkspace(ws: WorkspaceContext): Promise<MemberResult
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function takeOut(tx: Tx, ws: WorkspaceContext, memberId: number) {
+/** Takes a member out of a Workspace and clears the tasks assigned to them. The caller records the activity. */
+export async function takeOut(tx: Tx, ws: WorkspaceContext, memberId: number) {
   await tx.update(workspaceMembers).set({ removedAt: new Date() }).where(eq(workspaceMembers.id, memberId));
   await tx
     .update(tasks)

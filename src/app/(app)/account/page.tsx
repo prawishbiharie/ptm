@@ -1,0 +1,41 @@
+import { DeleteAccount } from "@/features/account/delete-account";
+import { Devices } from "@/features/account/devices";
+import { PasswordForm } from "@/features/account/password-form";
+import { ProfileForm } from "@/features/account/profile-form";
+import { SidebarToggle } from "@/features/shell/sidebar-toggle";
+import { deletionBlockers, listDevices, workspacesDeletedWithAccount } from "@/server/account/account";
+import { requireUser } from "@/server/auth/session";
+
+export const metadata = { title: "Account settings · PTM" };
+
+export default async function AccountSettings() {
+  const user = await requireUser();
+  const [devices, blockers, deletedWithYou] = await Promise.all([listDevices(user), deletionBlockers(user), workspacesDeletedWithAccount(user)]);
+
+  return (
+    <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
+      <div className="mb-6 flex items-center gap-3">
+        <SidebarToggle className="-ml-2" />
+        <h1 className="text-xl font-medium text-fg">Account settings</h1>
+      </div>
+      <ProfileForm name={user.name} email={user.email} />
+
+      <section aria-labelledby="account-password" className="mt-8 max-w-xl border-t border-line pt-5">
+        <h2 id="account-password" className="m-0 mb-3 text-[13px] font-medium text-fg">
+          Password
+        </h2>
+        <PasswordForm />
+      </section>
+
+      <section aria-labelledby="account-devices" className="mt-8 max-w-xl border-t border-line pt-5">
+        <h2 id="account-devices" className="m-0 mb-1 text-[13px] font-medium text-fg">
+          Where you are signed in
+        </h2>
+        <p className="mb-3 mt-0 text-[13px] text-fg-3">Sign out of a device you no longer use or do not recognize.</p>
+        <Devices devices={devices} />
+      </section>
+
+      <DeleteAccount blockers={blockers.map((b) => b.workspace)} deletedWithYou={deletedWithYou} />
+    </div>
+  );
+}
