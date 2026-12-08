@@ -1,0 +1,48 @@
+import "server-only";
+
+export type EmailContent = { subject: string; text: string; html: string };
+
+const escape = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/** One plain, readable layout for every email: a heading, a paragraph, one button and a note. */
+function layout({ heading, paragraphs, button, note }: { heading: string; paragraphs: string[]; button?: { label: string; url: string }; note?: string }) {
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f6f7;font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1c1c1f">
+<div style="max-width:480px;margin:0 auto;background:#fff;border-radius:8px;padding:28px">
+<h1 style="font-size:18px;font-weight:600;margin:0 0 16px">${escape(heading)}</h1>
+${paragraphs.map((p) => `<p style="font-size:14px;line-height:1.5;margin:0 0 14px">${escape(p)}</p>`).join("\n")}
+${button ? `<p style="margin:22px 0"><a href="${escape(button.url)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;font-size:14px;font-weight:500;padding:10px 16px;border-radius:6px">${escape(button.label)}</a></p>
+<p style="font-size:12px;line-height:1.5;color:#6b6b73;margin:0 0 14px;word-break:break-all">Or open this link: ${escape(button.url)}</p>` : ""}
+${note ? `<p style="font-size:12px;line-height:1.5;color:#6b6b73;margin:0">${escape(note)}</p>` : ""}
+</div></body></html>`;
+  const text = [heading, "", ...paragraphs.flatMap((p) => [p, ""]), ...(button ? [`${button.label}: ${button.url}`, ""] : []), ...(note ? [note] : [])].join("\n").trim();
+  return { html, text };
+}
+
+export function inviteEmail(input: { workspaceName: string; invitedBy: string; roleLabel: string; url: string; validDays: number }): EmailContent {
+  const { html, text } = layout({
+    heading: `Join ${input.workspaceName} on PTM`,
+    paragraphs: [`${input.invitedBy} invited you to the Workspace “${input.workspaceName}” as ${input.roleLabel}.`],
+    button: { label: "Accept the invitation", url: input.url },
+    note: `The link works for ${input.validDays} days. If you were not expecting this, you can ignore the email.`,
+  });
+  return { subject: `${input.invitedBy} invited you to ${input.workspaceName}`, text, html };
+}
+
+export function passwordResetEmail(input: { name: string; url: string; validMinutes: number }): EmailContent {
+  const { html, text } = layout({
+    heading: "Reset your password",
+    paragraphs: [`Hi ${input.name}, someone asked to reset the password for your PTM account. Use the button below to choose a new one.`],
+    button: { label: "Choose a new password", url: input.url },
+    note: `The link works for ${input.validMinutes} minutes and only once. If you did not ask for this, ignore the email: your password stays as it is.`,
+  });
+  return { subject: "Reset your PTM password", text, html };
+}
+
+export function testEmail(input: { workspaceName: string }): EmailContent {
+  const { html, text } = layout({
+    heading: "Your email settings work",
+    paragraphs: [`This test message was sent from the Workspace “${input.workspaceName}”. PTM can now email invitations and password resets.`],
+  });
+  return { subject: "PTM test email", text, html };
+}

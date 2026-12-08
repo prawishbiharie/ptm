@@ -10,7 +10,8 @@ import { ACTIVE_WORKSPACE_COOKIE, getActiveWorkspace } from "@/server/workspaces
 import { acceptInvitation, createInvitation, revokeInvitation } from "@/server/workspaces/invitations";
 import { changeMemberRole, leaveWorkspace, removeMember, transferOwnership } from "@/server/workspaces/members";
 
-export type InviteActionResult = { ok: true; token: string; email: string } | { ok: false; error: string };
+import type { InviteResult } from "@/server/workspaces/invitations";
+export type InviteActionResult = InviteResult;
 export type MemberActionResult = { ok: true } | { ok: false; error: string };
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));

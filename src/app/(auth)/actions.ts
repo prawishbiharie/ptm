@@ -91,3 +91,47 @@ export async function signOutAction() {
   await auth.api.signOut({ headers: await headers() });
   redirect("/sign-in");
 }
+
+export type ResetFormState = { error?: string; sent?: boolean };
+
+/**
+ * Asks for a password reset link. The answer is the same whether or not the address has an account
+ * (or a Workspace with email set up), so it cannot be used to find out who is registered.
+ */
+export async function forgotPasswordAction(_previous: ResetFormState, formData: FormData): Promise<ResetFormState> {
+  const parsed = email.safeParse(String(formData.get("email") ?? ""));
+  if (!parsed.success) return { error: "Enter a valid email address." };
+
+  const ip = await clientKey();
+  if (!rateLimit(`reset:${ip}`, { max: 10, windowMs: 60 * 60 * 1000 }) || !rateLimit(`reset-email:${parsed.data}`, { max: 3, windowMs: 15 * 60 * 1000 })) {
+    return { error: "Too many requests. Try again in a few minutes." };
+  }
+  try {
+    await auth.api.requestPasswordReset({ body: { email: parsed.data } });
+  } catch (error) {
+    console.error("[auth] password reset request failed:", (error as Error).message);
+  }
+  return { sent: true };
+}
+
+const resetSchema = z
+  .object({
+    password: z.string().min(8, "Use at least 8 characters").max(128, "Use 128 characters or fewer"),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "The passwords do not match." });
+
+/** Sets a new password from an emailed link, then sends the person to sign in. */
+export async function resetPasswordAction(token: string, _previous: ResetFormState, formData: FormData): Promise<ResetFormState> {
+  const parsed = resetSchema.safeParse({ password: String(formData.get("password") ?? ""), confirm: String(formData.get("confirm") ?? "") });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!rateLimit(`reset-submit:${await clientKey()}`, { max: 20, windowMs: 60 * 60 * 1000 })) return { error: "Too many attempts. Try again later." };
+
+  try {
+    await auth.api.resetPassword({ body: { newPassword: parsed.data.password, token } });
+  } catch (error) {
+    if (error instanceof APIError) return { error: "This link has expired or was already used. Ask for a new one." };
+    throw error;
+  }
+  redirect("/sign-in?reset=1");
+}

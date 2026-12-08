@@ -2,8 +2,10 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { after } from "next/server";
 import { db } from "@/server/db";
 import { accounts, sessions, users, verifications } from "@/server/db/schema";
+import { RESET_VALID_SECONDS, sendPasswordResetEmail } from "@/server/email/password-reset";
 
 /**
  * Authentication (Better Auth). Email and password only in v1; Google and Microsoft come in v2.
@@ -24,8 +26,16 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
     maxPasswordLength: 128,
-    // Verification and password reset need an email sender, which is not set up yet.
+    // Email verification is not built yet, so sign-in does not require it.
     requireEmailVerification: false,
+    resetPasswordTokenExpiresIn: RESET_VALID_SECONDS,
+    // A reset signs the account out everywhere, in case someone else had it.
+    revokeSessionsOnPasswordReset: true,
+    // Better Auth builds a link to its own (unmounted) routes; we send our own page's link with the token instead.
+    // The send runs after the response, so how long it takes does not show whether the account exists.
+    sendResetPassword: async ({ user, token }) => {
+      after(() => sendPasswordResetEmail({ id: Number(user.id), name: user.name, email: user.email }, token));
+    },
   },
   session: { expiresIn: 60 * 60 * 24 * 30 },
   advanced: { database: { generateId: "serial" } },

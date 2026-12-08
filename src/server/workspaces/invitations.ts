@@ -6,6 +6,10 @@ import { invitations, users, workspaceMembers, workspaces } from "@/server/db/sc
 import { canManageMembers, rolesAssignableBy, type WorkspaceRole } from "@/lib/roles";
 import { recordWorkspaceActivity } from "@/server/activity/log";
 import type { CurrentUser } from "@/server/auth/session";
+import { appUrl } from "@/server/app-url";
+import { sendWorkspaceEmail } from "@/server/email/mailer";
+import { inviteEmail } from "@/server/email/templates";
+import { roleLabel } from "@/lib/roles";
 import type { WorkspaceContext } from "./context";
 
 /** How long an invitation link works. */
@@ -23,7 +27,10 @@ export type PendingInvitation = {
   expiresAt: string;
 };
 
-export type InviteResult = { ok: true; token: string; email: string } | { ok: false; error: string };
+/** Whether the invitation email went out: `sent`, `off` (the Workspace has no email set up) or `failed` (with the reason). */
+export type InviteEmailState = { emailed: "sent" | "off" } | { emailed: "failed"; emailError: string };
+
+export type InviteResult = ({ ok: true; token: string; email: string } & InviteEmailState) | { ok: false; error: string };
 
 /**
  * Invites an email address to the Workspace and returns the one-time link token (only its hash is
@@ -59,7 +66,28 @@ export async function createInvitation(ws: WorkspaceContext, rawEmail: string, r
     });
     await recordWorkspaceActivity(tx, ws, "member.invited", { email, role });
   });
-  return { ok: true, token, email };
+  return { ok: true, token, email, ...(await emailInvitation(ws, email, role, token)) };
+}
+
+/** Emails the invitation link when the Workspace has email set up. The link also stays available to copy. */
+async function emailInvitation(ws: WorkspaceContext, email: string, role: WorkspaceRole, token: string): Promise<InviteEmailState> {
+  const [row] = await db
+    .select({ workspaceName: workspaces.name, invitedBy: users.name })
+    .from(workspaceMembers)
+    .innerJoin(users, eq(users.id, workspaceMembers.userId))
+    .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
+    .where(eq(workspaceMembers.id, ws.memberId));
+  if (!row) return { emailed: "off" };
+  const content = inviteEmail({
+    workspaceName: row.workspaceName,
+    invitedBy: row.invitedBy,
+    roleLabel: roleLabel[role],
+    url: `${await appUrl()}/invite/${token}`,
+    validDays: VALID_DAYS,
+  });
+  const result = await sendWorkspaceEmail(ws.id, email, content);
+  if (result.ok) return { emailed: "sent" };
+  return result.notConfigured ? { emailed: "off" } : { emailed: "failed", emailError: result.error };
 }
 
 /** Invitations still waiting for an answer, newest first. */

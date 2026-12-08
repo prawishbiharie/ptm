@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { EmailSettingsForm } from "@/features/settings/email-settings-form";
 import { WorkspaceActivity } from "@/features/settings/workspace-activity";
 import { WorkspaceNameForm } from "@/features/settings/workspace-name-form";
 import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { canEditWorkspace, roleLabel } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
+import { getEmailSettings } from "@/server/email/settings";
 import { listWorkspaceActivity } from "@/server/activity/log";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 import { getWorkspaceOverview } from "@/server/workspaces/settings";
@@ -18,7 +20,11 @@ export default async function Settings() {
   const workspace = await getActiveWorkspace(user);
   const canEdit = canEditWorkspace(workspace.role);
   // The history names people and invited email addresses, so only the people who manage them see it.
-  const [overview, activity] = await Promise.all([getWorkspaceOverview(workspace), canEdit ? listWorkspaceActivity(workspace) : null]);
+  const [overview, activity, emailSettings] = await Promise.all([
+    getWorkspaceOverview(workspace),
+    canEdit ? listWorkspaceActivity(workspace) : null,
+    canEdit ? getEmailSettings(workspace) : null,
+  ]);
 
   return (
     <>
@@ -50,6 +56,8 @@ export default async function Settings() {
             <dd className="m-0 text-fg-2">{roleLabel[workspace.role]}</dd>
           </dl>
         </section>
+
+        {canEdit && <EmailSettingsForm saved={emailSettings} myEmail={user.email} />}
 
         {activity && <WorkspaceActivity activity={activity} />}
       </div>
