@@ -7,6 +7,7 @@ import { canManageMembers, rolesAssignableBy, type WorkspaceRole } from "@/lib/r
 import { recordWorkspaceActivity } from "@/server/activity/log";
 import type { CurrentUser } from "@/server/auth/session";
 import { appUrl } from "@/server/app-url";
+import { rateLimit } from "@/server/auth/rate-limit";
 import { sendWorkspaceEmail } from "@/server/email/mailer";
 import { inviteEmail } from "@/server/email/templates";
 import { roleLabel } from "@/lib/roles";
@@ -42,6 +43,10 @@ export async function createInvitation(ws: WorkspaceContext, rawEmail: string, r
     return { ok: false, error: "You cannot invite people with that role." };
   }
   const email = rawEmail.trim().toLowerCase();
+  // Each invitation may send an email from the Workspace's own mail server, so a runaway or abusive account cannot be allowed to use it as a mail cannon.
+  if (!rateLimit(`invite:${ws.memberId}`, { max: 30, windowMs: 60 * 60 * 1000 }) || !rateLimit(`invite-ws:${ws.id}`, { max: 100, windowMs: 24 * 60 * 60 * 1000 })) {
+    return { ok: false, error: "Too many invitations just now. Try again later." };
+  }
 
   const [existing] = await db
     .select({ id: workspaceMembers.id })

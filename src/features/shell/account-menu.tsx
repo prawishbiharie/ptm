@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronsUpDown, LogOut, Monitor, Moon, Settings, Sun } from "lucide-react";
+import { ChevronsUpDown, LogOut, MessageSquare, Monitor, Moon, Settings, Sun } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { signOutAction } from "@/app/(auth)/actions";
 import { getTheme, setTheme, type ThemePreference } from "./preferences";
 
 /** The account row at the bottom of the sidebar: theme choice, Account settings and sign out. */
-export function AccountMenu({ user }: { user: { uuid: string; name: string } }) {
+export function AccountMenu({ user, feedbackHref }: { user: { uuid: string; name: string }; feedbackHref: string | null }) {
   const router = useRouter();
   const [theme, setThemeState] = useState<ThemePreference>("system");
 
@@ -46,6 +46,17 @@ export function AccountMenu({ user }: { user: { uuid: string; name: string } }) 
         <MenuItem onClick={() => router.push("/account")}>
           <Settings size={15} strokeWidth={1.75} aria-hidden="true" /> Account settings
         </MenuItem>
+        {feedbackHref && (
+          <MenuItem
+            onClick={() => {
+              // A mail link opens the mail app; a web address opens in a new tab so the work in this one stays.
+              if (feedbackHref.startsWith("mailto:")) window.location.href = feedbackHref;
+              else window.open(feedbackHref, "_blank", "noopener,noreferrer");
+            }}
+          >
+            <MessageSquare size={15} strokeWidth={1.75} aria-hidden="true" /> Send feedback
+          </MenuItem>
+        )}
         <MenuItem onClick={() => signOutAction()}>
           <LogOut size={15} strokeWidth={1.75} aria-hidden="true" /> Sign out
         </MenuItem>

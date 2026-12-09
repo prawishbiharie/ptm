@@ -13,6 +13,7 @@ import { NotificationsBell } from "@/features/notifications/notifications-bell";
 import { NewProjectIconButton } from "@/features/projects/new-project";
 import { MyTasksCount } from "@/features/tasks/my-tasks-count";
 import { SearchButton } from "@/features/search/command-palette";
+import { getFeedbackHref } from "@/server/legal";
 import { AccountMenu } from "./account-menu";
 import { WelcomeChecklist } from "./welcome-checklist";
 import { NavLink } from "./nav-link";
@@ -101,7 +102,7 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
       {onboarding && <WelcomeChecklist progress={onboarding} />}
 
       <div className="mt-2 border-t border-line pt-2">
-        <AccountMenu user={{ uuid: user.uuid, name: user.name }} />
+        <AccountMenu user={{ uuid: user.uuid, name: user.name }} feedbackHref={getFeedbackHref()} />
       </div>
     </SidebarFrame>
   );
