@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Check, Columns3, List, ListFilter, Rows3, SlidersHorizontal, X } from "lucide-react";
 import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { StatusGlyph } from "@/components/ui/status-glyph";
+import { Avatar } from "@/components/ui/avatar";
+import { PriorityFlag } from "@/components/ui/priority-flag";
 import { LabelChip } from "@/components/ui/label-chip";
 import { cn } from "@/lib/cn";
 import { NO_LABEL, type LabelSummary } from "@/lib/labels";
@@ -83,7 +85,17 @@ export function ViewControls({
           <span className="@max-[600px]:hidden">Filter</span>
           {count > 0 && <span className="rounded-full bg-accent-tint px-1.5 text-xs text-accent-text">{count}</span>}
         </MenuTrigger>
-        <MenuContent align="end" className="max-h-[70vh] w-64 overflow-y-auto">
+        <MenuContent align="end" className="max-h-[min(85vh,var(--available-height,85vh))] w-64 overflow-y-auto">
+          {/* Clearing comes first, so it never needs scrolling to find. */}
+          {count > 0 && (
+            <>
+              <MenuItem onClick={() => update(clearedFilters)}>
+                <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                Clear all filters
+              </MenuItem>
+              <MenuSeparator />
+            </>
+          )}
           <MenuLabel>Assignee</MenuLabel>
           <MenuCheckboxItem
             checked={prefs.assignees.includes(UNASSIGNED)}
@@ -97,6 +109,9 @@ export function ViewControls({
               checked={prefs.assignees.includes(person.id)}
               onCheckedChange={() => update({ assignees: toggled(prefs.assignees, person.id) })}
             >
+              <span aria-hidden="true" className="inline-flex">
+                <Avatar name={person.name} id={person.id} size={16} />
+              </span>
               <span className="truncate">{person.name}</span>
             </MenuCheckboxItem>
           ))}
@@ -120,6 +135,9 @@ export function ViewControls({
               checked={prefs.priorities.includes(priority)}
               onCheckedChange={() => update({ priorities: toggled(prefs.priorities, priority) })}
             >
+              <span aria-hidden="true" className="inline-flex w-3.5">
+                <PriorityFlag priority={priority} variant="full" />
+              </span>
               {priorityLabel[priority]}
             </MenuCheckboxItem>
           ))}
@@ -176,12 +194,6 @@ export function ViewControls({
               {dueBucketLabel[bucket]}
             </MenuCheckboxItem>
           ))}
-          {count > 0 && (
-            <>
-              <MenuSeparator />
-              <MenuItem onClick={() => update(clearedFilters)}>Clear all filters</MenuItem>
-            </>
-          )}
         </MenuContent>
       </Menu>
 

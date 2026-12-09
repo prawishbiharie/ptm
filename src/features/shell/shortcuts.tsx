@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useModKey } from "@/lib/use-mod-key";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 const ShortcutsContext = createContext<{ open: () => void } | null>(null);
@@ -12,8 +13,6 @@ export function useShortcuts() {
   return context;
 }
 
-const subscribe = () => () => {};
-const isMac = () => /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
 /** One key as it is drawn here: the same look as `Kbd`, which hides itself on touch screens (this list must not). */
 function Key({ children }: { children: React.ReactNode }) {
@@ -70,7 +69,7 @@ const SECTIONS: Section[] = [
  */
 export function ShortcutsProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
-  const mac = useSyncExternalStore(subscribe, isMac, () => false);
+  const modKey = useModKey();
   const value = useMemo(() => ({ open: () => setIsOpen(true) }), []);
 
   useEffect(() => {
@@ -87,7 +86,7 @@ export function ShortcutsProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen]);
 
-  const draw = (key: string) => <Key key={key}>{key === "mod" ? (mac ? "⌘" : "Ctrl") : key}</Key>;
+  const draw = (key: string) => <Key key={key}>{key === "mod" ? modKey : key}</Key>;
 
   return (
     <ShortcutsContext.Provider value={value}>

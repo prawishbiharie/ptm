@@ -207,27 +207,43 @@ function TaskGroups({
 }
 
 function Row({ task, today, onToggleDone }: { task: MyTask; today: string; onToggleDone: (task: MyTask, done: boolean) => void }) {
+  const due = task.dueDate && !task.done ? <DueChip date={task.dueDate} today={today} /> : null;
   return (
-    <SwipeRow done={task.done} onSwipe={() => onToggleDone(task, !task.done)} className="group relative flex min-h-11 items-center gap-3 rounded-control px-2 hover:bg-hover">
+    <SwipeRow
+      done={task.done}
+      onSwipe={() => onToggleDone(task, !task.done)}
+      className="group relative flex min-h-11 items-center gap-3 rounded-control px-2 hover:bg-hover @max-[700px]:items-start @max-[700px]:py-2"
+    >
       <button
         type="button"
         aria-label={task.done ? `Reopen ${task.title}` : `Complete ${task.title}`}
         title={task.done ? "Reopen" : "Complete"}
         onClick={() => onToggleDone(task, !task.done)}
-        className="relative z-10 -m-1 flex size-8 flex-none items-center justify-center rounded-full"
+        className="relative z-10 -m-1 flex size-8 flex-none items-center justify-center rounded-full @max-[700px]:-mt-1.5"
       >
         <StatusGlyph category={task.done ? "done" : "not_started"} size={18} />
       </button>
       <span className="w-20 flex-none truncate font-mono text-xs text-fg-3 @max-[560px]:hidden">{task.key}</span>
-      <Link
-        href={`/projects/${task.project.uuid}?task=${task.uuid}`}
-        className={cn(
-          "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent",
-          task.done && "text-fg-3 line-through",
-        )}
-      >
-        {task.title}
-      </Link>
+      <div className="min-w-0 flex-1">
+        <Link
+          href={`/projects/${task.project.uuid}?task=${task.uuid}`}
+          className={cn(
+            "block truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent @max-[700px]:line-clamp-2 @max-[700px]:whitespace-normal",
+            task.done && "text-fg-3 line-through",
+          )}
+        >
+          {task.title}
+        </Link>
+        {/* Narrow screens: the project, priority and date go on a second line instead of being dropped. */}
+        <div className="mt-1 hidden min-w-0 items-center gap-2 text-xs text-fg-3 @max-[700px]:flex">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <ProjectIcon id={task.project.uuid} name={task.project.name} size={14} />
+            <span className="truncate">{task.parent ? `${task.project.name} · in ${task.parent.title}` : task.project.name}</span>
+          </span>
+          <PriorityFlag priority={task.priority} />
+          {due}
+        </div>
+      </div>
       {task.parent && (
         <span className="max-w-[30%] flex-none truncate text-xs text-fg-3 @max-[700px]:hidden" title={`Subtask of ${task.parent.key} ${task.parent.title}`}>
           in {task.parent.title}
@@ -237,12 +253,10 @@ function Row({ task, today, onToggleDone }: { task: MyTask; today: string; onTog
         <ProjectIcon id={task.project.uuid} name={task.project.name} size={16} />
         <span className="truncate">{task.project.name}</span>
       </span>
-      <span className="flex w-4 flex-none justify-center">
+      <span className="flex w-4 flex-none justify-center @max-[700px]:hidden">
         <PriorityFlag priority={task.priority} />
       </span>
-      <span className="flex w-24 flex-none justify-end">
-        {task.dueDate && !task.done && <DueChip date={task.dueDate} today={today} />}
-      </span>
+      <span className="flex w-24 flex-none justify-end @max-[700px]:hidden">{due}</span>
     </SwipeRow>
   );
 }

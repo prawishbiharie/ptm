@@ -27,7 +27,7 @@ const newTaskSchema = z.object({
   sectionUuid: z.uuid().nullable().default(null),
 });
 
-export type CreateTaskResult = { ok: true; key: string } | { ok: false; error: string };
+export type CreateTaskResult = { ok: true; key: string; uuid: string } | { ok: false; error: string };
 
 /** Creates a task in a project the signed-in member can use. */
 export async function createTaskAction(input: z.input<typeof newTaskSchema>): Promise<CreateTaskResult> {
@@ -73,7 +73,7 @@ export async function createTaskAction(input: z.input<typeof newTaskSchema>): Pr
   // A label that was removed a moment ago is simply not attached; the task is made either way.
   if (labelUuids.length > 0 && found.workspace.role !== "guest") await setTaskLabels(found.workspace, found.project.id, task.uuid, labelUuids);
   revalidatePath("/", "layout");
-  return { ok: true, key: `${found.project.key}-${task.number}` };
+  return { ok: true, key: `${found.project.key}-${task.number}`, uuid: task.uuid };
 }
 
 /** Adds a subtask to a top-level task of a project the signed-in member can use. */
@@ -103,7 +103,7 @@ export async function createSubtaskAction(projectUuid: string, parentUuid: strin
 
   const task = await createTask(found.workspace, { projectId: found.project.id, title: parsed.data.title, parentTaskId: parent.id });
   revalidatePath("/", "layout");
-  return { ok: true, key: `${found.project.key}-${task.number}` };
+  return { ok: true, key: `${found.project.key}-${task.number}`, uuid: task.uuid };
 }
 
 /** The answer for a task that cannot be marked Done yet because subtasks are open and nobody confirmed. Refreshes the pages so the next try sees the real count. */
