@@ -1,36 +1,137 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PTM
 
-## Getting Started
+**Project & Task Management for teams.** The power of a structured project tracker with the simplicity of a personal to-do list: plan work in Workspaces, break it into projects and tasks, and keep everyone in sync in real time. Works as well for one person as for a team.
 
-First, run the development server:
+> **Status:** pre-release. The core product is built and running; see [Features](#features).
+
+## Features
+
+**Organise work**
+- **Workspaces** as the top-level unit. Solo use is simply a Workspace of one. Roles: Owner, Admin and Member.
+- **Projects** with **Sections**, readable task keys (`WEB-12`), favorites, archive and restore.
+- **Tasks** with rich-text descriptions, status, priority, assignee, due date, labels and one level of subtasks.
+- **Comments** with `@mentions`, and a full **activity history** for every task.
+
+**Move quickly**
+- **List**, **Board** (drag between columns, reorder cards) and **My Tasks** (Today, Upcoming, Overdue) views, with filtering, grouping and display options remembered per project.
+- **Quick-add** that understands `#project`, `+person`, `@label`, `/section`, priorities (`p1`–`p4`) and plain dates such as "tomorrow".
+- **Command palette** (`Ctrl/Cmd + K`) and keyboard shortcuts throughout.
+- **Real-time updates**: changes made by teammates appear without reloading.
+
+**Collaborate**
+- **Invitations** by link or email, role management, ownership transfer.
+- **Notifications** in an in-app inbox, plus optional email for mentions and assignments.
+- Email is sent through an SMTP server that a Workspace Owner or Admin configures in the app.
+
+**Built for every screen**
+- Responsive layouts for phone, tablet and desktop, with touch gestures (swipe to complete, long-press to drag) and a phone-first bottom bar.
+- Light and dark themes.
+
+**Run it yourself**
+- Email and password accounts with optional email verification and password reset.
+- **Sign-up control**: open, restricted to chosen email domains, or invitation only.
+- Trash with restore, Workspace deletion with a 30-day restore window, JSON and CSV **data export**, and database **backup** and **restore** scripts.
+- Terms of Use and Privacy Policy pages, branded error pages, JSON error logs and a health endpoint.
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Framework | [Next.js](https://nextjs.org) (App Router, React Server Components), React, TypeScript |
+| UI | [Tailwind CSS](https://tailwindcss.com), [Base UI](https://base-ui.com) primitives, [Tiptap](https://tiptap.dev) editor, [dnd-kit](https://dndkit.com) |
+| Data | PostgreSQL with [Drizzle ORM](https://orm.drizzle.team) and SQL migrations |
+| Auth | [Better Auth](https://www.better-auth.com) (email and password) |
+| Real-time | PostgreSQL `LISTEN`/`NOTIFY` streamed to browsers over Server-Sent Events |
+| Email | [Nodemailer](https://nodemailer.com) with per-Workspace SMTP settings |
+| Hosting | A single container (`Dockerfile`), suitable for Coolify or any Docker host |
+
+## Getting started
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org) 24 or newer and [pnpm](https://pnpm.io) (`npm i -g pnpm`)
+- [Docker](https://www.docker.com) for the local PostgreSQL database
+
+### Run it locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env.local     # then set BETTER_AUTH_SECRET (see below)
+pnpm db:up                     # start PostgreSQL in Docker
+pnpm db:migrate                # create the tables
+pnpm dev                       # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Generate the auth secret with `openssl rand -base64 32` and paste it into `.env.local`. Then open the app and create an account; signing up creates your first Workspace with a default project.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Start the development server |
+| `pnpm build` / `pnpm start` | Production build and server |
+| `pnpm lint` | Lint the code |
+| `pnpm exec tsc --noEmit` | Type-check (run after a build so Next's generated types exist) |
+| `pnpm db:up` / `pnpm db:down` | Start or stop the local database |
+| `pnpm db:generate` | Generate a migration after changing the schema |
+| `pnpm db:migrate` | Apply migrations |
+| `pnpm db:studio` | Browse the database |
+| `pnpm db:backup` | Back up the database (`pg_dump` custom format, newest 14 kept) |
+| `pnpm db:restore <file> [db name]` | Restore a backup into a **new** database |
+| `pnpm db:purge-deleted` | Permanently erase Workspaces deleted more than 30 days ago (`-- --dry-run` to preview) |
 
-## Learn More
+## Configuration
 
-To learn more about Next.js, take a look at the following resources:
+Settings are read from the environment (`.env.local` in development, the host's variables in production). `.env.example` lists them all.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | yes | PostgreSQL connection string. Use a direct connection, not a pooler (real-time updates rely on `LISTEN`). |
+| `BETTER_AUTH_URL` | yes | The public address of the app, for example `https://tasks.example.com` (must be `https` in production). |
+| `BETTER_AUTH_SECRET` | yes | At least 32 random characters. Never change it after launch; stored SMTP passwords are encrypted with a key derived from it. |
+| `SIGNUP_MODE` | no | `open` (default) lets anyone sign up; `invite` allows only invited email addresses. The first account on an empty installation is always allowed. |
+| `SIGNUP_ALLOWED_DOMAINS` | no | In `open` mode, comma-separated email domains that may sign up without an invitation. |
+| `LEGAL_OPERATOR_NAME` | no | Who runs this installation, shown on the Terms and Privacy pages. |
+| `LEGAL_CONTACT_EMAIL` | no | Contact address for privacy requests, shown on the same pages. |
+| `PTM_BACKUP_URL`, `BACKUP_KEEP`, `BACKUP_DIR` | no | Options for `pnpm db:backup`. |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Email is not configured through the environment: an Owner or Admin enters the SMTP server under **Workspace settings** and can send a test message from there.
 
-## Deploy on Vercel
+## Deployment
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+PTM ships as one container. The image applies database migrations on start, then runs the app, and refuses to start with a clear message if a required variable is missing or invalid.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+docker build -t ptm .
+docker run -p 3000:3000 \
+  -e DATABASE_URL=postgres://user:password@db-host:5432/ptm \
+  -e BETTER_AUTH_URL=https://tasks.example.com \
+  -e BETTER_AUTH_SECRET="$(openssl rand -base64 32)" \
+  ptm
+```
+
+- **Platform:** any Docker host works. On [Coolify](https://coolify.io), create the app with the **Dockerfile** build pack, add a separate PostgreSQL service, set the variables above and expose port `3000`.
+- **Instances:** run one. Rate limits are kept in memory and each process holds one `LISTEN` connection.
+- **Proxy:** it must pass Server-Sent Events through unbuffered (`/api/events`) for real-time updates.
+- **Health check:** `GET /api/health` returns `200` when the database answers and `503` when it does not.
+- **Logs:** unhandled errors are written as single JSON lines (`request_error`, with a digest that matches the reference shown on the error page).
+- **Backups:** schedule database backups at the platform level, and keep `BETTER_AUTH_SECRET` somewhere safe.
+- **Cleanup:** deleted Workspaces can be restored for 30 days. Schedule `node /migrate/purge-deleted-workspaces.mjs` daily in the container to erase older ones.
+
+## Project structure
+
+```
+src/
+  app/          Routes and layouts: signed-in app, auth pages, legal pages, API routes
+  features/     Screens and interactive UI, grouped by feature (tasks, projects, shell, ...)
+  components/   Shared UI primitives
+  server/       Data access and business logic, always scoped to a Workspace
+  lib/          Pure helpers shared by client and server
+scripts/        Backup, restore, migration, purge and container entrypoint scripts
+```
+
+## Security notes
+
+- Every database query is scoped to a Workspace, and permissions are checked on the server for each action.
+- Public identifiers are random UUIDs; internal numeric ids never leave the server.
+- Passwords are stored as one-way hashes, sessions can be reviewed and ended per device, and sign-in and sign-up attempts are rate limited.
