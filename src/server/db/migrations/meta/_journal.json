@@ -78,6 +78,13 @@
       "when": 1796768634443,
       "tag": "0010_realtime_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796775069491,
+      "tag": "0011_cute_bedlam",
+      "breakpoints": true
     }
   ]
 }

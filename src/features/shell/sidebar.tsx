@@ -7,12 +7,14 @@ import { countUnread, listNotifications } from "@/server/notifications/notificat
 import { listMyTaskDueCounts } from "@/server/tasks/my-tasks";
 import { getToday } from "@/server/time/today";
 import { listUserWorkspaces, type WorkspaceContext } from "@/server/workspaces/context";
+import { getOnboarding } from "@/server/onboarding/onboarding";
 import { countRecentlyDeleted } from "@/server/workspaces/delete-workspace";
 import { NotificationsBell } from "@/features/notifications/notifications-bell";
 import { NewProjectIconButton } from "@/features/projects/new-project";
 import { MyTasksCount } from "@/features/tasks/my-tasks-count";
 import { SearchButton } from "@/features/search/command-palette";
 import { AccountMenu } from "./account-menu";
+import { WelcomeChecklist } from "./welcome-checklist";
 import { NavLink } from "./nav-link";
 import { SidebarFrame } from "./drawer";
 import { CloseMenuButton } from "./sidebar-toggle";
@@ -26,13 +28,14 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser; workspace: WorkspaceContext; newTask: React.ReactNode }) {
   // The browser's own date takes over right after the first paint (see useToday).
   const serverToday = await getToday();
-  const [{ favorites, recent, total }, workspaces, dueCounts, notifications, unread, recentlyDeleted] = await Promise.all([
+  const [{ favorites, recent, total }, workspaces, dueCounts, notifications, unread, recentlyDeleted, onboarding] = await Promise.all([
     getSidebarProjects(workspace),
     listUserWorkspaces(user.id),
     listMyTaskDueCounts(workspace, serverToday),
     listNotifications(workspace),
     countUnread(workspace),
     countRecentlyDeleted(user.id),
+    getOnboarding(user, workspace),
   ]);
 
   return (
@@ -94,6 +97,8 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
           <NewProjectIconButton className="inline-flex size-7 flex-none items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg" />
         </div>
       </nav>
+
+      {onboarding && <WelcomeChecklist progress={onboarding} />}
 
       <div className="mt-2 border-t border-line pt-2">
         <AccountMenu user={{ uuid: user.uuid, name: user.name }} />

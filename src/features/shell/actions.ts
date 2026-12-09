@@ -9,6 +9,7 @@ import { rateLimit } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
 import { ACTIVE_WORKSPACE_COOKIE, listUserWorkspaces } from "@/server/workspaces/context";
 import { MAX_OWNED_WORKSPACES, countOwnedWorkspaces, createWorkspace } from "@/server/workspaces/create-workspace";
+import { dismissOnboarding } from "@/server/onboarding/onboarding";
 import { restoreWorkspace } from "@/server/workspaces/delete-workspace";
 
 /** Switches the active Workspace (only to one the user belongs to) and returns to the start page. */
@@ -77,4 +78,10 @@ export async function restoreWorkspaceAction(workspaceUuid: string): Promise<{ o
   });
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+/** Closes the welcome checklist for the signed-in person. */
+export async function dismissOnboardingAction() {
+  await dismissOnboarding(await requireUser());
+  revalidatePath("/", "layout");
 }
