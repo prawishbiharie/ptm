@@ -7,7 +7,7 @@ import { z } from "zod";
 import { peekEmailToken, type EmailTokenKind } from "@/lib/email-token";
 import { safeNext } from "@/lib/safe-next";
 import { auth } from "@/server/auth";
-import { rateLimit } from "@/server/auth/rate-limit";
+import { clientIp as clientKey, rateLimit } from "@/server/auth/rate-limit";
 import { checkSignUp, signUpRefusal } from "@/server/auth/signup-policy";
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema";
@@ -40,11 +40,6 @@ function fieldErrors(error: z.ZodError): FormState["fieldErrors"] {
     if (!(key in result)) result[key] = issue.message;
   }
   return result;
-}
-
-async function clientKey() {
-  const forwarded = (await headers()).get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || "local";
 }
 
 export async function signUpAction(_previous: FormState, formData: FormData): Promise<FormState> {
@@ -82,7 +77,14 @@ export async function signInAction(_previous: FormState, formData: FormData): Pr
   const parsed = signInSchema.safeParse({ ...raw, password: String(formData.get("password") ?? "") });
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values: raw };
 
-  if (!rateLimit(`signin:${await clientKey()}:${parsed.data.email}`, { max: 10, windowMs: 15 * 60 * 1000 })) {
+  // Three limits: one address trying one account, one address trying many accounts, and many addresses trying one account.
+  const ip = await clientKey();
+  const address = parsed.data.email.toLowerCase();
+  if (
+    !rateLimit(`signin:${ip}:${address}`, { max: 10, windowMs: 15 * 60 * 1000 }) ||
+    !rateLimit(`signin-ip:${ip}`, { max: 40, windowMs: 15 * 60 * 1000 }) ||
+    !rateLimit(`signin-email:${address}`, { max: 30, windowMs: 15 * 60 * 1000 })
+  ) {
     return { error: "Too many attempts. Try again in a few minutes.", values: raw };
   }
 

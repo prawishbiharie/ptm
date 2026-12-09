@@ -13,3 +13,14 @@ export function getLegalContact() {
   const email = process.env.LEGAL_CONTACT_EMAIL?.trim() || null;
   return { operator, email };
 }
+
+/**
+ * Where the "Send feedback" menu item goes: `FEEDBACK_URL` (a form, a board, a mailto: link) if the host set one,
+ * else a mail to `LEGAL_CONTACT_EMAIL`, else nothing (the item is hidden). Read per request, like the other settings.
+ */
+export function getFeedbackHref() {
+  const url = process.env.FEEDBACK_URL?.trim();
+  if (url && /^(https?:\/\/|mailto:)/i.test(url)) return url;
+  const { email } = getLegalContact();
+  return email ? `mailto:${email}?subject=${encodeURIComponent("PTM feedback")}` : null;
+}
