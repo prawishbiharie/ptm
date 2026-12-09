@@ -48,8 +48,6 @@ export const projects = pgTable(
     }),
     check("projects_key_format", sql`${t.key} ~ ${KEY_PATTERN}`),
     check("projects_name_length", sql`char_length(btrim(${t.name})) between 1 and 80`),
-    // Trigram index: the command palette searches names with ILIKE '%text%'.
-    index("projects_name_trgm_idx").using("gin", sql`${t.name} gin_trgm_ops`),
     check("projects_next_task_number_positive", sql`${t.nextTaskNumber} >= 1`),
   ],
 );
@@ -127,6 +125,7 @@ export const projectUserState = pgTable(
       columns: [t.projectId, t.workspaceId],
       foreignColumns: [projects.id, projects.workspaceId],
     }),
+    check("project_user_state_view_prefs_object", sql`jsonb_typeof(${t.viewPrefs}) = 'object'`),
     index("project_user_state_recent_idx").on(t.workspaceId, t.workspaceMemberId, t.lastVisitedAt),
   ],
 );

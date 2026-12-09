@@ -19,6 +19,8 @@ export const labels = pgTable(
     // Label names are unique per Workspace, ignoring case.
     uniqueIndex("labels_workspace_name_lower_unique").on(t.workspaceId, sql`lower(${t.name})`),
     unique("labels_id_workspace_unique").on(t.id, t.workspaceId),
+    // The tints the app offers (src/lib/labels.ts); add a value here with a new one.
+    check("labels_color_known", sql`${t.color} in ('accent', 'success', 'warning', 'danger', 'neutral')`),
     check("labels_name_length", sql`char_length(btrim(${t.name})) between 1 and 40`),
   ],
 );

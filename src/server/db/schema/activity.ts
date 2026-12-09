@@ -26,8 +26,6 @@ export const activityLog = pgTable(
       columns: [t.actorMemberId, t.workspaceId],
       foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
     }),
-    // The Workspace-wide feed: newest first for one Workspace.
-    index("activity_log_workspace_time_idx").on(t.workspaceId, t.createdAt.desc().nullsFirst(), t.id.desc().nullsFirst()),
     index("activity_log_entity_idx").on(t.workspaceId, t.entityType, t.entityId, t.createdAt),
   ],
 );

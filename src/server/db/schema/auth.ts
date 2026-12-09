@@ -1,4 +1,4 @@
-import { bigint, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { idColumn, timestamps } from "../columns";
 import { users } from "./users";
 
@@ -40,7 +40,11 @@ export const accounts = pgTable(
     scope: text(),
     ...timestamps,
   },
-  (t) => [index("accounts_user_idx").on(t.userId)],
+  (t) => [
+    index("accounts_user_idx").on(t.userId),
+    // One external identity (a Google or Microsoft account) links to one user.
+    uniqueIndex("accounts_provider_account_unique").on(t.providerId, t.accountId),
+  ],
 );
 
 export const verifications = pgTable(

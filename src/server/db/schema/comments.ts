@@ -1,4 +1,5 @@
-import { bigint, foreignKey, index, jsonb, pgTable, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { bigint, check, foreignKey, index, jsonb, pgTable, timestamp, unique } from "drizzle-orm/pg-core";
 import { idColumn, publicId, softDelete, timestamps } from "../columns";
 import { tasks } from "./tasks";
 import { workspaceIdColumn, workspaceMembers } from "./workspaces";
@@ -31,6 +32,9 @@ export const comments = pgTable(
       columns: [t.authorMemberId, t.workspaceId],
       foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
     }),
+    // Target for notifications, so a notification's comment is always on the notification's task.
+    unique("comments_id_task_unique").on(t.id, t.taskId),
+    check("comments_body_object", sql`jsonb_typeof(${t.body}) = 'object'`),
     index("comments_task_idx").on(t.workspaceId, t.taskId, t.createdAt),
   ],
 );
