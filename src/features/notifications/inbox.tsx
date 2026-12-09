@@ -11,6 +11,7 @@ import type { NotificationItem, NotificationPage } from "@/server/notifications/
 import { loadNotificationsAction, markNotificationUnreadAction, markNotificationsReadAction } from "./actions";
 import { NotificationContent, notificationHref } from "./notification-content";
 import { useUnreadCount } from "./unread";
+import { safe } from "@/lib/safe-action";
 
 type TabId = "all" | "unread";
 
@@ -44,8 +45,8 @@ export function Inbox({ workspaceUuid, initial }: { workspaceUuid: string; initi
   function toggle(item: NotificationItem) {
     setRead(item.uuid, !item.read);
     startTransition(async () => {
-      if (item.read) await markNotificationUnreadAction(workspaceUuid, item.uuid);
-      else await markNotificationsReadAction(workspaceUuid, item.uuid);
+      if (item.read) await safe(markNotificationUnreadAction)(workspaceUuid, item.uuid);
+      else await safe(markNotificationsReadAction)(workspaceUuid, item.uuid);
     });
   }
 
@@ -54,7 +55,9 @@ export function Inbox({ workspaceUuid, initial }: { workspaceUuid: string; initi
       const mark = (page: NotificationPage) => ({ ...page, items: page.items.map((i) => ({ ...i, read: true })) });
       return { all: mark(prev.all), unread: mark(prev.unread) };
     });
-    startTransition(() => markNotificationsReadAction(workspaceUuid));
+    startTransition(async () => {
+      await safe(markNotificationsReadAction)(workspaceUuid);
+    });
   }
 
   function openTab(next: TabId) {
@@ -62,9 +65,9 @@ export function Inbox({ workspaceUuid, initial }: { workspaceUuid: string; initi
     if (next !== "unread") return;
     setLoadingTab("unread");
     startTransition(async () => {
-      const page = await loadNotificationsAction(workspaceUuid, { unreadOnly: true });
-      setLists((prev) => ({ ...prev, unread: page }));
+      const page = await safe(loadNotificationsAction)(workspaceUuid, { unreadOnly: true });
       setLoadingTab(null);
+      if ("items" in page) setLists((prev) => ({ ...prev, unread: page }));
     });
   }
 
@@ -73,7 +76,8 @@ export function Inbox({ workspaceUuid, initial }: { workspaceUuid: string; initi
     if (!after) return;
     const which = tab;
     startTransition(async () => {
-      const page = await loadNotificationsAction(workspaceUuid, { unreadOnly: which === "unread", after });
+      const page = await safe(loadNotificationsAction)(workspaceUuid, { unreadOnly: which === "unread", after });
+      if (!("items" in page)) return;
       setLists((prev) => ({ ...prev, [which]: { items: [...prev[which].items, ...page.items], nextCursor: page.nextCursor } }));
     });
   }
@@ -114,7 +118,9 @@ export function Inbox({ workspaceUuid, initial }: { workspaceUuid: string; initi
                 onClick={() => {
                   if (!item.read) {
                     setRead(item.uuid, true);
-                    startTransition(() => markNotificationsReadAction(workspaceUuid, item.uuid));
+                    startTransition(async () => {
+                      await safe(markNotificationsReadAction)(workspaceUuid, item.uuid);
+                    });
                   }
                 }}
                 className="flex min-w-0 flex-1 gap-2.5 rounded-control px-3 py-2.5 outline-none focus-visible:bg-hover"

@@ -27,6 +27,7 @@ import { SubtasksSection } from "./subtasks-section";
 import { AssigneePicker, DuePicker, LabelPicker, PriorityPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
 import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
+import { safe } from "@/lib/safe-action";
 
 type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignee" | "labels" | "sectionUuid">>;
 
@@ -121,7 +122,7 @@ export function TaskPanel({
     setError(null);
     startTransition(async () => {
       applyPatch(patch);
-      const result = await updateTaskAction(projectUuid, task.uuid, send, confirmOpenSubtasks);
+      const result = await safe(updateTaskAction)(projectUuid, task.uuid, send, confirmOpenSubtasks);
       if (!result.ok) setError(result.error);
     });
   }
@@ -131,7 +132,7 @@ export function TaskPanel({
     setError(null);
     startTransition(async () => {
       applyPatch({ labels: next });
-      const result = await setTaskLabelsAction(projectUuid, task.uuid, next.map((l) => l.uuid));
+      const result = await safe(setTaskLabelsAction)(projectUuid, task.uuid, next.map((l) => l.uuid));
       if (!result.ok) setError(result.error);
     });
   }
@@ -141,14 +142,14 @@ export function TaskPanel({
     setError(null);
     startTransition(async () => {
       applyPatch({ sectionUuid });
-      const result = await setTaskSectionAction(projectUuid, task.uuid, sectionUuid);
+      const result = await safe(setTaskSectionAction)(projectUuid, task.uuid, sectionUuid);
       if (!result.ok) setError(result.error);
     });
   }
 
   async function makeLabel(name: string) {
     setError(null);
-    const result = await createLabelAction(projectUuid, name);
+    const result = await safe(createLabelAction)(projectUuid, name);
     if (!result.ok) {
       setError(result.error);
       return null;
@@ -178,19 +179,20 @@ export function TaskPanel({
     if (!target) return;
     startTransition(async () => {
       applySubtaskStatus({ uuid: subtask.uuid, statusUuid: target.uuid });
-      await setTaskDoneAction(projectUuid, subtask.uuid, done);
+      await safe(setTaskDoneAction)(projectUuid, subtask.uuid, done);
     });
   }
 
   /** Saves the description in the background (it is typed in place, so there is nothing to show at once). */
   async function saveDescription(next: RichText | null) {
-    const result = await updateTaskAction(projectUuid, task.uuid, { description: next });
+    const result = await safe(updateTaskAction)(projectUuid, task.uuid, { description: next });
     setError(result.ok ? null : result.error);
+    return result.ok;
   }
 
   function remove() {
     startDelete(async () => {
-      const result = await deleteTaskAction(projectUuid, task.uuid);
+      const result = await safe(deleteTaskAction)(projectUuid, task.uuid);
       if (!result.ok) {
         setError(result.error);
         setConfirmingDelete(false);
@@ -202,7 +204,7 @@ export function TaskPanel({
         message: parent ? "Subtask deleted" : "Task deleted",
         actionLabel: "Undo",
         onAction: async () => {
-          const restored = await restoreTaskAction(task.uuid);
+          const restored = await safe(restoreTaskAction)(task.uuid);
           return restored.ok ? null : restored.error;
         },
       });

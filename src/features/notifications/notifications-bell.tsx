@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { NotificationItem } from "@/server/notifications/notifications";
 import { markNotificationsReadAction } from "./actions";
 import { NotificationContent, notificationHref } from "./notification-content";
+import { safe } from "@/lib/safe-action";
 
 /**
  * The bell in the sidebar header: a count of unread notifications and, when opened, the newest
@@ -15,7 +16,9 @@ import { NotificationContent, notificationHref } from "./notification-content";
 export function NotificationsBell({ workspaceUuid, items, unread }: { workspaceUuid: string; items: NotificationItem[]; unread: number }) {
   const [open, setOpen] = useState(false);
   const [, startTransition] = useTransition();
-  const markRead = (uuid?: string) => startTransition(() => markNotificationsReadAction(workspaceUuid, uuid));
+  const markRead = (uuid?: string) => startTransition(async () => {
+      await safe(markNotificationsReadAction)(workspaceUuid, uuid);
+    });
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

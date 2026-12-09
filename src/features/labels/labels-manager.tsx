@@ -12,6 +12,7 @@ import { cn } from "@/lib/cn";
 import { MAX_LABEL_NAME_LENGTH, labelColors } from "@/lib/labels";
 import type { LabelWithUsage } from "@/server/labels/labels";
 import { addLabelAction, deleteLabelAction, updateLabelAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 const colorNames: Record<Tone, string> = { accent: "Blue", success: "Green", warning: "Amber", danger: "Red", neutral: "Gray" };
 
@@ -51,7 +52,7 @@ function AddLabel({ nextColor, canEdit }: { nextColor: Tone; canEdit: boolean })
 
   function submit() {
     startTransition(async () => {
-      const result = await addLabelAction(name, color);
+      const result = await safe(addLabelAction)(name, color);
       if (result.ok) {
         setName("");
         setColor(null);
@@ -106,7 +107,7 @@ function LabelRow({ label, canEdit }: { label: LabelWithUsage; canEdit: boolean 
 
   function save() {
     startTransition(async () => {
-      const result = await updateLabelAction(label.uuid, name, color);
+      const result = await safe(updateLabelAction)(label.uuid, name, color);
       if (result.ok) setEditing(false);
       else setError(result.error);
     });
@@ -114,7 +115,7 @@ function LabelRow({ label, canEdit }: { label: LabelWithUsage; canEdit: boolean 
 
   function remove() {
     startTransition(async () => {
-      await deleteLabelAction(label.uuid);
+      await safe(deleteLabelAction)(label.uuid);
       setConfirmingDelete(false);
     });
   }

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { timeAgo } from "@/lib/time-ago";
 import type { TrashedProject, TrashedTask } from "@/server/trash/trash";
 import { restoreProjectAction, restoreTaskAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 function Meta({ deletedBy, deletedAt }: { deletedBy: string | null; deletedAt: string }) {
   return (
@@ -106,7 +107,7 @@ export function TrashView({
               key={t.uuid}
               lead={t.key}
               title={t.title}
-              restore={() => restoreTaskAction(t.uuid)}
+              restore={() => safe(restoreTaskAction)(t.uuid)}
               details={
                 <>
                   <span>{t.project.name}</span>
@@ -130,7 +131,7 @@ export function TrashView({
               key={p.uuid}
               lead={p.key}
               title={p.name}
-              restore={() => restoreProjectAction(p.uuid)}
+              restore={() => safe(restoreProjectAction)(p.uuid)}
               details={<Meta deletedBy={p.deletedBy} deletedAt={p.deletedAt} />}
             />
           ))}

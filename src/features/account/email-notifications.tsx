@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setEmailNotificationsAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** One switch: email me when I am @mentioned or assigned a task. The inbox is unaffected. */
 export function EmailNotifications({ initial }: { initial: boolean }) {
@@ -14,7 +15,7 @@ export function EmailNotifications({ initial }: { initial: boolean }) {
     setOn(next);
     setError(null);
     startTransition(async () => {
-      const result = await setEmailNotificationsAction(next);
+      const result = await safe(setEmailNotificationsAction)(next);
       if (!result.ok) {
         setOn(previous);
         setError(result.error);

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { TextField } from "@/components/ui/input";
 import { deleteAccountAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** The "Delete account" section: explains what goes, and asks for the password. */
 export function DeleteAccount({ blockers, deletedWithYou }: { blockers: string[]; deletedWithYou: string[] }) {
@@ -18,7 +19,7 @@ export function DeleteAccount({ blockers, deletedWithYou }: { blockers: string[]
     setError(null);
     startTransition(async () => {
       // On success the action redirects to the sign-in page; only a failure comes back here.
-      const result = await deleteAccountAction(password);
+      const result = await safe(deleteAccountAction)(password);
       if (result && !result.ok) setError(result.error);
     });
   }

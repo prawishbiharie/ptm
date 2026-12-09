@@ -15,6 +15,7 @@ import { localToday } from "@/lib/dates";
 import { parseQuickAdd, type QuickAddLabel, type QuickAddPerson, type QuickAddProject, type QuickAddSection } from "@/lib/quick-add";
 import { priorityLabel } from "@/lib/task-fields";
 import { createTaskAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** Where a task opened from a Board column or a List section should land: that project, in that status and/or section. */
 export type QuickAddTarget = {
@@ -177,7 +178,7 @@ function QuickAddDialog({
     if (!parsed.title) return setMessage({ kind: "error", text: "Enter a task title." });
 
     startTransition(async () => {
-      const result = await createTaskAction({
+      const result = await safe(createTaskAction)({
         projectUuid: project.uuid,
         title: parsed.title,
         priority: parsed.priority ?? "none",

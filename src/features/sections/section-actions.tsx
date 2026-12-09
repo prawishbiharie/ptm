@@ -7,6 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { MAX_SECTION_NAME_LENGTH, type SectionSummary } from "@/lib/sections";
 import { deleteSectionAction, moveSectionAction, renameSectionAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** The "…" menu on a section's heading in the List: rename, move up or down, delete. */
 export function SectionActions({
@@ -28,13 +29,13 @@ export function SectionActions({
 
   function move(direction: "up" | "down") {
     startTransition(async () => {
-      await moveSectionAction(projectUuid, section.uuid, direction);
+      await safe(moveSectionAction)(projectUuid, section.uuid, direction);
     });
   }
 
   function rename() {
     startTransition(async () => {
-      const result = await renameSectionAction(projectUuid, section.uuid, name);
+      const result = await safe(renameSectionAction)(projectUuid, section.uuid, name);
       if (result.ok) setRenaming(false);
       else setError(result.error);
     });
@@ -42,7 +43,7 @@ export function SectionActions({
 
   function remove() {
     startTransition(async () => {
-      await deleteSectionAction(projectUuid, section.uuid);
+      await safe(deleteSectionAction)(projectUuid, section.uuid);
       setConfirmingDelete(false);
     });
   }

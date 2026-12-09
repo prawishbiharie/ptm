@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
+import { safeForm } from "@/lib/safe-action";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { forgotPasswordAction, type ResetFormState } from "../actions";
 
 export function ForgotPasswordForm() {
-  const [state, action, pending] = useActionState<ResetFormState, FormData>(forgotPasswordAction, {});
+  const [state, action, pending] = useActionState<ResetFormState, FormData>(safeForm(forgotPasswordAction), {});
 
   if (state.sent) {
     return (

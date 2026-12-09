@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { TextField } from "@/components/ui/input";
 import { changeEmailAction, sendVerificationAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** The sign-in address with its verified state, a way to send a verification link, and the change-address dialog. */
 export function EmailSection({ email, verified }: { email: string; verified: boolean }) {
@@ -16,7 +17,7 @@ export function EmailSection({ email, verified }: { email: string; verified: boo
   function sendLink() {
     setStatus(null);
     startTransition(async () => {
-      const result = await sendVerificationAction();
+      const result = await safe(sendVerificationAction)();
       setStatus(result.ok ? { kind: "ok", text: `We sent a link to ${email}. Open it to confirm.` } : { kind: "error", text: result.error });
     });
   }
@@ -70,7 +71,7 @@ function ChangeEmailForm({ verified, onDone }: { verified: boolean; onDone: () =
     event.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await changeEmailAction(newEmail, password);
+      const result = await safe(changeEmailAction)(newEmail, password);
       if (result.ok) setSent({ step: result.step, sentTo: result.sentTo });
       else setError(result.error);
     });

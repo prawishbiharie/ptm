@@ -6,6 +6,7 @@ import { TextField } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { smtpSecurityOptions, type EmailSettingsView, type SmtpSecurityValue } from "@/lib/email-settings";
 import { saveEmailSettingsAction, sendTestEmailAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 const defaultPort = (security: string) => smtpSecurityOptions.find((o) => o.value === security)?.port ?? 587;
 
@@ -46,7 +47,7 @@ export function EmailSettingsForm({ saved, myEmail }: { saved: EmailSettingsView
     event.preventDefault();
     touch();
     startTransition(async () => {
-      const result = await saveEmailSettingsAction({ host, port: Number(port), security, username, password, fromEmail, fromName, enabled });
+      const result = await safe(saveEmailSettingsAction)({ host, port: Number(port), security, username, password, fromEmail, fromName, enabled });
       if (result.ok) {
         setIsSaved(true);
         setHasPassword(username.trim() !== "" && (password !== "" || hasPassword));
@@ -61,7 +62,7 @@ export function EmailSettingsForm({ saved, myEmail }: { saved: EmailSettingsView
   function test() {
     touch();
     startTest(async () => {
-      const result = await sendTestEmailAction();
+      const result = await safe(sendTestEmailAction)();
       setStatus(result.ok ? { kind: "ok", text: `Test email sent to ${myEmail}. Check the inbox.` } : { kind: "error", text: result.error });
     });
   }

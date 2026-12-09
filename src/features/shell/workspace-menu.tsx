@@ -6,6 +6,7 @@ import { ArchiveRestore, Check, ChevronsUpDown, Plus, Settings, Tag, Trash2, Use
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { switchWorkspaceAction } from "./actions";
 import { CreateWorkspaceDialog } from "./create-workspace-dialog";
+import { safe } from "@/lib/safe-action";
 
 type WorkspaceOption = { uuid: string; name: string };
 
@@ -51,7 +52,7 @@ export function WorkspaceMenu({
         <MenuContent className="w-60">
           <MenuLabel>Switch Workspace</MenuLabel>
           {all.map((workspace) => (
-            <MenuItem key={workspace.uuid} onClick={() => switchWorkspaceAction(workspace.uuid)}>
+            <MenuItem key={workspace.uuid} onClick={() => safe(switchWorkspaceAction)(workspace.uuid)}>
               <WorkspaceTile name={workspace.name} size={20} />
               <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
               {workspace.uuid === current.uuid && <Check size={14} strokeWidth={2} className="text-accent" aria-hidden="true" />}

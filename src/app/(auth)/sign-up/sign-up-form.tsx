@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { safeForm } from "@/lib/safe-action";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
@@ -8,7 +9,7 @@ import { signUpAction, type FormState } from "../actions";
 
 /** `invitedEmail` is the address an invitation was sent to: it starts in the box so the person does not retype it. */
 export function SignUpForm({ next, invitedEmail }: { next?: string; invitedEmail?: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(signUpAction, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(safeForm(signUpAction), {});
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       {next && <input type="hidden" name="next" value={next} />}

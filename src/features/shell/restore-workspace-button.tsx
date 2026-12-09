@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { restoreWorkspaceAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** Restores one deleted Workspace and opens it. A failure (too many Workspaces, window over) is shown next to the button. */
 export function RestoreWorkspaceButton({ uuid, name }: { uuid: string; name: string }) {
@@ -16,7 +17,7 @@ export function RestoreWorkspaceButton({ uuid, name }: { uuid: string; name: str
         onClick={() => {
           setError(null);
           startTransition(async () => {
-            const result = await restoreWorkspaceAction(uuid);
+            const result = await safe(restoreWorkspaceAction)(uuid);
             if (result && !result.ok) setError(result.error);
           });
         }}

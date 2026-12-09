@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { MAX_WORKSPACE_NAME_LENGTH } from "@/lib/roles";
 import { renameWorkspaceAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** The Workspace name on the settings page: editable for Owners and Admins, plain text for everyone else. */
 export function WorkspaceNameForm({ name, canEdit }: { name: string; canEdit: boolean }) {
@@ -30,7 +31,7 @@ export function WorkspaceNameForm({ name, canEdit }: { name: string; canEdit: bo
     setError(undefined);
     setSaved(false);
     startTransition(async () => {
-      const result = await renameWorkspaceAction(value);
+      const result = await safe(renameWorkspaceAction)(value);
       if (result.ok) {
         setValue(result.name);
         setSaved(true);
