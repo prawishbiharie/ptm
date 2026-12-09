@@ -21,7 +21,7 @@ export const notifications = pgTable(
     actorMemberId: bigint({ mode: "number" }).notNull(),
     type: text().notNull(),
     taskId: bigint({ mode: "number" }).notNull(),
-    commentId: bigint({ mode: "number" }).references(() => comments.id),
+    commentId: bigint({ mode: "number" }),
     readAt: timestamp({ withTimezone: true }),
     emailedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -41,6 +41,12 @@ export const notifications = pgTable(
       name: "notifications_task_fk",
       columns: [t.taskId, t.workspaceId],
       foreignColumns: [tasks.id, tasks.workspaceId],
+    }),
+    // The comment (when there is one) belongs to the same task, and so to the same Workspace.
+    foreignKey({
+      name: "notifications_comment_fk",
+      columns: [t.commentId, t.taskId],
+      foreignColumns: [comments.id, comments.taskId],
     }),
     // One notice per person per comment, so editing a comment never notifies the same person twice.
     uniqueIndex("notifications_one_per_comment").on(t.commentId, t.recipientMemberId, t.type),

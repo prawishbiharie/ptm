@@ -87,6 +87,13 @@ export const tasks = pgTable(
       columns: [t.createdByMemberId, t.workspaceId],
       foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
     }),
+    // Subtasks have no section (it belongs to the top-level task's place in the list).
+    check("tasks_subtask_no_section", sql`${t.parentTaskId} is null or ${t.sectionId} is null`),
+    // A date-only due date is stored as UTC midnight (see the task model).
+    check("tasks_date_only_due_at_midnight", sql`${t.dueHasTime} or ${t.dueAt} is null or (${t.dueAt} at time zone 'UTC')::time = '00:00'`),
+    // NaN and infinity would break ordering; the comparison is false for both.
+    check("tasks_position_finite", sql`${t.position} < 'Infinity' and ${t.position} > '-Infinity'`),
+    check("tasks_description_object", sql`${t.description} is null or jsonb_typeof(${t.description}) = 'object'`),
     check("tasks_title_length", sql`char_length(btrim(${t.title})) between 1 and 500`),
     // Trigram index: the command palette searches titles with ILIKE '%text%'.
     index("tasks_title_trgm_idx").using("gin", sql`${t.title} gin_trgm_ops`),

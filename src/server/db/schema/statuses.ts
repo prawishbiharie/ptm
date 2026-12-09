@@ -31,6 +31,7 @@ export const statuses = pgTable(
     uniqueIndex("statuses_one_default").on(t.projectId).where(sql`${t.isDefault}`),
     // Two statuses of a project cannot share a name, whatever the capitals.
     uniqueIndex("statuses_project_name_lower_unique").on(t.projectId, sql`lower(${t.name})`),
+    check("statuses_position_finite", sql`${t.position} < 'Infinity' and ${t.position} > '-Infinity'`),
     check("statuses_name_length", sql`char_length(btrim(${t.name})) between 1 and 40`),
     index("statuses_project_idx").on(t.workspaceId, t.projectId, t.position),
   ],

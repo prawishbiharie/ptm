@@ -1,7 +1,10 @@
-// Erases for good every Workspace that was deleted more than N days ago (default 30, the time an Owner can still
-// restore it), with everything in it: projects, tasks, comments, members, invitations, history, email settings.
-// People's accounts are not touched. Safe to run as often as you like (daily is enough); runs in one transaction
-// per Workspace, so a failure leaves that Workspace whole.
+// Daily housekeeping, in two parts.
+// 1. Erases for good every Workspace that was deleted more than N days ago (default 30, the time an Owner can still
+//    restore it), with everything in it: projects, tasks, comments, members, invitations, history, email settings.
+//    People's accounts are not touched. Runs in one transaction per Workspace, so a failure leaves that Workspace whole.
+// 2. Removes rows that can never be used again: expired sign-in sessions, expired verification and reset tokens, and
+//    invitations that were accepted, revoked or expired more than 90 days ago.
+// Safe to run as often as you like (daily is enough).
 //
 //   DATABASE_URL=... node scripts/purge-deleted-workspaces.mjs [--days 30] [--dry-run]
 //   In the container:  node /migrate/purge-deleted-workspaces.mjs
@@ -56,6 +59,26 @@ async function deletionOrder(client) {
   return order;
 }
 
+/** Expired sessions and tokens, and long-finished invitations. Nothing the app can still use. */
+async function housekeeping(client) {
+  const statements = {
+    sessions: `delete from sessions where expires_at < now()`,
+    verifications: `delete from verifications where expires_at < now()`,
+    invitations: `delete from invitations
+      where coalesce(accepted_at, revoked_at, expires_at) < now() - interval '90 days'`,
+  };
+  const counts = {};
+  for (const [table, sql] of Object.entries(statements)) {
+    if (dryRun) {
+      const { rows } = await client.query(sql.replace(/^delete from/, "select count(*)::int as n from"));
+      counts[table] = rows[0].n;
+    } else {
+      counts[table] = (await client.query(sql)).rowCount;
+    }
+  }
+  log(dryRun ? "housekeeping_would_remove" : "housekeeping_done", { rows: counts });
+}
+
 const client = new pg.Client({ connectionString: url });
 let purged = 0;
 try {
@@ -92,6 +115,7 @@ try {
     }
     log(dryRun ? "purge_dry_run_done" : "purge_done", { days, found: due.length, purged });
   }
+  await housekeeping(client);
 } catch (error) {
   console.error(JSON.stringify({ level: "error", event: "purge_failed", message: error instanceof Error ? error.message : String(error) }));
   process.exitCode = 1;

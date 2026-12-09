@@ -25,6 +25,7 @@ export const sections = pgTable(
     unique("sections_id_project_unique").on(t.id, t.projectId),
     // Section names are unique per project, ignoring case.
     uniqueIndex("sections_project_name_lower_unique").on(t.projectId, sql`lower(${t.name})`),
+    check("sections_position_finite", sql`${t.position} < 'Infinity' and ${t.position} > '-Infinity'`),
     check("sections_name_length", sql`char_length(btrim(${t.name})) between 1 and 80`),
     index("sections_project_idx").on(t.workspaceId, t.projectId, t.position),
   ],
