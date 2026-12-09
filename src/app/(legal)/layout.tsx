@@ -7,7 +7,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
     <div className="flex min-h-dvh flex-1 flex-col bg-s0">
       <header className="border-b border-line">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-5">
-          <Link href="/" className="flex items-center gap-2.5 outline-none">
+          <Link href="/" className="flex items-center gap-2.5 rounded-lg">
             <BrandMark size={28} />
             <span className="text-base font-medium text-fg">PTM</span>
           </Link>

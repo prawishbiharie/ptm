@@ -41,7 +41,8 @@ export function WorkspaceMenu({
       <Menu>
         <MenuTrigger
           aria-label="Workspace menu"
-          className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-control px-2 text-left text-sm font-medium text-fg hover:bg-hover"
+          title={current.name}
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-control px-1.5 text-left text-sm font-medium text-fg hover:bg-hover"
         >
           <WorkspaceTile name={current.name} />
           <span className="min-w-0 flex-1 truncate">{current.name}</span>

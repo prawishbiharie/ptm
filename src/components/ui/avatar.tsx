@@ -73,7 +73,7 @@ export function AvatarStack({
   const shown = people.slice(0, max);
   const extra = people.length - shown.length;
   return (
-    <div className="flex items-center -space-x-1.5">
+    <div className="flex flex-none items-center -space-x-1.5 [&>*]:flex-none">
       {shown.map((person) => (
         <Avatar key={person.id} id={person.id} name={person.name} size={size} ring />
       ))}

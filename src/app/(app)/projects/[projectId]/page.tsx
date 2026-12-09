@@ -20,6 +20,15 @@ import { getTaskDescription, listProjectStatuses, listProjectSubtasks, listProje
 
 const openTask = (value: string | undefined) => z.uuid().safeParse(value).success;
 
+/** The tab title names the project. `findProjectForUser` is cached per request, so this adds no query. */
+export async function generateMetadata({ params }: { params: Promise<{ projectId: string }> }) {
+  const { projectId } = await params;
+  const parsed = z.uuid().safeParse(projectId);
+  if (!parsed.success) return { title: "PTM" };
+  const found = await findProjectForUser(await requireUser(), parsed.data);
+  return { title: found ? `${found.project.name} · PTM` : "PTM" };
+}
+
 export default async function ProjectPage({
   params,
   searchParams,

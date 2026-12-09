@@ -40,9 +40,9 @@ export function SidebarFrame({ children }: { children: React.ReactNode }) {
           const hit = (event.target as HTMLElement).closest("a, button");
           if (hit && !hit.hasAttribute("aria-haspopup")) setDrawerOpen(false);
         }}
-        className="flex flex-none flex-col overflow-hidden transition-[width,translate,visibility,box-shadow] duration-200 ease-out md:w-[232px] md:sidebar-closed:invisible md:sidebar-closed:w-0 max-md:invisible max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[300px] max-md:max-w-[85vw] max-md:-translate-x-full max-md:drawer-open:visible max-md:drawer-open:translate-x-0 max-md:drawer-open:shadow-xl max-md:drawer-open:shadow-black/20"
+        className="flex flex-none flex-col overflow-hidden transition-[width,translate,visibility,box-shadow] duration-200 ease-out md:w-[256px] md:sidebar-closed:invisible md:sidebar-closed:w-0 max-md:invisible max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[300px] max-md:max-w-[85vw] max-md:-translate-x-full max-md:drawer-open:visible max-md:drawer-open:translate-x-0 max-md:drawer-open:shadow-xl max-md:drawer-open:shadow-black/20"
       >
-        <div className="flex min-h-0 w-full flex-1 flex-col border-r border-line bg-s0 p-3 max-md:pt-[max(0.75rem,env(safe-area-inset-top))] max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] md:w-[232px]">
+        <div className="flex min-h-0 w-full flex-1 flex-col border-r border-line bg-s0 p-3 max-md:pt-[max(0.75rem,env(safe-area-inset-top))] max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] md:w-[256px]">
           {children}
         </div>
       </aside>

@@ -43,14 +43,21 @@ export function ProjectHeader({
   const people = members.map((m) => ({ id: m.id, name: m.name }));
   return (
     <header className="flex-none border-b border-line px-8 @max-[600px]:px-5">
-      <div className="flex items-center gap-3 pt-6">
+      <div className="flex items-center gap-3 pt-6 @max-[600px]:gap-2">
         <SidebarToggle className="-ml-2" />
         <ProjectIcon id={project.uuid} name={project.name} size={28} />
         <h1 className="min-w-0 truncate text-xl font-medium text-fg">{project.name}</h1>
         <FavoriteButton uuid={project.uuid} isFavorite={isFavorite} />
-        {overdueCount > 0 && <OverdueChip count={overdueCount} />}
-        <div className="ml-auto flex items-center gap-3">
-          <AvatarStack people={members} />
+        {/* On a narrow screen the chip moves to the row of tabs below, so the project name keeps its room. */}
+        {overdueCount > 0 && (
+          <span className="flex-none @max-[600px]:hidden">
+            <OverdueChip count={overdueCount} />
+          </span>
+        )}
+        <div className="ml-auto flex items-center gap-3 @max-[600px]:gap-1">
+          <span className="@max-[600px]:hidden">
+            <AvatarStack people={members} />
+          </span>
           {inviteRoles.length > 0 && <InviteButton roles={inviteRoles} iconOnly />}
           {canEditProject && (
             <Link
@@ -66,6 +73,11 @@ export function ProjectHeader({
       </div>
       <div className="mt-3 flex items-end justify-between gap-4">
         <ViewTabs projectUuid={project.uuid} view={view} />
+        {overdueCount > 0 && (
+          <span className="mb-2 hidden flex-none self-center @max-[600px]:inline-flex">
+            <OverdueChip count={overdueCount} />
+          </span>
+        )}
         <ViewControls view={view} people={people} statuses={statuses} labels={labels} sections={sections} />
       </div>
       <ActiveFilters people={people} statuses={statuses} labels={labels} sections={sections} />
