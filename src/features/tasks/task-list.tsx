@@ -29,6 +29,7 @@ import { setTaskSectionAction } from "@/features/sections/actions";
 import { SectionActions } from "@/features/sections/section-actions";
 import { useViewPrefs } from "@/features/projects/view-prefs";
 import type { StatusSummary, TaskRow as Task } from "@/server/tasks/queries";
+import { useToast } from "@/features/shell/toast";
 import { moveTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
 import { dragY, middleOf } from "./drag-utils";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
@@ -117,6 +118,7 @@ export function TaskList({
   // Tasks whose subtasks were flipped by hand; "Expand subtasks" in Display sets the starting point.
   const [flipped, setFlipped] = useState<Set<string>>(() => new Set());
   const [prompt, setPrompt] = useState<Task | null>(null);
+  const showToast = useToast();
   // A drop into a Done status that waits for the answer about open subtasks.
   const [pendingMove, setPendingMove] = useState<{ task: Task; target: Drop } | null>(null);
   const [dragError, setDragError] = useState<string | null>(null);
@@ -299,6 +301,17 @@ export function TaskList({
       const result = await setTaskDoneAction(projectUuid, task.uuid, done, confirmed);
       // The page was out of date and the task has open subtasks after all: ask now.
       if (!result.ok && result.openSubtasks) setPrompt({ ...task, subtaskOpen: result.openSubtasks });
+      // Completing offers to take it back, to the status it came from (not just the default one).
+      if (result.ok && done) {
+        showToast({
+          message: `Completed “${task.title}”`,
+          actionLabel: "Undo",
+          onAction: async () => {
+            const undone = await updateTaskAction(projectUuid, task.uuid, { statusUuid: task.statusUuid });
+            return undone.ok ? null : undone.error;
+          },
+        });
+      }
     });
   }
 

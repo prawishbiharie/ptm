@@ -13,6 +13,7 @@ import { KeyboardPanReset } from "./keyboard-pan-reset";
 import { Sidebar } from "./sidebar";
 import { ShellRefresher } from "./shell-refresher";
 import { ShellShortcuts } from "./sidebar-toggle";
+import { ToastProvider } from "./toast";
 import { TimeZoneSync } from "./time-zone-sync";
 
 /**
@@ -51,6 +52,7 @@ export async function AppShell({
       <NewProjectProvider workspaceUuid={workspace.uuid} takenKeys={projects.map((p) => p.key)}>
         <CommandPaletteProvider recentProjects={recentProjects}>
           <UnreadProvider count={unread}>
+            <ToastProvider>
             <div className="flex h-dvh w-screen flex-col overflow-hidden bg-s1 text-fg">
               <div className="flex min-h-0 flex-1">
                 <Sidebar user={user} workspace={workspace} newTask={<NewTaskButton />} />
@@ -62,6 +64,7 @@ export async function AppShell({
               <ShellRefresher workspaceUuid={workspace.uuid} />
               <TimeZoneSync />
             </div>
+            </ToastProvider>
           </UnreadProvider>
         </CommandPaletteProvider>
       </NewProjectProvider>
