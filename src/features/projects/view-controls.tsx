@@ -27,7 +27,7 @@ export type ControlStatus = { uuid: string; name: string; category: StatusCatego
 export type ControlPerson = { id: string; name: string };
 
 const triggerClass =
-  "inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] text-fg-2 outline-none transition-colors hover:bg-hover hover:text-fg data-[popup-open]:bg-hover data-[popup-open]:text-fg";
+  "inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] text-fg-2 transition-colors hover:bg-hover hover:text-fg data-[popup-open]:bg-hover data-[popup-open]:text-fg";
 
 /** The List and Board tabs. Choosing one also remembers it for this member and project. */
 export function ViewTabs({ projectUuid, view }: { projectUuid: string; view: View }) {
@@ -311,7 +311,7 @@ export function OverdueChip({ count }: { count: number }) {
       title={active ? "Showing overdue tasks" : "Show only overdue tasks"}
       onClick={() => update(active ? { due: [] } : { due: ["overdue"] })}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full bg-danger-tint px-2.5 py-0.5 text-xs text-danger-text hover:opacity-80",
+        "inline-flex flex-none items-center gap-1 whitespace-nowrap rounded-full bg-danger-tint px-2.5 py-0.5 text-xs text-danger-text hover:opacity-80",
         active && "ring-1 ring-danger/50",
       )}
     >

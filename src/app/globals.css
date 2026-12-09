@@ -34,7 +34,7 @@
      The solid warning/danger colors are for icons (3:1); use the -text variants for text. */
   --success: light-dark(#2f9e6a, #4cc38a);
   --success-tint: light-dark(rgba(47, 158, 106, 0.12), rgba(76, 195, 138, 0.18));
-  --success-text: light-dark(#1f7a50, #6fd6a4);
+  --success-text: light-dark(#1c7049, #6fd6a4);
   --warning: light-dark(#bd7506, #f0aa3c);
   --warning-tint: light-dark(rgba(214, 140, 20, 0.14), rgba(240, 170, 60, 0.19));
   --warning-text: light-dark(#8a5208, #f0b85a);

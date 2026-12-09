@@ -27,7 +27,7 @@ export function NoticeScreen({
   return (
     <main className="flex min-h-dvh flex-1 items-center justify-center bg-s0 px-4 py-12">
       <div className="w-full max-w-sm">
-        <Link href="/" className="mb-6 flex items-center justify-center gap-2.5 outline-none">
+        <Link href="/" className="mb-6 flex items-center justify-center gap-2.5 rounded-lg">
           <BrandMark size={32} />
           <span className="text-lg font-medium text-fg">PTM</span>
         </Link>

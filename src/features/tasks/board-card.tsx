@@ -39,7 +39,7 @@ export function BoardCard({
       </p>
       <LabelChips labels={task.labels} max={3} className="mt-2 flex-wrap" />
       <div className="mt-3 flex items-center gap-2">
-        <span className="font-mono text-xs text-fg-3">{task.key}</span>
+        <span className="flex-none whitespace-nowrap font-mono text-xs text-fg-3">{task.key}</span>
         <PriorityFlag priority={task.priority} />
         {task.subtaskTotal > 0 && (
           <span
