@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DeleteWorkspaceSection } from "@/features/settings/delete-workspace-section";
 import { EmailSettingsForm } from "@/features/settings/email-settings-form";
 import { ExportSection } from "@/features/settings/export-section";
 import { WorkspaceActivity } from "@/features/settings/workspace-activity";
@@ -63,6 +64,8 @@ export default async function Settings() {
         {canEdit && <ExportSection />}
 
         {activity && <WorkspaceActivity activity={activity} />}
+
+        {workspace.role === "owner" && <DeleteWorkspaceSection name={workspace.name} memberCount={overview.memberCount} />}
       </div>
     </>
   );

@@ -7,6 +7,7 @@ import { countUnread, listNotifications } from "@/server/notifications/notificat
 import { listMyTaskDueCounts } from "@/server/tasks/my-tasks";
 import { getToday } from "@/server/time/today";
 import { listUserWorkspaces, type WorkspaceContext } from "@/server/workspaces/context";
+import { countRecentlyDeleted } from "@/server/workspaces/delete-workspace";
 import { NotificationsBell } from "@/features/notifications/notifications-bell";
 import { NewProjectIconButton } from "@/features/projects/new-project";
 import { MyTasksCount } from "@/features/tasks/my-tasks-count";
@@ -25,12 +26,13 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
 export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser; workspace: WorkspaceContext; newTask: React.ReactNode }) {
   // The browser's own date takes over right after the first paint (see useToday).
   const serverToday = await getToday();
-  const [{ favorites, recent, total }, workspaces, dueCounts, notifications, unread] = await Promise.all([
+  const [{ favorites, recent, total }, workspaces, dueCounts, notifications, unread, recentlyDeleted] = await Promise.all([
     getSidebarProjects(workspace),
     listUserWorkspaces(user.id),
     listMyTaskDueCounts(workspace, serverToday),
     listNotifications(workspace),
     countUnread(workspace),
+    countRecentlyDeleted(user.id),
   ]);
 
   return (
@@ -40,6 +42,7 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
           current={{ uuid: workspace.uuid, name: workspace.name }}
           all={workspaces.map((w) => ({ uuid: w.uuid, name: w.name }))}
           canEdit={canEditWorkspace(workspace.role)}
+          recentlyDeleted={recentlyDeleted}
         />
         <span className="max-md:hidden">
           <SearchButton />

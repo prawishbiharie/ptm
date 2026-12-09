@@ -9,6 +9,7 @@ import { rateLimit } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
 import { ACTIVE_WORKSPACE_COOKIE, listUserWorkspaces } from "@/server/workspaces/context";
 import { MAX_OWNED_WORKSPACES, countOwnedWorkspaces, createWorkspace } from "@/server/workspaces/create-workspace";
+import { restoreWorkspace } from "@/server/workspaces/delete-workspace";
 
 /** Switches the active Workspace (only to one the user belongs to) and returns to the start page. */
 export async function switchWorkspaceAction(workspaceUuid: string) {
@@ -55,6 +56,25 @@ export async function createWorkspaceAction(name: string): Promise<{ ok: false; 
     maxAge: 60 * 60 * 24 * 365,
   });
   // The sidebar, the Workspace list and every page now belong to the new Workspace.
+  revalidatePath("/", "layout");
+  redirect("/");
+}
+
+/** Restores a Workspace the person owned and deleted within the last 30 days, makes it the active one and opens it. */
+export async function restoreWorkspaceAction(workspaceUuid: string): Promise<{ ok: false; error: string }> {
+  const user = await requireUser();
+  if (!rateLimit(`restore-workspace:${user.id}`, { max: 10, windowMs: 60 * 60 * 1000 })) {
+    return { ok: false, error: "Too many attempts. Try again in a while." };
+  }
+  const result = await restoreWorkspace(user, String(workspaceUuid ?? "").slice(0, 64));
+  if (!result.ok) return result;
+  (await cookies()).set(ACTIVE_WORKSPACE_COOKIE, result.workspaceUuid, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
   revalidatePath("/", "layout");
   redirect("/");
 }

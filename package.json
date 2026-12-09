@@ -13,7 +13,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "db:backup": "bash scripts/db-backup.sh",
-    "db:restore": "bash scripts/db-restore.sh"
+    "db:restore": "bash scripts/db-restore.sh",
+    "db:purge-deleted": "node --env-file=.env.local scripts/purge-deleted-workspaces.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

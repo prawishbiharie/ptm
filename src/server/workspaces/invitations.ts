@@ -148,7 +148,7 @@ export async function previewInvitation(token: string): Promise<InvitationPrevie
       revokedAt: invitations.revokedAt,
     })
     .from(invitations)
-    .innerJoin(workspaces, eq(workspaces.id, invitations.workspaceId))
+    .innerJoin(workspaces, and(eq(workspaces.id, invitations.workspaceId), isNull(workspaces.deletedAt)))
     .innerJoin(workspaceMembers, and(eq(workspaceMembers.id, invitations.invitedByMemberId), eq(workspaceMembers.workspaceId, invitations.workspaceId)))
     .innerJoin(users, eq(users.id, workspaceMembers.userId))
     .where(eq(invitations.tokenHash, hashToken(token)));
@@ -178,9 +178,9 @@ export async function acceptInvitation(user: CurrentUser, token: string): Promis
         revokedAt: invitations.revokedAt,
       })
       .from(invitations)
-      .innerJoin(workspaces, eq(workspaces.id, invitations.workspaceId))
+      .innerJoin(workspaces, and(eq(workspaces.id, invitations.workspaceId), isNull(workspaces.deletedAt)))
       .where(eq(invitations.tokenHash, hashToken(token)))
-      .for("update");
+      .for("update", { of: invitations });
     if (!invite || invite.acceptedAt || invite.revokedAt || invite.expiresAt <= new Date()) {
       return { ok: false, error: "This invitation is no longer valid." } as const;
     }
