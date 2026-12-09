@@ -1,4 +1,5 @@
-import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { idColumn } from "../columns";
 import { workspaceIdColumn } from "./workspaces";
 
@@ -8,7 +9,9 @@ import { workspaceIdColumn } from "./workspaces";
  * server: the settings page only learns whether one is saved. `security` is `none`, `starttls` or `tls`.
  * `enabled` switches sending off without losing the settings.
  */
-export const workspaceEmailSettings = pgTable("workspace_email_settings", {
+export const workspaceEmailSettings = pgTable(
+  "workspace_email_settings",
+  {
   ...idColumn,
   workspaceId: workspaceIdColumn().unique(),
   host: text().notNull(),
@@ -21,4 +24,9 @@ export const workspaceEmailSettings = pgTable("workspace_email_settings", {
   enabled: boolean().notNull().default(true),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+},
+  (t) => [
+    check("workspace_email_settings_security_known", sql`${t.security} in ('none', 'starttls', 'tls')`),
+    check("workspace_email_settings_port_range", sql`${t.port} between 1 and 65535`),
+  ],
+);

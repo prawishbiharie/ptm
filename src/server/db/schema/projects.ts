@@ -47,6 +47,9 @@ export const projects = pgTable(
       foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
     }),
     check("projects_key_format", sql`${t.key} ~ ${KEY_PATTERN}`),
+    check("projects_name_length", sql`char_length(btrim(${t.name})) between 1 and 80`),
+    // Trigram index: the command palette searches names with ILIKE '%text%'.
+    index("projects_name_trgm_idx").using("gin", sql`${t.name} gin_trgm_ops`),
     check("projects_next_task_number_positive", sql`${t.nextTaskNumber} >= 1`),
   ],
 );

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, foreignKey, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, check, foreignKey, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { idColumn, publicId } from "../columns";
 import { workspaceRoleEnum } from "./enums";
 import { workspaceIdColumn, workspaceMembers } from "./workspaces";
@@ -34,6 +34,9 @@ export const invitations = pgTable(
     uniqueIndex("invitations_one_pending_per_email")
       .on(t.workspaceId, t.email)
       .where(sql`${t.acceptedAt} is null and ${t.revokedAt} is null`),
+    check("invitations_role_invitable", sql`${t.role} in ('admin', 'member')`),
+    // Sign-up looks for a pending invitation by address alone.
+    index("invitations_email_idx").on(t.email),
     index("invitations_workspace_idx").on(t.workspaceId, t.createdAt),
   ],
 );

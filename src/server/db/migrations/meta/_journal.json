@@ -85,6 +85,13 @@
       "when": 1796775069491,
       "tag": "0011_cute_bedlam",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796782507309,
+      "tag": "0012_data_model_hardening",
+      "breakpoints": true
     }
   ]
 }
