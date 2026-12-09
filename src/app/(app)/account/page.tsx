@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { EmailSection } from "@/features/account/email-section";
 import { EmailNotifications } from "@/features/account/email-notifications";
 import { DeleteAccount } from "@/features/account/delete-account";
@@ -53,6 +54,15 @@ export default async function AccountSettings() {
       </section>
 
       <DeleteAccount blockers={blockers.map((b) => b.workspace)} deletedWithYou={deletedWithYou} />
+
+      <p className="mt-8 flex max-w-xl gap-4 border-t border-line pt-5 text-[13px] text-fg-3">
+        <Link href="/terms" className="hover:text-fg hover:underline">
+          Terms of Use
+        </Link>
+        <Link href="/privacy" className="hover:text-fg hover:underline">
+          Privacy Policy
+        </Link>
+      </p>
     </div>
   );
 }
