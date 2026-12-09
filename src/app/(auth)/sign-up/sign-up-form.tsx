@@ -31,6 +31,17 @@ export function SignUpForm({ next, invitedEmail }: { next?: string; invitedEmail
       <Button type="submit" variant="primary" size="lg" disabled={pending} className="mt-1 w-full">
         {pending ? "Creating account…" : "Create account"}
       </Button>
+      <p className="-mt-1 text-center text-xs text-fg-3">
+        By creating an account you agree to the{" "}
+        <Link href="/terms" target="_blank" className="underline hover:text-fg">
+          Terms
+        </Link>{" "}
+        and the{" "}
+        <Link href="/privacy" target="_blank" className="underline hover:text-fg">
+          Privacy Policy
+        </Link>
+        .
+      </p>
       <p className="text-center text-[13px] text-fg-2">
         Already have an account?{" "}
         <Link href={next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"} className="font-medium text-accent-text hover:underline">
