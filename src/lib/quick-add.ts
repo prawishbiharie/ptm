@@ -196,6 +196,7 @@ function readDate(w: string[], at: number, today: string): DateRead | null {
 
   if (word === "today" || word === "tonight" || word === "eod") return hit(today, 1);
   if (word === "tomorrow" || word === "tmrw" || word === "tmr" || word === "tomorow") return hit(addDays(today, 1), 1);
+  if (word === "yesterday") return hit(addDays(today, -1), 1);
   if (word === "day" && w[at + 1] === "after" && w[at + 2] === "tomorrow") return hit(addDays(today, 2), 3);
 
   if (word === "weekend") return hit(weekdayOf(today) === 0 ? today : upcomingWeekday(today, 6), 1);
@@ -381,4 +382,20 @@ export function parseQuickAdd(
   // A date taken out of "Review report, Friday." leaves a dangling comma behind.
   result.title = kept.join(" ").replace(/[\s,;:]+$/, "");
   return result;
+}
+
+/**
+ * Reads a whole text as one date ("fri", "in 2 weeks", "Dec 10", "2026-12-10"), the way quick-add reads dates, or
+ * null when the text is not exactly a date. Used where a date is typed on its own (the due date picker).
+ */
+export function parseDateText(text: string, today: string): string | null {
+  const words = text
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((t) => t.toLowerCase().replace(/[.,;:!?)\]]+$/, ""));
+  if (words.length === 0) return null;
+  const lead = words[0] === "on" || words[0] === "by" || words[0] === "due" || words[0] === "until" ? 1 : 0;
+  const read = readDate(words, lead, today);
+  return read && lead + read.used === words.length ? read.date : null;
 }

@@ -2,15 +2,17 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckSquare, Folder, Inbox, Plus, Search, Trash2 } from "lucide-react";
+import { CheckSquare, Folder, FolderPlus, Inbox, Plus, Search, Tag, Trash2, UserCog, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { ProjectIcon } from "@/components/ui/project-icon";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { cn } from "@/lib/cn";
+import { useModKey } from "@/lib/use-mod-key";
 import type { SearchResults } from "@/server/search/search";
 import { useQuickAdd } from "@/features/tasks/quick-add";
+import { useNewProject } from "@/features/projects/new-project";
 import { searchAction } from "./actions";
 
 const PaletteContext = createContext<{ open: () => void } | null>(null);
@@ -72,8 +74,9 @@ export function CommandPaletteProvider({ recentProjects, children }: { recentPro
 /** The search icon button for the sidebar header and the collapsed page headers. */
 export function SearchButton() {
   const { open } = useCommandPalette();
+  const modKey = useModKey();
   return (
-    <IconButton label="Search (Ctrl K)" onClick={open}>
+    <IconButton label={`Search (${modKey} K)`} onClick={open}>
       <Search size={17} strokeWidth={1.75} />
     </IconButton>
   );
@@ -94,6 +97,7 @@ const SEARCH_DELAY_MS = 120;
 function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; close: () => void }) {
   const router = useRouter();
   const quickAdd = useQuickAdd();
+  const newProject = useNewProject();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   // What the server last answered, and for which text. It can lag a keystroke behind the box.
@@ -150,6 +154,22 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       { id: "action-projects", group: "Actions", label: "Browse all projects", icon: <Folder size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/projects") },
       { id: "action-trash", group: "Actions", label: "Go to Trash", icon: <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/trash") },
     ];
+    // Found by typing only, so the list shown on opening stays short.
+    const moreActions: Entry[] = [
+      {
+        id: "action-new-project",
+        group: "Actions",
+        label: "Create project",
+        icon: <FolderPlus size={16} strokeWidth={1.75} aria-hidden="true" />,
+        run: () => {
+          close();
+          newProject.open();
+        },
+      },
+      { id: "action-members", group: "Actions", label: "Go to Members", icon: <Users size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/members") },
+      { id: "action-labels", group: "Actions", label: "Go to Labels", icon: <Tag size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/labels") },
+      { id: "action-account", group: "Actions", label: "Account settings", icon: <UserCog size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/account") },
+    ];
     const projectEntry = (p: RecentProject, group: string): Entry => ({
       id: `project-${p.uuid}`,
       group,
@@ -176,7 +196,7 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       run: openTask(t.project.uuid, t.uuid),
     }));
     const projectEntries = (results?.projects ?? []).map((p) => projectEntry(p, "Projects"));
-    const matchingActions = actions.filter((a) => a.label.toLowerCase().includes(text.toLowerCase()));
+    const matchingActions = [...actions, ...moreActions].filter((a) => a.label.toLowerCase().includes(text.toLowerCase()));
     const list = [...taskEntries, ...projectEntries, ...matchingActions];
 
     // Only claim there is nothing once the server has answered for exactly this text.
@@ -196,7 +216,7 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       ];
     }
     return list;
-  }, [text, found, recentProjects, close, router, quickAdd]);
+  }, [text, found, recentProjects, close, router, quickAdd, newProject]);
 
   const nothingFound = !!text && found?.text === text && entries.length === 1 && entries[0].id === "action-create-from-text";
   const active = Math.min(activeIndex, Math.max(entries.length - 1, 0));

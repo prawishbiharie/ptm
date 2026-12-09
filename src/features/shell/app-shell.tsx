@@ -44,6 +44,7 @@ export async function AppShell({
   const recentProjects = [...sidebarProjects.favorites, ...sidebarProjects.recent].slice(0, 5);
 
   return (
+    <ToastProvider>
     <QuickAddProvider
       projects={projects}
       people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
@@ -54,7 +55,6 @@ export async function AppShell({
       <NewProjectProvider workspaceUuid={workspace.uuid} takenKeys={projects.map((p) => p.key)}>
         <CommandPaletteProvider recentProjects={recentProjects}>
           <UnreadProvider count={unread}>
-            <ToastProvider>
             <ShortcutsProvider>
             <div className="flex h-dvh w-screen flex-col overflow-hidden bg-s1 text-fg">
               <div className="flex min-h-0 flex-1">
@@ -68,10 +68,10 @@ export async function AppShell({
               <TimeZoneSync />
             </div>
             </ShortcutsProvider>
-            </ToastProvider>
           </UnreadProvider>
         </CommandPaletteProvider>
       </NewProjectProvider>
     </QuickAddProvider>
+    </ToastProvider>
   );
 }

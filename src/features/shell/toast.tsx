@@ -78,9 +78,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [toast, paused, busy, problem, dismiss]);
 
-  // Ctrl/Cmd+Z takes back the latest action while nothing is being typed.
+  // Ctrl/Cmd+Z takes back the latest action while nothing is being typed (only an Undo; never Open or Reload).
   useEffect(() => {
-    if (!toast?.onAction) return;
+    if (!toast?.onAction || toast.actionLabel !== "Undo") return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key.toLowerCase() !== "z" || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
       if (isTyping(event.target)) return;

@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, useTransition } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useToast } from "@/features/shell/toast";
+import { useModKey } from "@/lib/use-mod-key";
 import { Calendar, Plus, User } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { LabelChip } from "@/components/ui/label-chip";
@@ -65,7 +67,10 @@ export function QuickAddProvider({
   children: React.ReactNode;
 }) {
   // The project on screen (`/projects/<uuid>`), if any.
-  const defaultProjectUuid = /^\/projects\/([0-9a-f-]{36})$/i.exec(usePathname())?.[1] ?? null;
+  const pathname = usePathname();
+  const defaultProjectUuid = /^\/projects\/([0-9a-f-]{36})$/i.exec(pathname)?.[1] ?? null;
+  // A task added from My Tasks is meant for yourself; unassigned, it would not show up there.
+  const assignToMe = pathname === "/my-tasks";
   const [isOpen, setIsOpen] = useState(false);
   const [today, setToday] = useState("");
   const [target, setTarget] = useState<QuickAddTarget | null>(null);
@@ -112,10 +117,22 @@ export function QuickAddProvider({
         labels={labels}
         sections={sections}
         defaultProjectUuid={defaultProjectUuid}
+        assignToMe={assignToMe}
         today={today}
         target={target}
       />
     </QuickAddContext.Provider>
+  );
+}
+
+/** "Add a task" for an empty project: opens quick-add aimed at that project. */
+export function AddTaskButton({ projectUuid }: { projectUuid: string }) {
+  const { open } = useQuickAdd();
+  return (
+    <Button variant="secondary" onClick={() => open({ target: { projectUuid } })}>
+      <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+      Add a task
+    </Button>
   );
 }
 
@@ -141,6 +158,7 @@ function QuickAddDialog({
   labels,
   sections,
   defaultProjectUuid,
+  assignToMe,
   today,
   target,
 }: {
@@ -153,9 +171,13 @@ function QuickAddDialog({
   labels: QuickAddLabel[];
   sections: QuickAddSection[];
   defaultProjectUuid: string | null;
+  assignToMe: boolean;
   today: string;
   target: QuickAddTarget | null;
 }) {
+  const router = useRouter();
+  const showToast = useToast();
+  const modKey = useModKey();
   const [text, setText] = useState(initialText);
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -166,6 +188,7 @@ function QuickAddDialog({
     [text, projects, people, meUuid, labels, sections, fallback?.uuid, today],
   );
   const project = parsed.project ?? fallback;
+  const assignee = parsed.assignee ?? (assignToMe ? (people.find((p) => p.uuid === meUuid) ?? null) : null);
   // A column's status or a section's name only applies while the task still goes to that project (`#other` overrides it).
   const sameProject = target && project?.uuid === target.projectUuid ? target : null;
   const status = sameProject?.statusUuid ? { uuid: sameProject.statusUuid, name: sameProject.statusName ?? "" } : null;
@@ -183,13 +206,18 @@ function QuickAddDialog({
         title: parsed.title,
         priority: parsed.priority ?? "none",
         dueDate: parsed.dueDate,
-        assigneeUuid: parsed.assignee?.uuid ?? null,
+        assigneeUuid: assignee?.uuid ?? null,
         labelUuids: parsed.labels.map((l) => l.uuid),
         statusUuid: status?.uuid ?? null,
         sectionUuid: section?.uuid ?? null,
       });
       if (!result.ok) return setMessage({ kind: "error", text: result.error });
       setText("");
+      // Off the project's own page the new task is out of sight, so say where it went and offer to open it.
+      if (project.uuid !== defaultProjectUuid) {
+        const href = `/projects/${project.uuid}?task=${result.uuid}`;
+        showToast({ message: `Created ${result.key} in ${project.name}`, actionLabel: "Open", onAction: () => router.push(href) });
+      }
       if (keepOpen) setMessage({ kind: "success", text: `Created ${result.key}` });
       else {
         setMessage(null);
@@ -252,16 +280,16 @@ function QuickAddDialog({
                 </Chip>
               )}
               {parsed.dueDate && <DueChip date={parsed.dueDate} today={today} className="h-7 px-2 text-[13px]" />}
-              {parsed.assignee && (
+              {assignee && (
                 <Chip>
-                  <Avatar name={parsed.assignee.name} id={parsed.assignee.uuid} size={16} />
-                  {parsed.assignee.name}
+                  <Avatar name={assignee.name} id={assignee.uuid} size={16} />
+                  {assignee.uuid === meUuid ? "You" : assignee.name}
                 </Chip>
               )}
               {parsed.labels.map((label) => (
                 <LabelChip key={label.uuid} label={label} className="h-7 px-2 text-[13px]" />
               ))}
-              {!parsed.dueDate && !parsed.assignee && !parsed.priority && parsed.labels.length === 0 && !section && (
+              {!parsed.dueDate && !assignee && !parsed.priority && parsed.labels.length === 0 && !section && (
                 <span className="flex items-center gap-1.5 text-xs text-fg-3">
                   <Calendar size={12} strokeWidth={1.75} aria-hidden="true" />
                   <User size={12} strokeWidth={1.75} aria-hidden="true" />
@@ -276,7 +304,7 @@ function QuickAddDialog({
           </div>
           <div className="flex items-center gap-3 border-t border-line px-5 py-3">
             <span className="mr-auto flex items-center gap-1.5 text-xs text-fg-3 max-md:hidden">
-              <Kbd>Enter</Kbd> create <Kbd>Ctrl Enter</Kbd> create another
+              <Kbd>Enter</Kbd> create <Kbd>{modKey} Enter</Kbd> create another
             </span>
             <DialogClose render={<Button variant="secondary" className="max-md:h-11 max-md:px-5" />}>Cancel</DialogClose>
             <Button type="submit" variant="primary" disabled={pending} className="max-md:h-11 max-md:flex-1">

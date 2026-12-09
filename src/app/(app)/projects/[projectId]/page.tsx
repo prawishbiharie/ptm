@@ -4,6 +4,7 @@ import { canEditProject, rolesAssignableBy } from "@/lib/roles";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProjectHeader } from "@/features/projects/project-header";
 import { TaskBoard } from "@/features/tasks/task-board";
+import { AddTaskButton } from "@/features/tasks/quick-add";
 import { TaskList } from "@/features/tasks/task-list";
 import { TaskPanel } from "@/features/tasks/task-panel";
 import { ViewPrefsProvider } from "@/features/projects/view-prefs";
@@ -104,7 +105,11 @@ export default async function ProjectPage({
                 selectedTaskUuid={selectedTask?.uuid ?? null}
               />
             ) : tasks.length === 0 ? (
-              <EmptyState title="No tasks yet" description="Tasks you add to this project will show up here." />
+              <EmptyState
+                title="No tasks yet"
+                description="Tasks you add to this project will show up here."
+                action={<AddTaskButton projectUuid={found.project.uuid} />}
+              />
             ) : (
               <TaskList
                 projectUuid={found.project.uuid}

@@ -38,14 +38,14 @@ export function NewProjectProvider({
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="max-w-md">
           {/* Mounted only while open, so every opening starts with an empty form. */}
-          <NewProjectForm workspaceUuid={workspaceUuid} takenKeys={takenKeys} />
+          <NewProjectForm workspaceUuid={workspaceUuid} takenKeys={takenKeys} onDone={() => setIsOpen(false)} />
         </DialogContent>
       </Dialog>
     </NewProjectContext.Provider>
   );
 }
 
-function NewProjectForm({ workspaceUuid, takenKeys }: { workspaceUuid: string; takenKeys: string[] }) {
+function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: string; takenKeys: string[]; onDone: () => void }) {
   const router = useRouter();
   const [name, setName] = useState("");
   // Until the user types their own key, it follows the name.
@@ -61,6 +61,8 @@ function NewProjectForm({ workspaceUuid, takenKeys }: { workspaceUuid: string; t
     startTransition(async () => {
       const result = await safe(createProjectAction)({ workspaceUuid, name, key });
       if (!result.ok) return setError(result.error);
+      // The shell (and this dialog) stays mounted across pages, so it has to close itself.
+      onDone();
       router.push(`/projects/${result.uuid}`);
     });
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Calendar, Check, Folder, Plus, Tag } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { LabelChip, LabelChips } from "@/components/ui/label-chip";
@@ -9,7 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { cn } from "@/lib/cn";
-import { addDays, formatDue, weekdayOf } from "@/lib/dates";
+import { addDays, formatDayHeading, formatDue, weekdayOf } from "@/lib/dates";
+import { parseDateText } from "@/lib/quick-add";
 import { MAX_LABEL_NAME_LENGTH, cleanLabelName, type LabelSummary } from "@/lib/labels";
 import type { SectionSummary } from "@/lib/sections";
 import { priorityLabel, type Priority } from "@/lib/task-fields";
@@ -125,25 +126,65 @@ function nextWeek(today: string) {
 
 export function DuePicker({ value, today, onChange }: { value: string | null; today: string; onChange: (date: string | null) => void }) {
   const [open, setOpen] = useState(false);
+  // A date typed in words ("fri", "in 2 weeks", "Dec 10"), read the same way as in quick-add.
+  const [typed, setTyped] = useState("");
+  const typedRef = useRef<HTMLInputElement>(null);
   const due = value ? formatDue(value, today) : null;
+  const typedDate = typed.trim() ? parseDateText(typed, today) : null;
   const choose = (date: string | null) => {
     onChange(date);
     setOpen(false);
   };
+  // With a keyboard, typing a date is the fastest way, so the field gets the focus; on touch screens it would only pop up the keyboard.
+  useEffect(() => {
+    if (open && window.matchMedia("(pointer: fine)").matches) requestAnimationFrame(() => typedRef.current?.focus());
+  }, [open]);
   const quick = [
     { label: "Today", date: today },
     { label: "Tomorrow", date: addDays(today, 1) },
     { label: "Next week", date: nextWeek(today) },
   ];
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setTyped("");
+      }}
+    >
       <PopoverTrigger className={cn(pillClass, due && toneText[due.tone])} aria-label={`Due date: ${due?.label ?? "none"}`}>
         <Calendar size={14} strokeWidth={1.75} aria-hidden="true" />
         {due?.label ?? "Due date"}
       </PopoverTrigger>
-      <PopoverContent className="w-60">
-        <div className="px-1 pb-1.5 pt-1 text-xs text-fg-3">Due date</div>
-        <div className="flex flex-col">
+      <PopoverContent className="w-64">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (typedDate) choose(typedDate);
+          }}
+          className="px-1 pb-2 pt-1"
+        >
+          <input
+            ref={typedRef}
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            aria-label="Type a due date"
+            placeholder="Type a date: fri, Dec 10"
+            className="h-9 w-full rounded-control border border-line-strong bg-transparent px-2 text-sm text-fg outline-none placeholder:text-fg-3 focus:border-accent"
+          />
+          {typed.trim() && (
+            <p role="status" className="mt-1.5 text-xs text-fg-3">
+              {typedDate ? (
+                <>
+                  <span className="text-fg">{formatDayHeading(typedDate, today)}{typedDate.slice(0, 4) !== today.slice(0, 4) && `, ${typedDate.slice(0, 4)}`}</span> · press Enter
+                </>
+              ) : (
+                "Not a date PTM can read"
+              )}
+            </p>
+          )}
+        </form>
+        <div className="flex flex-col border-t border-line pt-1">
           {quick.map((option) => (
             <button
               key={option.label}

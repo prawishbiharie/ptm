@@ -161,6 +161,10 @@ export function MembersList({
             Leave Workspace
           </Button>
         </div>
+      ) : members.length === 1 ? (
+        <p className="mt-6 max-w-md text-[13px] text-fg-3">
+          It&apos;s just you so far. Invite teammates to share projects, assign tasks and @mention each other.
+        </p>
       ) : (
         <p className="mt-10 max-w-md text-xs text-fg-3">
           The Owner cannot leave. To step down, choose Make Owner… from someone else&apos;s “…” menu first.
