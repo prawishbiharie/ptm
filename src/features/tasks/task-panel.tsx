@@ -16,6 +16,8 @@ import type { CommentRow } from "@/server/comments/queries";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
 import { createLabelAction, setTaskLabelsAction } from "@/features/labels/actions";
 import { setTaskSectionAction } from "@/features/sections/actions";
+import { restoreTaskAction } from "@/features/trash/actions";
+import { useToast } from "@/features/shell/toast";
 import { deleteTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
 import { ActivitySection } from "./activity-section";
 import { CommentsSection } from "./comments-section";
@@ -78,6 +80,7 @@ export function TaskPanel({
   closeHref: string;
 }) {
   const router = useRouter();
+  const showToast = useToast();
   const today = useToday(serverToday);
   const [, startTransition] = useTransition();
   const [shown, applyPatch] = useOptimistic(task, (current, patch: Patch) => ({ ...current, ...patch }));
@@ -195,6 +198,14 @@ export function TaskPanel({
       }
       setConfirmingDelete(false);
       router.push(closeHref, { scroll: false });
+      showToast({
+        message: parent ? "Subtask deleted" : "Task deleted",
+        actionLabel: "Undo",
+        onAction: async () => {
+          const restored = await restoreTaskAction(task.uuid);
+          return restored.ok ? null : restored.error;
+        },
+      });
     });
   }
 

@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { cn } from "@/lib/cn";
 import { formatDayHeading } from "@/lib/dates";
 import type { MyTask } from "@/server/tasks/my-tasks";
+import { useToast } from "@/features/shell/toast";
 import { setTaskDoneAction } from "./actions";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { useToday } from "./use-today";
@@ -49,6 +50,7 @@ export function MyTasks({ tasks, serverToday }: { tasks: MyTask[]; serverToday: 
   );
 
   const [prompt, setPrompt] = useState<MyTask | null>(null);
+  const showToast = useToast();
 
   function toggleDone(task: MyTask, done: boolean, confirmed = false) {
     // Marking a task Done while it has open subtasks needs a yes first.
@@ -61,6 +63,17 @@ export function MyTasks({ tasks, serverToday }: { tasks: MyTask[]; serverToday: 
       const result = await setTaskDoneAction(task.project.uuid, task.uuid, done, confirmed);
       // The page was out of date and the task has open subtasks after all: ask now.
       if (!result.ok && result.openSubtasks) setPrompt({ ...task, subtaskOpen: result.openSubtasks });
+      if (result.ok && done) {
+        showToast({
+          message: `Completed “${task.title}”`,
+          actionLabel: "Undo",
+          onAction: async () => {
+            // My Tasks does not know the earlier status, so Undo reopens the task the way unticking it does.
+            const undone = await setTaskDoneAction(task.project.uuid, task.uuid, false);
+            return undone.ok ? null : undone.error;
+          },
+        });
+      }
     });
   }
 
