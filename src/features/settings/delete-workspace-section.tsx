@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { TextField } from "@/components/ui/input";
 import { deleteWorkspaceAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 const tidy = (value: string) => value.trim().replace(/\s+/g, " ");
 
@@ -20,7 +21,7 @@ export function DeleteWorkspaceSection({ name, memberCount }: { name: string; me
     setError(null);
     startTransition(async () => {
       // On success the action redirects to the start page; only a failure comes back here.
-      const result = await deleteWorkspaceAction(typed);
+      const result = await safe(deleteWorkspaceAction)(typed);
       if (result && !result.ok) setError(result.error);
     });
   }

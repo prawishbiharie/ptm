@@ -8,6 +8,9 @@ import type { RichText } from "@/lib/rich-text";
 
 /** How long typing must pause before the description is saved. Leaving the field saves at once. */
 const SAVE_DELAY_MS = 800;
+/** How long to wait before trying a failed save again. */
+const RETRY_DELAY_MS = 5000;
+const MAX_RETRIES = 12;
 
 /**
  * The task description: rich text typed in place, with Markdown shortcuts (`# ` heading, `- ` list,
@@ -15,9 +18,10 @@ const SAVE_DELAY_MS = 800;
  * once typing pauses, when focus leaves, and when the panel closes. Escape leaves the field first
  * (a second Escape closes the panel). Links open with Ctrl or Cmd+click, since a plain click edits.
  */
-export function DescriptionField({ initial, onSave }: { initial: RichText | null; onSave: (next: RichText | null) => void }) {
+export function DescriptionField({ initial, onSave }: { initial: RichText | null; onSave: (next: RichText | null) => Promise<boolean> | void }) {
   const timer = useRef<number | undefined>(undefined);
   const dirty = useRef(false);
+  const retries = useRef(0);
   const latest = useRef<RichText | null>(initial);
   const save = useRef(onSave);
   useEffect(() => {
@@ -28,7 +32,18 @@ export function DescriptionField({ initial, onSave }: { initial: RichText | null
     window.clearTimeout(timer.current);
     if (!dirty.current) return;
     dirty.current = false;
-    save.current(latest.current);
+    const sent = latest.current;
+    // A save that did not reach the server (offline, a restart) is tried again on the next pause, blur or close,
+    // unless something newer was typed in the meantime (that will be saved anyway).
+    void Promise.resolve(save.current(sent)).then((ok) => {
+      if (ok !== false) retries.current = 0;
+      else if (latest.current === sent && retries.current < MAX_RETRIES) {
+        retries.current += 1;
+        dirty.current = true;
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(flush, RETRY_DELAY_MS);
+      }
+    });
   }
 
   const editor = useEditor({
@@ -58,6 +73,7 @@ export function DescriptionField({ initial, onSave }: { initial: RichText | null
   });
 
   // Whatever was typed last is saved when the panel goes away or another task opens.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on unmount; `flush` only reads refs
   useEffect(() => flush, []);
 
   return (

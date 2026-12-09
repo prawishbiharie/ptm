@@ -13,6 +13,7 @@ import type { CommentRow } from "@/server/comments/queries";
 import { addCommentAction, deleteCommentAction, editCommentAction } from "./comment-actions";
 import { CommentBody, CommentComposer } from "./comment-editor";
 import type { Person } from "./task-property-pills";
+import { safe } from "@/lib/safe-action";
 
 /**
  * The "Comments" block of the task panel: the conversation oldest first, then a box to add to it.
@@ -50,7 +51,7 @@ export function CommentsSection({
   }, [comments.length]);
 
   async function add(body: RichText) {
-    const result = await addCommentAction(projectUuid, taskUuid, body);
+    const result = await safe(addCommentAction)(projectUuid, taskUuid, body);
     return result.ok ? null : result.error;
   }
 
@@ -61,7 +62,7 @@ export function CommentsSection({
   }
 
   async function save(commentUuid: string, body: RichText) {
-    const result = await editCommentAction(projectUuid, commentUuid, body);
+    const result = await safe(editCommentAction)(projectUuid, commentUuid, body);
     if (!result.ok) return result.error;
     setEditing(null);
     return null;
@@ -69,7 +70,7 @@ export function CommentsSection({
 
   async function remove(comment: CommentRow) {
     setBusy(true);
-    const result = await deleteCommentAction(projectUuid, comment.uuid);
+    const result = await safe(deleteCommentAction)(projectUuid, comment.uuid);
     setBusy(false);
     setDeleting(null);
     setError(result.ok ? null : result.error);

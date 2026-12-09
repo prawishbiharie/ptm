@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import type { StatusCategory } from "@/lib/task-fields";
 import type { TaskRow } from "@/server/tasks/queries";
 import { createSubtaskAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /**
  * The "Subtasks" block of the task panel: a count with a progress bar, one row per subtask
@@ -42,7 +43,7 @@ export function SubtasksSection({
     if (!title || busy.current) return;
     busy.current = true;
     setError(null);
-    const result = await createSubtaskAction(projectUuid, parentUuid, title);
+    const result = await safe(createSubtaskAction)(projectUuid, parentUuid, title);
     busy.current = false;
     if (result.ok) setDraft("");
     else setError(result.error);

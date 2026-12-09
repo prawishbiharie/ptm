@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { timeAgo } from "@/lib/time-ago";
 import type { Device } from "@/server/account/account";
 import { signOutDeviceAction, signOutOtherDevicesAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** Where the person is signed in, with a way to end any other session. */
 export function Devices({ devices }: { devices: Device[] }) {
@@ -31,7 +32,7 @@ export function Devices({ devices }: { devices: Device[] }) {
               {device.isCurrent ? "Active now" : `Active ${timeAgo(device.lastActive)}`}
             </time>
             {!device.isCurrent && (
-              <Button variant="ghost" disabled={pending} onClick={() => run(() => signOutDeviceAction(device.handle))}>
+              <Button variant="ghost" disabled={pending} onClick={() => run(() => safe(signOutDeviceAction)(device.handle))}>
                 Sign out
               </Button>
             )}

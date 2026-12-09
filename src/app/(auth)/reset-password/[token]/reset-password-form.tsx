@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
+import { safeForm } from "@/lib/safe-action";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { resetPasswordAction, type ResetFormState } from "../../actions";
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const [state, action, pending] = useActionState<ResetFormState, FormData>(resetPasswordAction.bind(null, token), {});
+  const [state, action, pending] = useActionState<ResetFormState, FormData>(safeForm(resetPasswordAction.bind(null, token)), {});
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <h1 className="text-xl font-medium text-fg">Choose a new password</h1>

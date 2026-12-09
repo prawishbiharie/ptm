@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { EmailTokenInfo, EmailTokenKind } from "@/lib/email-token";
 import { confirmEmailAction } from "../actions";
+import { safe } from "@/lib/safe-action";
 
 const copy: Record<EmailTokenKind, { title: (email: string) => string; button: string; done: string }> = {
   verify: {
@@ -74,8 +75,8 @@ export function VerifyEmailForm({ token, info }: { token: string; info: EmailTok
         onClick={() =>
           startTransition(async () => {
             setError(null);
-            const result = await confirmEmailAction(token);
-            if (result.done) setDone(result.done);
+            const result = await safe(confirmEmailAction)(token);
+            if ("done" in result && result.done) setDone(result.done);
             else setError(result.error ?? "Something went wrong.");
           })
         }

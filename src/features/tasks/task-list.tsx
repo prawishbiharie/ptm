@@ -36,6 +36,7 @@ import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { useQuickAdd } from "./quick-add";
 import { SubtaskRow, TaskRow } from "./task-row";
 import { useToday } from "./use-today";
+import { safe } from "@/lib/safe-action";
 
 type Change = { taskUuid: string; statusUuid: string };
 
@@ -215,22 +216,22 @@ export function TaskList({
     if (prefs.group === "section") {
       const sectionUuid = target.groupKey === NO_SECTION ? null : target.groupKey;
       patch = { sectionUuid };
-      save = () => setTaskSectionAction(projectUuid, task.uuid, sectionUuid, { beforeTaskUuid: target.beforeUuid });
+      save = () => safe(setTaskSectionAction)(projectUuid, task.uuid, sectionUuid, { beforeTaskUuid: target.beforeUuid });
     } else if (prefs.group === "status") {
       patch = { statusUuid: target.groupKey };
-      save = () => moveTaskAction(projectUuid, task.uuid, { statusUuid: target.groupKey, beforeTaskUuid: target.beforeUuid }, confirmOpenSubtasks);
+      save = () => safe(moveTaskAction)(projectUuid, task.uuid, { statusUuid: target.groupKey, beforeTaskUuid: target.beforeUuid }, confirmOpenSubtasks);
     } else if (prefs.group === "priority") {
       if (changed) patch = { priority: target.groupKey as Task["priority"] };
-      save = () => updateTaskAction(projectUuid, task.uuid, { ...(changed ? { priority: target.groupKey as Task["priority"] } : {}), place: spot });
+      save = () => safe(updateTaskAction)(projectUuid, task.uuid, { ...(changed ? { priority: target.groupKey as Task["priority"] } : {}), place: spot });
     } else if (prefs.group === "assignee") {
       if (changed) {
         const assignee = target.groupKey === "unassigned" ? null : (shown.find((t) => t.assignee?.uuid === target.groupKey)?.assignee ?? null);
         patch = { assignee };
       }
       save = () =>
-        updateTaskAction(projectUuid, task.uuid, { ...(changed ? { assigneeUuid: target.groupKey === "unassigned" ? null : target.groupKey } : {}), place: spot });
+        safe(updateTaskAction)(projectUuid, task.uuid, { ...(changed ? { assigneeUuid: target.groupKey === "unassigned" ? null : target.groupKey } : {}), place: spot });
     } else {
-      save = () => updateTaskAction(projectUuid, task.uuid, { place: spot });
+      save = () => safe(updateTaskAction)(projectUuid, task.uuid, { place: spot });
     }
 
     setDragError(null);
@@ -298,16 +299,16 @@ export function TaskList({
     }
     startTransition(async () => {
       (task.parentUuid ? applySubtaskChange : applyChange)({ taskUuid: task.uuid, statusUuid: target.uuid });
-      const result = await setTaskDoneAction(projectUuid, task.uuid, done, confirmed);
+      const result = await safe(setTaskDoneAction)(projectUuid, task.uuid, done, confirmed);
       // The page was out of date and the task has open subtasks after all: ask now.
-      if (!result.ok && result.openSubtasks) setPrompt({ ...task, subtaskOpen: result.openSubtasks });
+      if (!result.ok && "openSubtasks" in result && result.openSubtasks) setPrompt({ ...task, subtaskOpen: result.openSubtasks });
       // Completing offers to take it back, to the status it came from (not just the default one).
       if (result.ok && done) {
         showToast({
           message: `Completed “${task.title}”`,
           actionLabel: "Undo",
           onAction: async () => {
-            const undone = await updateTaskAction(projectUuid, task.uuid, { statusUuid: task.statusUuid });
+            const undone = await safe(updateTaskAction)(projectUuid, task.uuid, { statusUuid: task.statusUuid });
             return undone.ok ? null : undone.error;
           },
         });

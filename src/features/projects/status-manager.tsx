@@ -10,6 +10,7 @@ import { MAX_STATUS_NAME_LENGTH, type SettingsResult } from "@/lib/project-setti
 import { statusCategories, type StatusCategory } from "@/lib/task-fields";
 import type { SettingsStatus } from "@/server/projects/settings";
 import { addStatusAction, deleteStatusAction, moveStatusAction, renameStatusAction, setDefaultStatusAction } from "./settings-actions";
+import { safe } from "@/lib/safe-action";
 
 const inputClass =
   "h-10 w-full rounded-control border border-line-strong bg-transparent px-3 text-sm text-fg outline-none focus:border-accent focus:ring-[3px] focus:ring-accent-tint";
@@ -30,7 +31,7 @@ function AddStatus({ projectUuid }: { projectUuid: string }) {
   function submit() {
     setError(null);
     startTransition(async () => {
-      const result = await addStatusAction(projectUuid, { name, category });
+      const result = await safe(addStatusAction)(projectUuid, { name, category });
       if (result.ok) setName("");
       else setError(result.error);
     });
@@ -145,14 +146,14 @@ function StatusRow({
               >
                 Rename
               </MenuItem>
-              <MenuItem disabled={index === 0} onClick={() => run(() => moveStatusAction(projectUuid, status.uuid, "up"))}>
+              <MenuItem disabled={index === 0} onClick={() => run(() => safe(moveStatusAction)(projectUuid, status.uuid, "up"))}>
                 Move up
               </MenuItem>
-              <MenuItem disabled={index === all.length - 1} onClick={() => run(() => moveStatusAction(projectUuid, status.uuid, "down"))}>
+              <MenuItem disabled={index === all.length - 1} onClick={() => run(() => safe(moveStatusAction)(projectUuid, status.uuid, "down"))}>
                 Move down
               </MenuItem>
               {status.category === "not_started" && !status.isDefault && (
-                <MenuItem onClick={() => run(() => setDefaultStatusAction(projectUuid, status.uuid))}>Make default</MenuItem>
+                <MenuItem onClick={() => run(() => safe(setDefaultStatusAction)(projectUuid, status.uuid))}>Make default</MenuItem>
               )}
               <MenuSeparator />
               <MenuItem
@@ -183,7 +184,7 @@ function StatusRow({
             onSubmit={(event) => {
               event.preventDefault();
               run(
-                () => renameStatusAction(projectUuid, status.uuid, name),
+                () => safe(renameStatusAction)(projectUuid, status.uuid, name),
                 () => setRenaming(false),
               );
             }}
@@ -236,7 +237,7 @@ function StatusRow({
                 disabled={pending || !moveTo}
                 onClick={() =>
                   run(
-                    () => deleteStatusAction(projectUuid, status.uuid, moveTo || null),
+                    () => safe(deleteStatusAction)(projectUuid, status.uuid, moveTo || null),
                     () => setDeleting(false),
                   )
                 }

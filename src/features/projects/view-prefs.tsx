@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ViewPrefs } from "@/lib/view-prefs";
 import { saveViewPrefsAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 type Value = {
   prefs: ViewPrefs;
@@ -32,7 +33,7 @@ export function ViewPrefsProvider({
     (patch: Partial<ViewPrefs>) => {
       const next = { ...prefs, ...patch };
       setPrefs(next);
-      void saveViewPrefsAction(projectUuid, next);
+      void safe(saveViewPrefsAction)(projectUuid, next);
     },
     [prefs, projectUuid],
   );

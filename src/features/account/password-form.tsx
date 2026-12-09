@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { changePasswordAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** Change password: the current one, then a new one of at least 8 characters. */
 export function PasswordForm() {
@@ -19,7 +20,7 @@ export function PasswordForm() {
     setError(null);
     setSaved(false);
     startTransition(async () => {
-      const result = await changePasswordAction({ currentPassword: current, newPassword: next, signOutOthers });
+      const result = await safe(changePasswordAction)({ currentPassword: current, newPassword: next, signOutOthers });
       if (result.ok) {
         setCurrent("");
         setNext("");

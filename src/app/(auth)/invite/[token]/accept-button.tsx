@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { acceptInvitationAction } from "@/features/members/actions";
+import { safe } from "@/lib/safe-action";
 
 /** Joins the Workspace; on success the server redirects into it, so only a failure comes back here. */
 export function AcceptButton({ token, workspaceName }: { token: string; workspaceName: string }) {
@@ -17,7 +18,7 @@ export function AcceptButton({ token, workspaceName }: { token: string; workspac
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
-            const result = await acceptInvitationAction(token);
+            const result = await safe(acceptInvitationAction)(token);
             if (result && !result.ok) setError(result.error);
           })
         }

@@ -18,6 +18,7 @@ import {
   transferOwnershipAction,
 } from "./actions";
 import { InviteDialog, type NewInvite } from "./invite-dialog";
+import { safe } from "@/lib/safe-action";
 
 const iconButtonClass = "inline-flex size-8 flex-none items-center justify-center rounded-lg text-fg-3 hover:bg-hover hover:text-fg";
 
@@ -84,7 +85,7 @@ export function MembersList({
                       <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
                     </MenuTrigger>
                     <MenuContent align="end">
-                      <MenuRadioGroup value={member.role} onValueChange={(role) => run(() => changeRoleAction(member.uuid, role))}>
+                      <MenuRadioGroup value={member.role} onValueChange={(role) => run(() => safe(changeRoleAction)(member.uuid, role))}>
                         {roles.map((role) => (
                           <MenuRadioItem key={role} value={role}>
                             {roleLabel[role]}
@@ -137,7 +138,7 @@ export function MembersList({
                   disabled={busy}
                   onClick={() =>
                     run(async () => {
-                      const result = await inviteAction(invitation.email, invitation.role);
+                      const result = await safe(inviteAction)(invitation.email, invitation.role);
                       if (result.ok) setLink({ email: result.email, token: result.token, emailed: result.emailed, emailError: "emailError" in result ? result.emailError : undefined });
                       return result;
                     })
@@ -145,7 +146,7 @@ export function MembersList({
                 >
                   New link
                 </Button>
-                <Button variant="ghost" disabled={busy} onClick={() => run(() => revokeInvitationAction(invitation.uuid))}>
+                <Button variant="ghost" disabled={busy} onClick={() => run(() => safe(revokeInvitationAction)(invitation.uuid))}>
                   Withdraw
                 </Button>
               </li>
@@ -179,7 +180,7 @@ export function MembersList({
             <Button
               variant="danger"
               disabled={busy}
-              onClick={() => removing && run(() => removeMemberAction(removing.uuid), () => setRemoving(null))}
+              onClick={() => removing && run(() => safe(removeMemberAction)(removing.uuid), () => setRemoving(null))}
             >
               Remove
             </Button>
@@ -199,7 +200,7 @@ export function MembersList({
             <Button
               variant="primary"
               disabled={busy}
-              onClick={() => handingOver && run(() => transferOwnershipAction(handingOver.uuid), () => setHandingOver(null))}
+              onClick={() => handingOver && run(() => safe(transferOwnershipAction)(handingOver.uuid), () => setHandingOver(null))}
             >
               Make Owner
             </Button>
@@ -215,7 +216,7 @@ export function MembersList({
           </DialogDescription>
           <div className="mt-5 flex justify-end gap-2">
             <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
-            <Button variant="danger" disabled={busy} onClick={() => run(() => leaveWorkspaceAction())}>
+            <Button variant="danger" disabled={busy} onClick={() => run(() => safe(leaveWorkspaceAction)())}>
               Leave Workspace
             </Button>
           </div>

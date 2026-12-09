@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
+import { safeForm } from "@/lib/safe-action";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { signInAction, type FormState } from "../actions";
 
 export function SignInForm({ next, justReset, canSignUp = true }: { next?: string; justReset?: boolean; canSignUp?: boolean }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(signInAction, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(safeForm(signInAction), {});
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       {next && <input type="hidden" name="next" value={next} />}

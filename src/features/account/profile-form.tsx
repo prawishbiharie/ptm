@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { updateNameAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 const MAX_NAME_LENGTH = 80;
 
@@ -20,7 +21,7 @@ export function ProfileForm({ name }: { name: string }) {
     setError(undefined);
     setSaved(false);
     startTransition(async () => {
-      const result = await updateNameAction(value);
+      const result = await safe(updateNameAction)(value);
       if (result.ok) {
         setValue(result.name);
         setSaved(true);

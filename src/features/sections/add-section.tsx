@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { MAX_SECTION_NAME_LENGTH } from "@/lib/sections";
 import { createSectionAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** "Add section" at the end of the List: a quiet button that turns into a name field. Enter adds, Escape cancels. */
 export function AddSection({ projectUuid }: { projectUuid: string }) {
@@ -15,7 +16,7 @@ export function AddSection({ projectUuid }: { projectUuid: string }) {
   function add() {
     if (name.trim() === "") return;
     startTransition(async () => {
-      const result = await createSectionAction(projectUuid, name);
+      const result = await safe(createSectionAction)(projectUuid, name);
       if (result.ok) {
         setName("");
         setError(null);

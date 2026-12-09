@@ -6,6 +6,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { TextField } from "@/components/ui/input";
 import { MAX_WORKSPACE_NAME_LENGTH } from "@/lib/roles";
 import { createWorkspaceAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** "Create Workspace": a name, then you land in the new, empty Workspace as its Owner. */
 export function CreateWorkspaceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -26,7 +27,7 @@ function CreateWorkspaceForm() {
     setError(undefined);
     startTransition(async () => {
       // On success the action redirects into the new Workspace; it only returns when something went wrong.
-      const result = await createWorkspaceAction(name);
+      const result = await safe(createWorkspaceAction)(name);
       if (result && !result.ok) setError(result.error);
     });
   }

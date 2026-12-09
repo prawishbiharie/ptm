@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { ACTION_FAILED_EVENT, actionFailureMessage, type ActionFailureKind } from "@/lib/safe-action";
 
 /** What a toast says, and the one thing it can offer to take back. */
 export type ToastOptions = {
@@ -89,6 +90,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [toast, act]);
+
+  // A server call that failed (see `safe`): say so, and offer a reload when the app on the server is newer than this page.
+  useEffect(() => {
+    function onFailed(event: Event) {
+      const { kind } = (event as CustomEvent<{ kind: ActionFailureKind }>).detail;
+      show(
+        kind === "outdated"
+          ? { message: actionFailureMessage(kind), actionLabel: "Reload", onAction: () => window.location.reload() }
+          : { message: actionFailureMessage(kind) },
+      );
+    }
+    window.addEventListener(ACTION_FAILED_EVENT, onFailed);
+    return () => window.removeEventListener(ACTION_FAILED_EVENT, onFailed);
+  }, [show]);
 
   const value = useMemo(() => ({ show }), [show]);
 

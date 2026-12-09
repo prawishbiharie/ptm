@@ -8,6 +8,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui
 import { TextField } from "@/components/ui/input";
 import { normalizeProjectKey, suggestProjectKey } from "@/lib/project-key";
 import { createProjectAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 const NewProjectContext = createContext<{ open: () => void } | null>(null);
 
@@ -58,7 +59,7 @@ function NewProjectForm({ workspaceUuid, takenKeys }: { workspaceUuid: string; t
     event.preventDefault();
     if (pending) return;
     startTransition(async () => {
-      const result = await createProjectAction({ workspaceUuid, name, key });
+      const result = await safe(createProjectAction)({ workspaceUuid, name, key });
       if (!result.ok) return setError(result.error);
       router.push(`/projects/${result.uuid}`);
     });

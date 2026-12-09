@@ -35,6 +35,7 @@ import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { BoardCard } from "./board-card";
 import { useQuickAdd } from "./quick-add";
 import { useToday } from "./use-today";
+import { safe } from "@/lib/safe-action";
 
 /** A task moves into a status column, right above `beforeUuid` or at the end when that is null. */
 type Change = { taskUuid: string; statusUuid: string; beforeUuid: string | null };
@@ -208,7 +209,7 @@ export function TaskBoard({
   function move(task: TaskRow, target: Drop, confirmOpenSubtasks = false) {
     startTransition(async () => {
       applyChange({ taskUuid: task.uuid, statusUuid: target.statusUuid, beforeUuid: target.beforeUuid });
-      const result = await moveTaskAction(
+      const result = await safe(moveTaskAction)(
         projectUuid,
         task.uuid,
         { statusUuid: target.statusUuid, beforeTaskUuid: target.beforeUuid },

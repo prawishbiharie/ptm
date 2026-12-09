@@ -6,6 +6,7 @@ import { TextField } from "@/components/ui/input";
 import { normalizeProjectKey } from "@/lib/project-key";
 import { MAX_PROJECT_NAME_LENGTH } from "@/lib/project-settings";
 import { updateProjectDetailsAction } from "./settings-actions";
+import { safe } from "@/lib/safe-action";
 
 /** The project's name and key on its settings page. */
 export function ProjectDetailsForm({
@@ -35,7 +36,7 @@ export function ProjectDetailsForm({
     setError(null);
     setSaved(false);
     startTransition(async () => {
-      const result = await updateProjectDetailsAction(projectUuid, { name: nameValue, key: keyValue });
+      const result = await safe(updateProjectDetailsAction)(projectUuid, { name: nameValue, key: keyValue });
       if (result.ok) {
         setNameValue(result.name);
         setKeyValue(result.key);

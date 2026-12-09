@@ -8,6 +8,7 @@ import { TextField } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
 import { roleLabel, type WorkspaceRole } from "@/lib/roles";
 import { inviteAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** A link that was just made, shown once: the server keeps only its hash. */
 export type NewInvite = { email: string; token: string; emailed?: "sent" | "off" | "failed"; emailError?: string };
@@ -53,7 +54,7 @@ function InviteForm({ roles, initial, onDone }: { roles: WorkspaceRole[]; initia
     event.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await inviteAction(email, role);
+      const result = await safe(inviteAction)(email, role);
       if (result.ok) setMade({ email: result.email, token: result.token, emailed: result.emailed, emailError: "emailError" in result ? result.emailError : undefined });
       else setError(result.error);
     });

@@ -8,6 +8,7 @@ import { IconButton } from "@/components/ui/button";
 import { useNewProject } from "@/features/projects/new-project";
 import { useQuickAdd } from "@/features/tasks/quick-add";
 import { dismissOnboardingAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 const rowClass =
   "flex min-h-8 w-full items-center gap-2.5 rounded-control px-2 text-left text-[13px] outline-none transition-colors hover:bg-hover focus-visible:bg-hover max-md:min-h-11";
@@ -53,7 +54,7 @@ export function WelcomeChecklist({ progress }: { progress: { task: boolean; proj
           label="Close the checklist"
           onClick={() => {
             setHidden(true);
-            startTransition(() => void dismissOnboardingAction());
+            startTransition(() => void safe(dismissOnboardingAction)());
           }}
         >
           <X size={14} strokeWidth={1.75} aria-hidden="true" />

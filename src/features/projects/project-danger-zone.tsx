@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { TextField } from "@/components/ui/input";
 import { deleteProjectAction, setProjectArchivedAction } from "./settings-actions";
+import { safe } from "@/lib/safe-action";
 
 /** Archive (or restore) and delete, at the bottom of the settings page. */
 export function ProjectDangerZone({
@@ -31,7 +32,7 @@ export function ProjectDangerZone({
   function archive(next: boolean) {
     setError(null);
     startTransition(async () => {
-      const result = await setProjectArchivedAction(projectUuid, next);
+      const result = await safe(setProjectArchivedAction)(projectUuid, next);
       if (!result.ok) return setError(result.error);
       setConfirmingArchive(false);
       // An archived project is no longer in the lists, so leave it; a restored one opens again.
@@ -42,7 +43,7 @@ export function ProjectDangerZone({
   function remove() {
     setError(null);
     startTransition(async () => {
-      const result = await deleteProjectAction(projectUuid, typedKey);
+      const result = await safe(deleteProjectAction)(projectUuid, typedKey);
       if (!result.ok) return setError(result.error);
       setConfirmingDelete(false);
       router.push("/projects");

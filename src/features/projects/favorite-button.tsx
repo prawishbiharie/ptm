@@ -4,6 +4,7 @@ import { useOptimistic, useTransition } from "react";
 import { Star } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { setFavoriteAction } from "./actions";
+import { safe } from "@/lib/safe-action";
 
 /** The star next to a project's name. Updates instantly and saves in the background. */
 export function FavoriteButton({ uuid, isFavorite, className }: { uuid: string; isFavorite: boolean; className?: string }) {
@@ -19,7 +20,7 @@ export function FavoriteButton({ uuid, isFavorite, className }: { uuid: string; 
       onClick={() =>
         startTransition(async () => {
           setOptimistic(!optimistic);
-          await setFavoriteAction(uuid, !optimistic);
+          await safe(setFavoriteAction)(uuid, !optimistic);
         })
       }
       className={cn("touch-target inline-flex size-7 flex-none items-center justify-center rounded-md hover:bg-hover", className)}
