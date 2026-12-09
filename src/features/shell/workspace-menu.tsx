@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronsUpDown, Plus, Settings, Tag, Trash2, Users } from "lucide-react";
+import { ArchiveRestore, Check, ChevronsUpDown, Plus, Settings, Tag, Trash2, Users } from "lucide-react";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { switchWorkspaceAction } from "./actions";
 import { CreateWorkspaceDialog } from "./create-workspace-dialog";
@@ -22,7 +22,18 @@ function WorkspaceTile({ name, size = 22 }: { name: string; size?: number }) {
 }
 
 /** The Workspace switcher in the sidebar header. `canEdit` adds the Workspace settings entry. */
-export function WorkspaceMenu({ current, all, canEdit }: { current: WorkspaceOption; all: WorkspaceOption[]; canEdit: boolean }) {
+export function WorkspaceMenu({
+  current,
+  all,
+  canEdit,
+  recentlyDeleted = 0,
+}: {
+  current: WorkspaceOption;
+  all: WorkspaceOption[];
+  canEdit: boolean;
+  /** How many Workspaces this person deleted in the last 30 days; the "Recently deleted" entry shows only when above zero. */
+  recentlyDeleted?: number;
+}) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   return (
@@ -70,6 +81,12 @@ export function WorkspaceMenu({ current, all, canEdit }: { current: WorkspaceOpt
             <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
             Trash
           </MenuItem>
+          {recentlyDeleted > 0 && (
+            <MenuItem onClick={() => router.push("/recently-deleted")}>
+              <ArchiveRestore size={16} strokeWidth={1.75} aria-hidden="true" />
+              Recently deleted Workspaces
+            </MenuItem>
+          )}
         </MenuContent>
       </Menu>
       <CreateWorkspaceDialog open={creating} onOpenChange={setCreating} />

@@ -63,8 +63,8 @@ async function Privacy() {
         <p>
           Your account and work stay until you or your Workspace’s Owner delete them. Deleted tasks and projects stay in the Trash, where they can be restored, until
           they are permanently removed. When you delete your account, the login, sessions and password are removed and your name and email are replaced, so what you wrote in
-          shared Workspaces reads “Deleted user”. A Workspace with no one else in it is deleted with you. Backups made before the deletion are overwritten as they rotate,
-          within about two weeks.
+          shared Workspaces reads “Deleted user”. A Workspace with no one else in it is deleted with you. When an Owner deletes a Workspace, it disappears for everyone at once and can be restored by that Owner for
+          30 days; after that it is erased permanently. Backups made before a deletion are overwritten as they rotate, within about two weeks.
         </p>
       </LegalSection>
 

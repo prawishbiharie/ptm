@@ -87,6 +87,10 @@ export function describeWorkspaceActivity(action: string, changes: Record<string
       return c.enabled === false ? "turned off sending email" : `updated the email (SMTP) settings${text(c.host) ? ` for ${text(c.host)}` : ""}`;
     case "workspace.exported":
       return `exported the Workspace data${text(c.format) ? ` (${text(c.format).toUpperCase()})` : ""}`;
+    case "workspace.deleted":
+      return "deleted the Workspace";
+    case "workspace.restored":
+      return "restored the Workspace";
     case "workspace.ownership_transferred":
       return `made ${text(c.to)} the Owner`;
     case "member.invited":
