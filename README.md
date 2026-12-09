@@ -1,4 +1,6 @@
-# PTM
+<p align="center">
+  <img src="public/brand/banner.svg" alt="PTM: Project and Task Management for teams" width="100%">
+</p>
 
 **Project & Task Management for teams.** The power of a structured project tracker with the simplicity of a personal to-do list: plan work in Workspaces, break it into projects and tasks, and keep everyone in sync in real time. Works as well for one person as for a team.
 

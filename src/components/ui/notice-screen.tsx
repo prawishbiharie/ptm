@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "./brand-mark";
 import { cn } from "@/lib/cn";
 
 /** Link styles that match the buttons, for screens that sit outside the app (no client code needed). */
@@ -27,7 +28,7 @@ export function NoticeScreen({
     <main className="flex min-h-dvh flex-1 items-center justify-center bg-s0 px-4 py-12">
       <div className="w-full max-w-sm">
         <Link href="/" className="mb-6 flex items-center justify-center gap-2.5 outline-none">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-sm font-semibold text-accent-fg">P</span>
+          <BrandMark size={32} />
           <span className="text-lg font-medium text-fg">PTM</span>
         </Link>
         <div className="rounded-dialog border border-line bg-s1 p-7">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "@/components/ui/brand-mark";
 
 /** Public pages (no sign-in): a plain header and footer around the text, readable on a phone. */
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
@@ -7,7 +8,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
       <header className="border-b border-line">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-5">
           <Link href="/" className="flex items-center gap-2.5 outline-none">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-[13px] font-semibold text-accent-fg">P</span>
+            <BrandMark size={28} />
             <span className="text-base font-medium text-fg">PTM</span>
           </Link>
           <nav aria-label="Legal" className="flex gap-4 text-[13px] text-fg-2">
