@@ -46,6 +46,7 @@ export async function AppShell({
     <QuickAddProvider
       projects={projects}
       people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
+      meUuid={workspace.memberUuid}
       labels={labels}
       sections={allSections.filter((s) => projectUuids.has(s.projectUuid))}
     >

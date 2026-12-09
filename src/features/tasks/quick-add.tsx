@@ -50,12 +50,15 @@ function isTyping(target: EventTarget | null) {
 export function QuickAddProvider({
   projects,
   people,
+  meUuid,
   labels,
   sections,
   children,
 }: {
   projects: QuickAddProject[];
   people: QuickAddPerson[];
+  /** The signed-in member, so `+me` works. */
+  meUuid: string;
   labels: QuickAddLabel[];
   sections: QuickAddSection[];
   children: React.ReactNode;
@@ -104,6 +107,7 @@ export function QuickAddProvider({
         onOpenChange={setIsOpen}
         projects={projects}
         people={people}
+        meUuid={meUuid}
         labels={labels}
         sections={sections}
         defaultProjectUuid={defaultProjectUuid}
@@ -132,6 +136,7 @@ function QuickAddDialog({
   onOpenChange,
   projects,
   people,
+  meUuid,
   labels,
   sections,
   defaultProjectUuid,
@@ -143,6 +148,7 @@ function QuickAddDialog({
   onOpenChange: (open: boolean) => void;
   projects: QuickAddProject[];
   people: QuickAddPerson[];
+  meUuid: string;
   labels: QuickAddLabel[];
   sections: QuickAddSection[];
   defaultProjectUuid: string | null;
@@ -155,8 +161,8 @@ function QuickAddDialog({
 
   const fallback = projects.find((p) => p.uuid === target?.projectUuid) ?? projects.find((p) => p.uuid === defaultProjectUuid) ?? projects.find((p) => p.key === "GEN") ?? projects[0];
   const parsed = useMemo(
-    () => parseQuickAdd(text, { projects, people, labels, sections, defaultProjectUuid: fallback?.uuid ?? null, today: today || "1970-01-01" }),
-    [text, projects, people, labels, sections, fallback?.uuid, today],
+    () => parseQuickAdd(text, { projects, people, meUuid, labels, sections, defaultProjectUuid: fallback?.uuid ?? null, today: today || "1970-01-01" }),
+    [text, projects, people, meUuid, labels, sections, fallback?.uuid, today],
   );
   const project = parsed.project ?? fallback;
   // A column's status or a section's name only applies while the task still goes to that project (`#other` overrides it).
