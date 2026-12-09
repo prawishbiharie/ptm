@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { idColumn, publicId, timestamps } from "../columns";
 
 export const users = pgTable(
@@ -13,6 +13,8 @@ export const users = pgTable(
     avatarUrl: text(),
     /** Whether the person is emailed about @mentions and assignments (needs email set up in the Workspace). */
     emailNotifications: boolean().notNull().default(true),
+    /** When the person closed the welcome checklist (null: not yet). Accounts that existed before it was built start out closed. */
+    onboardingDismissedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (t) => [
