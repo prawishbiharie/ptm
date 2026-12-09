@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, check, foreignKey, index, pgTable, primaryKey, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import { idColumn, publicId, timestamps } from "../columns";
 import { tasks } from "./tasks";
 import { workspaceIdColumn } from "./workspaces";
@@ -19,6 +19,7 @@ export const labels = pgTable(
     // Label names are unique per Workspace, ignoring case.
     uniqueIndex("labels_workspace_name_lower_unique").on(t.workspaceId, sql`lower(${t.name})`),
     unique("labels_id_workspace_unique").on(t.id, t.workspaceId),
+    check("labels_name_length", sql`char_length(btrim(${t.name})) between 1 and 40`),
   ],
 );
 

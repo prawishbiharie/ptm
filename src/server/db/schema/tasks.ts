@@ -87,6 +87,9 @@ export const tasks = pgTable(
       columns: [t.createdByMemberId, t.workspaceId],
       foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
     }),
+    check("tasks_title_length", sql`char_length(btrim(${t.title})) between 1 and 500`),
+    // Trigram index: the command palette searches titles with ILIKE '%text%'.
+    index("tasks_title_trgm_idx").using("gin", sql`${t.title} gin_trgm_ops`),
     check("tasks_number_positive", sql`${t.number} >= 1`),
     check("tasks_not_own_parent", sql`${t.parentTaskId} is null or ${t.parentTaskId} <> ${t.id}`),
     check("tasks_due_time_needs_date", sql`not ${t.dueHasTime} or ${t.dueAt} is not null`),

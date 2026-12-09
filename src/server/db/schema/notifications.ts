@@ -1,4 +1,5 @@
-import { bigint, foreignKey, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { bigint, check, foreignKey, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { idColumn, publicId } from "../columns";
 import { comments } from "./comments";
 import { tasks } from "./tasks";
@@ -43,6 +44,9 @@ export const notifications = pgTable(
     }),
     // One notice per person per comment, so editing a comment never notifies the same person twice.
     uniqueIndex("notifications_one_per_comment").on(t.commentId, t.recipientMemberId, t.type),
+    check("notifications_type_known", sql`${t.type} in ('mention', 'assignment')`),
+    // The unread count and the Unread tab.
+    index("notifications_unread_idx").on(t.workspaceId, t.recipientMemberId).where(sql`${t.readAt} is null`),
     index("notifications_recipient_idx").on(t.workspaceId, t.recipientMemberId, t.createdAt),
   ],
 );
