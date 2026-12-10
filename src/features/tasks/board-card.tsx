@@ -38,7 +38,8 @@ export function BoardCard({
         {task.title}
       </p>
       <LabelChips labels={task.labels} max={3} className="mt-2 flex-wrap" />
-      <div className="mt-3 flex items-center gap-2">
+      {/* Wraps instead of overflowing: on a crowded card the due date and people drop to their own line, right-aligned. */}
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2">
         <span className="flex-none whitespace-nowrap font-mono text-xs text-fg-3">{task.key}</span>
         <PriorityFlag priority={task.priority} />
         {task.subtaskTotal > 0 && (
@@ -50,7 +51,7 @@ export function BoardCard({
             {task.subtaskDone}/{task.subtaskTotal}
           </span>
         )}
-        <span className="ml-auto flex items-center gap-2">
+        <span className="ml-auto flex flex-none items-center gap-2">
           {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
           <AssigneeAvatars people={task.assignees} size={22} />
         </span>
