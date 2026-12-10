@@ -47,7 +47,10 @@ const stateJoin = (ws: WorkspaceContext) =>
     eq(projectUserState.workspaceMemberId, ws.memberId),
   );
 
-/** Sidebar data: favorites, the most recently visited other projects, and how many projects there are. */
+/**
+ * Sidebar data: the member's favorites and their other projects, each in the member's own order (what they dragged
+ * the list to; projects they never placed come last, oldest first), and how many projects there are.
+ */
 export const getSidebarProjects = cache(async (ws: WorkspaceContext) => {
   const rows = await db
     .select({
@@ -55,12 +58,11 @@ export const getSidebarProjects = cache(async (ws: WorkspaceContext) => {
       name: projects.name,
       key: projects.key,
       isFavorite: projectUserState.isFavorite,
-      lastVisitedAt: projectUserState.lastVisitedAt,
     })
     .from(projects)
     .leftJoin(projectUserState, stateJoin(ws))
     .where(visibleProjects(ws))
-    .orderBy(desc(projectUserState.lastVisitedAt), asc(projects.id));
+    .orderBy(sql`${projectUserState.sidebarPosition} asc nulls last`, asc(projects.id));
 
   const toSummary = (r: (typeof rows)[number]): ProjectSummary => ({
     uuid: r.uuid,
@@ -69,12 +71,27 @@ export const getSidebarProjects = cache(async (ws: WorkspaceContext) => {
     isFavorite: r.isFavorite ?? false,
   });
   const favorites = rows.filter((r) => r.isFavorite).map(toSummary);
-  // Recent shows visited projects that are not already favorites; a fresh Workspace shows the first few.
-  const others = rows.filter((r) => !r.isFavorite);
-  const visited = others.filter((r) => r.lastVisitedAt);
-  const recent = (visited.length > 0 ? visited : others).slice(0, 5).map(toSummary);
-  return { favorites, recent, total: rows.length };
+  const others = rows.filter((r) => !r.isFavorite).map(toSummary);
+  return { favorites, others, total: rows.length };
 });
+
+/**
+ * Saves the order of one sidebar list (favorites or the other projects), as the member dragged it. Only projects the
+ * member can see are kept; each gets its place in the order.
+ */
+export async function saveSidebarOrder(ws: WorkspaceContext, uuids: string[]) {
+  const visible = await db.select({ id: projects.id, uuid: projects.uuid }).from(projects).where(and(visibleProjects(ws), inArray(projects.uuid, uuids)));
+  const idOf = new Map(visible.map((p) => [p.uuid, p.id]));
+  const ordered = uuids.filter((u) => idOf.has(u));
+  if (ordered.length === 0) return;
+  await db
+    .insert(projectUserState)
+    .values(ordered.map((uuid, index) => ({ workspaceId: ws.id, workspaceMemberId: ws.memberId, projectId: idOf.get(uuid)!, sidebarPosition: (index + 1) * 1000 })))
+    .onConflictDoUpdate({
+      target: [projectUserState.workspaceMemberId, projectUserState.projectId],
+      set: { sidebarPosition: sql`excluded.sidebar_position` },
+    });
+}
 
 /** All visible projects with their open-task counts, for the All projects page. */
 export async function listProjects(ws: WorkspaceContext) {
@@ -195,17 +212,5 @@ export async function setProjectFavorite(ws: WorkspaceContext, projectId: number
     .onConflictDoUpdate({
       target: [projectUserState.workspaceMemberId, projectUserState.projectId],
       set: { isFavorite },
-    });
-}
-
-/** Records that a member opened a project, which feeds the sidebar's Recent list. */
-export async function recordProjectVisit(ws: WorkspaceContext, projectId: number) {
-  const now = new Date();
-  await db
-    .insert(projectUserState)
-    .values({ workspaceId: ws.id, workspaceMemberId: ws.memberId, projectId, lastVisitedAt: now })
-    .onConflictDoUpdate({
-      target: [projectUserState.workspaceMemberId, projectUserState.projectId],
-      set: { lastVisitedAt: now },
     });
 }

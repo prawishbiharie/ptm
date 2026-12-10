@@ -7,8 +7,8 @@ import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
 import { isValidProjectKey } from "@/lib/project-key";
 import { viewPrefsSchema } from "@/lib/view-prefs";
 import { createProject, type CreateProjectResult } from "@/server/projects/create-project";
-import { findProjectForUser, recordProjectVisit, saveViewPrefs, setProjectFavorite } from "@/server/projects/queries";
-import { listUserWorkspaces } from "@/server/workspaces/context";
+import { findProjectForUser, saveSidebarOrder, saveViewPrefs, setProjectFavorite } from "@/server/projects/queries";
+import { getActiveWorkspace, listUserWorkspaces } from "@/server/workspaces/context";
 
 const projectUuid = z.uuid();
 
@@ -23,16 +23,16 @@ export async function setFavoriteAction(uuid: string, isFavorite: boolean) {
   revalidatePath("/", "layout");
 }
 
-/** Notes that the signed-in member opened a project (feeds the sidebar's Recent list). */
-export async function visitProjectAction(uuid: string) {
-  const parsed = projectUuid.safeParse(uuid);
-  if (!parsed.success) return;
+/** Saves the order the signed-in member gave one sidebar list (favorites or the other projects). */
+export async function reorderSidebarProjectsAction(uuids: string[]) {
+  const parsed = z.array(projectUuid).max(500).safeParse(uuids);
+  if (!parsed.success) return { ok: false as const, error: "That order is not valid." };
   const user = await requireUser();
-  const found = await findProjectForUser(user, parsed.data);
-  if (!found) return;
-  await recordProjectVisit(found.workspace, found.project.id);
-  // The sidebar (Recent) sits above the page now, so it only changes when told to.
+  const workspace = await getActiveWorkspace(user);
+  if (!(await withinContentLimit("edit"))) return { ok: false as const, error: TOO_FAST };
+  await saveSidebarOrder(workspace, parsed.data);
   revalidatePath("/", "layout");
+  return { ok: true as const };
 }
 
 /** Remembers the signed-in member's filters, grouping and display choices for a project. */

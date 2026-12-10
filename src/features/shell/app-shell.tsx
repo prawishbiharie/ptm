@@ -40,8 +40,8 @@ export async function AppShell({
     listWorkspaceSections(workspace),
   ]);
   const projectUuids = new Set(projects.map((p) => p.uuid));
-  // The palette offers the projects the sidebar leads with: favorites first, then recent ones.
-  const recentProjects = [...sidebarProjects.favorites, ...sidebarProjects.recent].slice(0, 5);
+  // The palette offers the projects the sidebar leads with: favorites first, then the rest in the member's order.
+  const recentProjects = [...sidebarProjects.favorites, ...sidebarProjects.others].slice(0, 5);
 
   return (
     <ToastProvider>

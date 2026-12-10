@@ -179,7 +179,7 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       run: go(`/projects/${p.uuid}`),
     });
 
-    if (!text) return [...recentProjects.map((p) => projectEntry(p, "Recent")), ...actions];
+    if (!text) return [...recentProjects.map((p) => projectEntry(p, "Projects")), ...actions];
 
     const results = found?.results;
     const taskEntries: Entry[] = (results?.tasks ?? []).map((t) => ({

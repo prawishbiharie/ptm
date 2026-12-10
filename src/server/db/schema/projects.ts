@@ -111,7 +111,8 @@ export const projectUserState = pgTable(
     workspaceMemberId: bigint({ mode: "number" }).notNull(),
     projectId: bigint({ mode: "number" }).notNull(),
     isFavorite: boolean().notNull().default(false),
-    lastVisitedAt: timestamp({ withTimezone: true }),
+    // Where the project sits in this member's sidebar (A member's own order; null until they first drag, then after the ordered ones).
+    sidebarPosition: integer(),
     // { view, grouping, filters }
     viewPrefs: jsonb().notNull().default({}),
     ...timestamps,
@@ -131,6 +132,6 @@ export const projectUserState = pgTable(
     check("project_user_state_view_prefs_object", sql`jsonb_typeof(${t.viewPrefs}) = 'object'`),
     check("project_user_state_view_prefs_size", sql`char_length(${t.viewPrefs}::text) <= 20000`),
     index("project_user_state_project_idx").on(t.projectId),
-    index("project_user_state_recent_idx").on(t.workspaceId, t.workspaceMemberId, t.lastVisitedAt),
+    index("project_user_state_member_idx").on(t.workspaceId, t.workspaceMemberId, t.sidebarPosition),
   ],
 );

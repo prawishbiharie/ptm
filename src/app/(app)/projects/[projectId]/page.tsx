@@ -8,7 +8,6 @@ import { AddTaskButton } from "@/features/tasks/quick-add";
 import { TaskList } from "@/features/tasks/task-list";
 import { TaskPanel } from "@/features/tasks/task-panel";
 import { ViewPrefsProvider } from "@/features/projects/view-prefs";
-import { VisitTracker } from "@/features/projects/visit-tracker";
 import { requireUser } from "@/server/auth/session";
 import { listTaskActivity } from "@/server/activity/log";
 import { listTaskComments } from "@/server/comments/queries";
@@ -145,7 +144,6 @@ export default async function ProjectPage({
           )}
         </div>
       </ViewPrefsProvider>
-      <VisitTracker uuid={found.project.uuid} />
     </>
   );
 }
