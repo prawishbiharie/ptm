@@ -1,6 +1,6 @@
 import "server-only";
 import { and, count, eq, isNull } from "drizzle-orm";
-import { db } from "@/server/db";
+import { db, systemDb } from "@/server/db";
 import { workspaceMembers, workspaces } from "@/server/db/schema";
 import { insertProject } from "@/server/projects/create-project";
 
@@ -20,9 +20,10 @@ export async function countOwnedWorkspaces(userId: number): Promise<number> {
 /**
  * Creates a Workspace for a user: the user becomes its owner, and it starts with the default
  * "General" project (key GEN) holding the four default statuses. All in one transaction.
+ * Runs on the owner connection: the Workspace does not exist yet, so no request scope can name it.
  */
 export async function createWorkspace({ userId, name }: { userId: number; name: string }) {
-  return db.transaction(async (tx) => {
+  return systemDb.transaction(async (tx) => {
     const [workspace] = await tx.insert(workspaces).values({ name }).returning();
 
     const [member] = await tx

@@ -1,7 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { and, asc, count, desc, eq, exists, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { db } from "@/server/db";
+import { db, systemDb } from "@/server/db";
+import { runInScope, setRequestWorkspace } from "@/server/db/scope";
 import { projects, projectMembers, projectUserState, statuses, tasks, users, workspaceMembers, workspaces } from "@/server/db/schema";
 import { parseViewPrefs, type ViewPrefs } from "@/lib/view-prefs";
 import type { CurrentUser } from "@/server/auth/session";
@@ -132,7 +133,10 @@ export async function listProjects(ws: WorkspaceContext) {
  * so a URL never reveals whether a project exists.
  */
 export const findProjectForUser = cache(async (user: CurrentUser, projectUuid: string, includeArchived = false) => {
-  const [row] = await db
+  // The one lookup that deliberately crosses Workspaces (a link may point into another Workspace of the same person), so it
+  // reads on the owner connection. It is held to the user's own memberships by the join below; the visibility check after it
+  // runs under the found Workspace's scope again.
+  const [row] = await systemDb
     .select({
       project: { id: projects.id, uuid: projects.uuid, name: projects.name, key: projects.key, description: projects.description },
       workspace: {
@@ -162,8 +166,12 @@ export const findProjectForUser = cache(async (user: CurrentUser, projectUuid: s
   if (!row) return null;
 
   const ws: WorkspaceContext = row.workspace;
-  const [visible] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, row.project.id), visibleProjects(ws, { archived: includeArchived })));
+  const [visible] = await runInScope({ userId: user.id, workspaceId: ws.id }, () =>
+    db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, row.project.id), visibleProjects(ws, { archived: includeArchived }))),
+  );
   if (!visible) return null;
+  // This is the Workspace the rest of the request works in (actions reach their Workspace through the project they act on).
+  await setRequestWorkspace(ws.id);
   return { project: row.project, workspace: ws, isFavorite: row.isFavorite ?? false, viewPrefs: parseViewPrefs(row.viewPrefs) };
 });
 

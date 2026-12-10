@@ -6,6 +6,7 @@ import { db } from "@/server/db";
 import { workspaceMembers, workspaces } from "@/server/db/schema";
 import type { WorkspaceRole } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/session";
+import { setRequestUser, setRequestWorkspace } from "@/server/db/scope";
 import { createWorkspace } from "./create-workspace";
 
 export const ACTIVE_WORKSPACE_COOKIE = "ptm-workspace";
@@ -42,6 +43,7 @@ export const listUserWorkspaces = cache(async (userId: number): Promise<Workspac
  * A user with no Workspace (an interrupted sign-up) gets one created, so this never returns nothing.
  */
 export const getActiveWorkspace = cache(async (user: CurrentUser): Promise<WorkspaceContext> => {
+  await setRequestUser(user.id);
   let all = await listUserWorkspaces(user.id);
   if (all.length === 0) {
     await createWorkspace({ userId: user.id, name: `${user.name}'s workspace` });
@@ -59,5 +61,8 @@ export const getActiveWorkspace = cache(async (user: CurrentUser): Promise<Works
       .where(and(eq(workspaceMembers.userId, user.id), isNull(workspaceMembers.removedAt)));
   }
   const preferred = (await cookies()).get(ACTIVE_WORKSPACE_COOKIE)?.value;
-  return all.find((w) => w.uuid === preferred) ?? all[0];
+  const active = all.find((w) => w.uuid === preferred) ?? all[0];
+  // From here on the database lets this request see this Workspace's rows (and no other's).
+  await setRequestWorkspace(active.id);
+  return active;
 });

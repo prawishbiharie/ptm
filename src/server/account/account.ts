@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { APIError } from "better-auth/api";
 import { and, count, desc, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/server/db";
+import { db, systemDb } from "@/server/db";
 import { accounts, sessions, users, workspaceMembers, workspaces } from "@/server/db/schema";
 import { describeDevice } from "@/lib/user-agent";
 import { recordWorkspaceActivity } from "@/server/activity/log";
@@ -147,7 +147,8 @@ export async function deletionBlockers(user: CurrentUser): Promise<DeletionBlock
     .where(and(eq(workspaceMembers.userId, user.id), eq(workspaceMembers.role, "owner"), isNull(workspaceMembers.removedAt)));
   const blockers: DeletionBlock[] = [];
   for (const w of owned) {
-    const [{ others }] = await db
+    // Counts the people of Workspaces other than the active one: owner connection.
+    const [{ others }] = await systemDb
       .select({ others: count() })
       .from(workspaceMembers)
       .where(and(eq(workspaceMembers.workspaceId, w.id), isNull(workspaceMembers.removedAt), ne(workspaceMembers.userId, user.id)));
@@ -182,7 +183,8 @@ export async function deleteAccount(user: CurrentUser, password: string): Promis
   // End this browser's session first, so the cookie is cleared with it.
   await auth.api.signOut({ headers: await headers() });
 
-  await db.transaction(async (tx) => {
+  // Leaves every Workspace at once, not only the active one: owner connection.
+  await systemDb.transaction(async (tx) => {
     const memberships = await tx
       .select({ id: workspaceMembers.id, workspaceId: workspaceMembers.workspaceId, role: workspaceMembers.role })
       .from(workspaceMembers)

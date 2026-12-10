@@ -9,7 +9,7 @@ import { safeNext } from "@/lib/safe-next";
 import { auth } from "@/server/auth";
 import { clientIp as clientKey, rateLimit } from "@/server/auth/rate-limit";
 import { checkSignUp, signUpRefusal } from "@/server/auth/signup-policy";
-import { db } from "@/server/db";
+import { db, systemDb } from "@/server/db";
 import { users, workspaceMembers } from "@/server/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { emailVerificationRequired } from "@/server/email/platform";
@@ -60,7 +60,8 @@ async function genuineNewUserId(rawId: string, email: string): Promise<number | 
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, id));
   if (!user || user.email.toLowerCase() !== email.toLowerCase()) return null;
-  const [membership] = await db.select({ id: workspaceMembers.id }).from(workspaceMembers).where(eq(workspaceMembers.userId, id)).limit(1);
+  // No session yet, so no Workspace scope: the owner connection checks whether this account is already in a Workspace.
+  const [membership] = await systemDb.select({ id: workspaceMembers.id }).from(workspaceMembers).where(eq(workspaceMembers.userId, id)).limit(1);
   return membership ? null : id;
 }
 

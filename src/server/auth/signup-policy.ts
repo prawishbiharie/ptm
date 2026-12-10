@@ -1,6 +1,6 @@
 import "server-only";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
-import { db } from "@/server/db";
+import { db, systemDb } from "@/server/db";
 import { invitations, users } from "@/server/db/schema";
 
 /**
@@ -46,7 +46,8 @@ async function hasNoUsers() {
 
 /** True when some Workspace has a pending, unexpired invitation for this address. */
 async function hasPendingInvitation(email: string) {
-  const [row] = await db
+  // Looks across all Workspaces by email, before the person has an account: owner connection.
+  const [row] = await systemDb
     .select({ id: invitations.id })
     .from(invitations)
     .where(and(eq(invitations.email, email), isNull(invitations.acceptedAt), isNull(invitations.revokedAt), gt(invitations.expiresAt, new Date())))
