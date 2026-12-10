@@ -41,7 +41,7 @@ const emptyText: Record<TabId, { title: string; description: string }> = {
  * My Tasks: the tasks assigned to the signed-in member, in tabs for Today, Upcoming and Overdue.
  * Completed tasks are hidden unless switched on under Display.
  */
-export function MyTasks({ tasks, serverToday }: { tasks: MyTask[]; serverToday: string }) {
+export function MyTasks({ tasks, serverToday, selectedTaskUuid }: { tasks: MyTask[]; serverToday: string; /** The task open in the side panel, if any. */ selectedTaskUuid: string | null }) {
   const today = useToday(serverToday);
   const [tab, setTab] = useState<TabId>("today");
   const [showCompleted, setShowCompleted] = useState(false);
@@ -125,7 +125,7 @@ export function MyTasks({ tasks, serverToday }: { tasks: MyTask[]; serverToday: 
               description={emptyText[id].description}
             />
           ) : (
-            <TaskGroups tasks={byTab[id]} grouped={id === "upcoming"} today={today} onToggleDone={toggleDone} />
+            <TaskGroups tasks={byTab[id]} grouped={id === "upcoming"} today={today} selectedTaskUuid={selectedTaskUuid} onToggleDone={toggleDone} />
           )}
           {!showCompleted && id === "today" && (
             <p className="mt-6 flex items-center gap-2 border-t border-line px-2 pt-4 text-[13px] text-fg-3">
@@ -165,18 +165,20 @@ function TaskGroups({
   tasks,
   grouped,
   today,
+  selectedTaskUuid,
   onToggleDone,
 }: {
   tasks: MyTask[];
   grouped: boolean;
   today: string;
+  selectedTaskUuid: string | null;
   onToggleDone: (task: MyTask, done: boolean) => void;
 }) {
   if (!grouped) {
     return (
       <ul className="m-0 list-none p-0">
         {tasks.map((task) => (
-          <Row key={task.uuid} task={task} today={today} onToggleDone={onToggleDone} />
+          <Row key={task.uuid} task={task} today={today} selected={task.uuid === selectedTaskUuid} onToggleDone={onToggleDone} />
         ))}
       </ul>
     );
@@ -199,7 +201,7 @@ function TaskGroups({
           </h2>
           <ul className="m-0 list-none p-0">
             {group.tasks.map((task) => (
-              <Row key={task.uuid} task={task} today={today} onToggleDone={onToggleDone} />
+              <Row key={task.uuid} task={task} today={today} selected={task.uuid === selectedTaskUuid} onToggleDone={onToggleDone} />
             ))}
           </ul>
         </section>
@@ -208,13 +210,16 @@ function TaskGroups({
   );
 }
 
-function Row({ task, today, onToggleDone }: { task: MyTask; today: string; onToggleDone: (task: MyTask, done: boolean) => void }) {
+function Row({ task, today, selected, onToggleDone }: { task: MyTask; today: string; selected: boolean; onToggleDone: (task: MyTask, done: boolean) => void }) {
   const due = task.dueDate && !task.done ? <DueChip date={task.dueDate} today={today} /> : null;
   return (
     <SwipeRow
       done={task.done}
       onSwipe={() => onToggleDone(task, !task.done)}
-      className="group relative flex min-h-11 items-center gap-3 rounded-control px-2 hover:bg-hover @max-[700px]:items-start @max-[700px]:py-2"
+      className={cn(
+        "group relative flex min-h-11 items-center gap-3 rounded-control px-2 @max-[700px]:items-start @max-[700px]:py-2",
+        selected ? "bg-accent-tint" : "hover:bg-hover",
+      )}
     >
       <button
         type="button"
@@ -228,7 +233,9 @@ function Row({ task, today, onToggleDone }: { task: MyTask; today: string; onTog
       <span className="w-20 flex-none truncate font-mono text-xs text-fg-3 @max-[560px]:hidden">{task.key}</span>
       <div className="min-w-0 flex-1">
         <Link
-          href={`/projects/${task.project.uuid}?task=${task.uuid}`}
+          href={`/my-tasks?task=${task.uuid}`}
+          scroll={false}
+          aria-current={selected ? "true" : undefined}
           className={cn(
             "block truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent @max-[700px]:line-clamp-2 @max-[700px]:whitespace-normal",
             task.done && "text-fg-3 line-through",
