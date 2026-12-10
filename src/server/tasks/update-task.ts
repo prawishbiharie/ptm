@@ -1,17 +1,17 @@
 import "server-only";
-import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/server/db";
-import { statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
-import { notifyAssignment } from "@/server/notifications/notifications";
+import { statuses, tasks } from "@/server/db/schema";
 import { queueNotificationEmails } from "@/server/notifications/email";
 import { recordDescriptionEdit, recordStatusChange, recordTaskActivity } from "@/server/activity/log";
 import { assertCanComplete } from "./open-subtasks";
+import { changeTaskAssignees, type AssigneeChange } from "./assignees";
 import { positionAt } from "./position";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
-/** The fields the task panel can change. Missing means unchanged; `null` clears due date and assignee. */
+/** The fields the task panel can change. Missing means unchanged; `null` clears the due date. */
 export type TaskPatch = {
   title?: string;
   /** The rich-text description, or null to clear it. */
@@ -26,7 +26,8 @@ export type TaskPatch = {
   dueDate?: string | null;
   /** Internal ids: the caller has already resolved public ids inside this Workspace and project. */
   statusId?: number;
-  assigneeMemberId?: number | null;
+  /** People to put on the task and take off it (internal ids of active members). */
+  assignees?: AssigneeChange;
   /**
    * Gives a top-level task a new spot in the project's order: right above `beforeTaskUuid`, or else right below
    * `afterTaskUuid`. With neither it stays where it is. The List uses it to reorder inside any grouping.
@@ -65,7 +66,6 @@ export async function updateTask(
         priority: tasks.priority,
         dueAt: tasks.dueAt,
         statusId: tasks.statusId,
-        assigneeMemberId: tasks.assigneeMemberId,
         parentTaskId: tasks.parentTaskId,
         description: tasks.description,
         descriptionVersion: tasks.descriptionVersion,
@@ -88,7 +88,6 @@ export async function updateTask(
       set.descriptionVersion = descriptionVersion;
     }
     if (patch.priority !== undefined) set.priority = patch.priority;
-    if (patch.assigneeMemberId !== undefined) set.assigneeMemberId = patch.assigneeMemberId;
     if (patch.dueDate !== undefined) {
       set.dueAt = patch.dueDate ? new Date(`${patch.dueDate}T00:00:00Z`) : null;
       set.dueHasTime = false;
@@ -136,13 +135,11 @@ export async function updateTask(
       await recordTaskActivity(tx, ws, task.id, "task.title_changed", { from: task.title, to: patch.title });
     }
     if (patch.statusId !== undefined) await recordStatusChange(tx, ws, task.id, task.statusId, patch.statusId);
-    if (patch.assigneeMemberId !== undefined && patch.assigneeMemberId !== task.assigneeMemberId) {
-      const names = await memberNames(tx, ws, [task.assigneeMemberId, patch.assigneeMemberId]);
-      await recordTaskActivity(tx, ws, task.id, "task.assignee_changed", {
-        from: task.assigneeMemberId ? (names.get(task.assigneeMemberId) ?? null) : null,
-        to: patch.assigneeMemberId ? (names.get(patch.assigneeMemberId) ?? null) : null,
-      });
-      if (patch.assigneeMemberId) await notifyAssignment(tx, ws, { projectId, taskId: task.id, assigneeMemberId: patch.assigneeMemberId });
+    let assigned = false;
+    if (patch.assignees) {
+      assigned = await changeTaskAssignees(tx, ws, { id: task.id, projectId }, patch.assignees);
+      // Other people's pages refresh on task changes; touching the task also keeps "updated" honest.
+      if (Object.keys(set).length === 0) await tx.update(tasks).set({ updatedAt: new Date() }).where(eq(tasks.id, task.id));
     }
     if (patch.dueDate !== undefined && patch.dueDate !== day(task.dueAt)) {
       await recordTaskActivity(tx, ws, task.id, "task.due_changed", { from: day(task.dueAt), to: patch.dueDate });
@@ -151,11 +148,11 @@ export async function updateTask(
       await recordTaskActivity(tx, ws, task.id, "task.priority_changed", { from: task.priority, to: patch.priority });
     }
     if (patch.description !== undefined) await recordDescriptionEdit(tx, ws, task.id);
-    return { descriptionVersion };
+    return { descriptionVersion, assigned };
   });
   // After the commit, so a new assignment notice exists when the emailer looks for it.
-  if (updated && patch.assigneeMemberId) await queueNotificationEmails(ws.id);
-  return updated;
+  if (updated && updated.assigned) await queueNotificationEmails(ws.id);
+  return updated && { descriptionVersion: updated.descriptionVersion };
 }
 
 /** Soft-deletes a task and its subtasks: they leave every view but stay in the database. */
@@ -177,13 +174,3 @@ export async function deleteTask(ws: WorkspaceContext, projectId: number, taskUu
 }
 
 /** Display names of workspace members by internal id (ids that are null are skipped). */
-async function memberNames(tx: Pick<typeof db, "select">, ws: WorkspaceContext, ids: (number | null)[]) {
-  const wanted = ids.filter((id): id is number => id !== null);
-  if (wanted.length === 0) return new Map<number, string>();
-  const rows = await tx
-    .select({ id: workspaceMembers.id, name: users.name })
-    .from(workspaceMembers)
-    .innerJoin(users, eq(users.id, workspaceMembers.userId))
-    .where(and(eq(workspaceMembers.workspaceId, ws.id), inArray(workspaceMembers.id, wanted)));
-  return new Map(rows.map((r) => [r.id, r.name]));
-}

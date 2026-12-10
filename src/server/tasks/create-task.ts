@@ -3,7 +3,7 @@ import { and, eq, isNull, max, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { projects, statuses, tasks } from "@/server/db/schema";
 import { recordTaskActivity } from "@/server/activity/log";
-import { notifyAssignment } from "@/server/notifications/notifications";
+import { changeTaskAssignees } from "./assignees";
 import { queueNotificationEmails } from "@/server/notifications/email";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
@@ -14,7 +14,8 @@ export type NewTask = {
   priority?: Priority;
   /** Calendar day ("YYYY-MM-DD"). Stored as UTC midnight with `dueHasTime` false. */
   dueDate?: string | null;
-  assigneeMemberId?: number | null;
+  /** Internal ids of active members of this Workspace (the caller has checked them). */
+  assigneeMemberIds?: number[];
   /** Internal id of one of the project's statuses; the project's default status when omitted. */
   statusId?: number;
   /** Internal id of one of the project's sections; the caller has checked it. Top-level tasks only. */
@@ -72,7 +73,6 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
         completedAt: status.category === "done" ? new Date() : null,
         title: input.title,
         priority: input.priority ?? "none",
-        assigneeMemberId: input.assigneeMemberId ?? null,
         dueAt: input.dueDate ? new Date(`${input.dueDate}T00:00:00Z`) : null,
         dueHasTime: false,
         position: (last?.position ?? 0) + 1000,
@@ -81,15 +81,15 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
       .returning({ id: tasks.id, uuid: tasks.uuid, number: tasks.number });
 
     await recordTaskActivity(tx, ws, task.id, "task.created");
-    if (input.assigneeMemberId) {
-      await notifyAssignment(tx, ws, { projectId: input.projectId, taskId: task.id, assigneeMemberId: input.assigneeMemberId });
-    }
+    const assigned = input.assigneeMemberIds?.length
+      ? await changeTaskAssignees(tx, ws, { id: task.id, projectId: input.projectId }, { add: input.assigneeMemberIds, remove: [] })
+      : false;
     if (input.parentTaskId) {
       await recordTaskActivity(tx, ws, input.parentTaskId, "task.subtask_added", { key: `${project.key}-${task.number}`, title: input.title });
     }
-    return task;
+    return { task, assigned };
   });
   // After the commit, so the notice exists when the emailer looks for it.
-  if (input.assigneeMemberId) await queueNotificationEmails(ws.id);
-  return created;
+  if (created.assigned) await queueNotificationEmails(ws.id);
+  return created.task;
 }

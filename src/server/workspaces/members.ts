@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
-import { tasks, users, workspaceMembers, workspaces } from "@/server/db/schema";
+import { taskAssignees, users, workspaceMembers, workspaces } from "@/server/db/schema";
 import { canChangeMember, rolesAssignableBy, type WorkspaceRole } from "@/lib/roles";
 import { recordWorkspaceActivity } from "@/server/activity/log";
 import type { WorkspaceContext } from "./context";
@@ -115,11 +115,8 @@ export async function leaveWorkspace(ws: WorkspaceContext): Promise<MemberResult
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** Takes a member out of a Workspace and clears the tasks assigned to them. The caller records the activity. */
+/** Takes a member out of a Workspace and takes them off every task they were assigned to. The caller records the activity. */
 export async function takeOut(tx: Tx, ws: WorkspaceContext, memberId: number) {
   await tx.update(workspaceMembers).set({ removedAt: new Date() }).where(eq(workspaceMembers.id, memberId));
-  await tx
-    .update(tasks)
-    .set({ assigneeMemberId: null })
-    .where(and(eq(tasks.workspaceId, ws.id), eq(tasks.assigneeMemberId, memberId)));
+  await tx.delete(taskAssignees).where(and(eq(taskAssignees.workspaceId, ws.id), eq(taskAssignees.memberId, memberId)));
 }

@@ -104,7 +104,7 @@ export function dueBucketOf(dueDate: string | null, today: string): DueBucket {
 }
 
 type Filterable = {
-  assignee: { uuid: string } | null;
+  assignees: { uuid: string }[];
   statusUuid: string;
   priority: Priority;
   labels: { uuid: string }[];
@@ -126,7 +126,10 @@ export function visibleTasks<T extends Filterable>(
   if (noFilters && prefs.showClosed) return tasks;
   return tasks.filter((t) => {
     if (!prefs.showClosed && isClosed(categoryOf.get(t.statusUuid))) return false;
-    if (prefs.assignees.length > 0 && !prefs.assignees.includes(t.assignee?.uuid ?? UNASSIGNED)) return false;
+    if (prefs.assignees.length > 0) {
+      const mine = t.assignees.length === 0 ? [UNASSIGNED] : t.assignees.map((a) => a.uuid);
+      if (!prefs.assignees.some((id) => mine.includes(id))) return false;
+    }
     if (prefs.statuses.length > 0 && !prefs.statuses.includes(t.statusUuid)) return false;
     if (prefs.priorities.length > 0 && !prefs.priorities.includes(t.priority)) return false;
     if (prefs.labels.length > 0) {

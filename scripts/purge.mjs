@@ -87,6 +87,7 @@ async function emptyTrash(client) {
       ["notifications", `delete from notifications where task_id in (select id from purge_tasks) or comment_id in (select id from purge_comments)`],
       ["comments", `delete from comments where id in (select id from purge_comments)`],
       ["task_labels", `delete from task_labels where task_id in (select id from purge_tasks)`],
+      ["task_assignees", `delete from task_assignees where task_id in (select id from purge_tasks)`],
       ["task_key_aliases", `delete from task_key_aliases where task_id in (select id from purge_tasks)`],
       ["activity_log", `delete from activity_log where (entity_type = 'task' and entity_id in (select id from purge_tasks))
         or (entity_type = 'project' and entity_id in (select id from purge_projects))`],

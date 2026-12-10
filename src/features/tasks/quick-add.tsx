@@ -188,7 +188,8 @@ function QuickAddDialog({
     [text, projects, people, meUuid, labels, sections, fallback?.uuid, today],
   );
   const project = parsed.project ?? fallback;
-  const assignee = parsed.assignee ?? (assignToMe ? (people.find((p) => p.uuid === meUuid) ?? null) : null);
+  const me = assignToMe ? people.find((p) => p.uuid === meUuid) : undefined;
+  const assignees = parsed.assignees.length > 0 ? parsed.assignees : me ? [me] : [];
   // A column's status or a section's name only applies while the task still goes to that project (`#other` overrides it).
   const sameProject = target && project?.uuid === target.projectUuid ? target : null;
   const status = sameProject?.statusUuid ? { uuid: sameProject.statusUuid, name: sameProject.statusName ?? "" } : null;
@@ -206,7 +207,7 @@ function QuickAddDialog({
         title: parsed.title,
         priority: parsed.priority ?? "none",
         dueDate: parsed.dueDate,
-        assigneeUuid: assignee?.uuid ?? null,
+        assigneeUuids: assignees.map((p) => p.uuid),
         labelUuids: parsed.labels.map((l) => l.uuid),
         statusUuid: status?.uuid ?? null,
         sectionUuid: section?.uuid ?? null,
@@ -280,16 +281,16 @@ function QuickAddDialog({
                 </Chip>
               )}
               {parsed.dueDate && <DueChip date={parsed.dueDate} today={today} className="h-7 px-2 text-[13px]" />}
-              {assignee && (
-                <Chip>
-                  <Avatar name={assignee.name} id={assignee.uuid} size={16} />
-                  {assignee.uuid === meUuid ? "You" : assignee.name}
+              {assignees.map((person) => (
+                <Chip key={person.uuid}>
+                  <Avatar name={person.name} id={person.uuid} size={16} />
+                  {person.uuid === meUuid ? "You" : person.name}
                 </Chip>
-              )}
+              ))}
               {parsed.labels.map((label) => (
                 <LabelChip key={label.uuid} label={label} className="h-7 px-2 text-[13px]" />
               ))}
-              {!parsed.dueDate && !assignee && !parsed.priority && parsed.labels.length === 0 && !section && (
+              {!parsed.dueDate && assignees.length === 0 && !parsed.priority && parsed.labels.length === 0 && !section && (
                 <span className="flex items-center gap-1.5 text-xs text-fg-3">
                   <Calendar size={12} strokeWidth={1.75} aria-hidden="true" />
                   <User size={12} strokeWidth={1.75} aria-hidden="true" />

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { AssigneeAvatars } from "./assignee-avatars";
 import { DueChip } from "@/components/ui/due-chip";
 import { LabelChips } from "@/components/ui/label-chip";
 import { PriorityFlag } from "@/components/ui/priority-flag";
@@ -89,7 +89,7 @@ export function TaskRow({
       {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
       </div>
       </div>
-      <Avatar name={task.assignee?.name ?? null} id={task.assignee?.uuid} size={24} />
+      <AssigneeAvatars people={task.assignees} size={24} />
     </SwipeRow>
   );
 }
@@ -137,7 +137,7 @@ export function SubtaskRow({
         {task.title}
       </Link>
       {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
-      <Avatar name={task.assignee?.name ?? null} id={task.assignee?.uuid} size={24} />
+      <AssigneeAvatars people={task.assignees} size={24} />
     </SwipeRow>
   );
 }

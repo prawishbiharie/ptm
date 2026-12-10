@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
-import { projects, statuses, tasks } from "@/server/db/schema";
+import { projects, statuses, taskAssignees, tasks } from "@/server/db/schema";
 import { addDays } from "@/lib/dates";
 import type { Priority } from "@/lib/task-fields";
 import { visibleProjects } from "@/server/projects/queries";
@@ -60,7 +60,7 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
     .where(
       and(
         eq(tasks.workspaceId, ws.id),
-        eq(tasks.assigneeMemberId, ws.memberId),
+        assignedToMe(ws),
         isNull(tasks.deletedAt),
         isNull(tasks.archivedAt),
         ne(statuses.category, "canceled"),
@@ -107,7 +107,7 @@ export async function listMyTaskDueCounts(ws: WorkspaceContext, today: string): 
     .where(
       and(
         eq(tasks.workspaceId, ws.id),
-        eq(tasks.assigneeMemberId, ws.memberId),
+        assignedToMe(ws),
         isNull(tasks.deletedAt),
         isNull(tasks.archivedAt),
         inArray(statuses.category, ["not_started", "active"]),
@@ -116,4 +116,9 @@ export async function listMyTaskDueCounts(ws: WorkspaceContext, today: string): 
       ),
     )
     .groupBy(day);
+}
+
+/** The task has the signed-in member among its assignees. */
+function assignedToMe(ws: WorkspaceContext) {
+  return sql`exists (select 1 from ${taskAssignees} where ${taskAssignees.taskId} = ${tasks.id} and ${taskAssignees.workspaceId} = ${ws.id} and ${taskAssignees.memberId} = ${ws.memberId})`;
 }

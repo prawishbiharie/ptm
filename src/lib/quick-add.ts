@@ -1,6 +1,6 @@
 import type { Tone } from "@/components/ui/tone";
 import { addDays, weekdayOf } from "@/lib/dates";
-import type { Priority } from "@/lib/task-fields";
+import { MAX_ASSIGNEES, type Priority } from "@/lib/task-fields";
 
 export type QuickAddProject = { uuid: string; name: string; key: string };
 export type QuickAddPerson = { uuid: string; name: string };
@@ -14,7 +14,8 @@ export type QuickAddResult = {
   priority: Priority | null;
   /** Calendar day ("YYYY-MM-DD"). */
   dueDate: string | null;
-  assignee: QuickAddPerson | null;
+  /** The people named with `+person`, each at most once, in the order typed. */
+  assignees: QuickAddPerson[];
   /** The Workspace labels named with `@label`, each at most once. */
   labels: QuickAddLabel[];
   /** The section named with `/section`, one of the sections of the task's project. */
@@ -300,7 +301,7 @@ function endOfMonth(today: string) {
 
 /**
  * Reads a quick-add line like `Fix login bug #Web +Dana p2 tomorrow`.
- * Recognized: `#project` (name or key), `+person` (`+me` is yourself), `p1` to `p4`, and dates (see `readDate`: tomorrow,
+ * Recognized: `#project` (name or key), `+person` (any number; `+me` is yourself), `p1` to `p4`, and dates (see `readDate`: tomorrow,
  * weekdays, "next week", "in 2 weeks", "end of month", "Dec 10", "10th of March", "2026-12-10"; "on", "by" or "due" in front is taken along). Anything not recognized stays in the
  * title as plain text; an ambiguous or unknown name is never guessed. Pure: `today` is passed in.
  * `/section` names a section of the task's project (the one named with `#project`, else `defaultProjectUuid`); only the first one that resolves is used.
@@ -319,7 +320,7 @@ export function parseQuickAdd(
     today: string;
   },
 ): QuickAddResult {
-  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, assignee: null, labels: [], section: null };
+  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, assignees: [], labels: [], section: null };
   const tokens = text.split(/\s+/).filter(Boolean);
   // Matching ignores case and punctuation at the end of a word ("Friday," or "+Dana."), but the title keeps the words as typed.
   const words = tokens.map((t) => t.toLowerCase().replace(/[.,;:!?)\]]+$/, ""));
@@ -338,11 +339,11 @@ export function parseQuickAdd(
         result.project = project;
         continue;
       }
-    } else if (token.startsWith("+") && !result.assignee) {
+    } else if (token.startsWith("+") && result.assignees.length < MAX_ASSIGNEES) {
       const me = lower === "+me" ? context.people.find((p) => p.uuid === context.meUuid) : undefined;
       const person = me ?? (lower === "+me" ? null : resolveName(typed.slice(1), context.people));
       if (person) {
-        result.assignee = person;
+        if (!result.assignees.some((p) => p.uuid === person.uuid)) result.assignees.push(person);
         continue;
       }
     } else if (token.startsWith("@")) {

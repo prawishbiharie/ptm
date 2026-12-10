@@ -46,9 +46,20 @@ type Placement = { taskUuid: string; patch: Partial<Task>; beforeUuid: string | 
 /** Where a dragged row would land: the group (its key), the row it goes above and the row it goes below (when it ends the group). */
 type Drop = { groupKey: string; beforeUuid: string | null; afterUuid: string | null };
 
-/** The rows of a group as they are on screen right now, without the one being dragged. */
+/**
+ * A row's drag id: its group and its task. With Group by assignee a task shows once per assignee, and every row needs
+ * its own id; the group also says where a drag started (the person to take off when it lands in another group).
+ */
+/** The Group by assignee group of tasks without anyone. */
+const UNASSIGNED_GROUP = "unassigned";
+
+const dragId = (groupKey: string, taskUuid: string) => `${groupKey}|${taskUuid}`;
+const taskOfDrag = (id: UniqueIdentifier) => String(id).split("|").at(-1) ?? "";
+const groupOfDrag = (id: UniqueIdentifier) => String(id).split("|")[0] ?? "";
+
+/** The rows of a group as they are on screen right now, without the task being dragged. */
 function groupRows(group: HTMLElement, activeId: UniqueIdentifier) {
-  return [...group.querySelectorAll<HTMLElement>("[data-task-uuid]")].filter((el) => el.dataset.taskUuid !== String(activeId));
+  return [...group.querySelectorAll<HTMLElement>("[data-task-uuid]")].filter((el) => el.dataset.taskUuid !== taskOfDrag(activeId));
 }
 
 /** The group under the drag and the first row whose middle is below the drag spot: the row goes above it. */
@@ -121,9 +132,10 @@ export function TaskList({
   const [prompt, setPrompt] = useState<Task | null>(null);
   const showToast = useToast();
   // A drop into a Done status that waits for the answer about open subtasks.
-  const [pendingMove, setPendingMove] = useState<{ task: Task; target: Drop } | null>(null);
+  const [pendingMove, setPendingMove] = useState<{ task: Task; target: Drop; from: string } | null>(null);
   const [dragError, setDragError] = useState<string | null>(null);
-  const [activeUuid, setActiveUuid] = useState<UniqueIdentifier | null>(null);
+  const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
+  const activeUuid = activeId === null ? null : taskOfDrag(activeId);
   const [drop, setDrop] = useState<Drop | null>(null);
   const { open: openQuickAdd } = useQuickAdd();
   const sensors = useSensors(
@@ -157,14 +169,6 @@ export function TaskList({
 
   const activeTask = activeUuid ? shown.find((t) => t.uuid === activeUuid) : undefined;
 
-  /** The group a task is in under the current grouping, as a group key. */
-  function groupKeyOf(task: Task): string {
-    if (prefs.group === "status") return task.statusUuid;
-    if (prefs.group === "priority") return task.priority;
-    if (prefs.group === "assignee") return task.assignee?.uuid ?? "unassigned";
-    if (prefs.group === "section") return task.sectionUuid && sections.some((s) => s.uuid === task.sectionUuid) ? task.sectionUuid : NO_SECTION;
-    return "all";
-  }
 
   /** Whether an empty group can take a drop: status and priority groups can, unless a filter or hidden closed tasks would make the task vanish. */
   function canDropInEmpty(key: string): boolean {
@@ -184,14 +188,14 @@ export function TaskList({
   }
 
   function onDragEnd(event: DragEndEvent) {
-    setActiveUuid(null);
+    setActiveId(null);
     setDrop(null);
-    const task = shown.find((t) => t.uuid === event.active.id);
+    const task = shown.find((t) => t.uuid === taskOfDrag(event.active.id));
     const target = dropFor(event);
     if (!task || !target || !groups.some((g) => g.key === target.groupKey)) return;
 
     // Dropping a row back where it already is changes nothing.
-    const currentKey = groupKeyOf(task);
+    const currentKey = groupOfDrag(event.active.id);
     if (target.groupKey === currentKey) {
       const list = groups.find((g) => g.key === currentKey)?.tasks ?? [];
       const at = list.findIndex((t) => t.uuid === task.uuid);
@@ -200,15 +204,18 @@ export function TaskList({
 
     // Marking a task Done while it has open subtasks needs a yes first.
     if (prefs.group === "status" && categoryOf.get(target.groupKey) === "done" && categoryOf.get(task.statusUuid) !== "done" && task.subtaskOpen > 0) {
-      setPendingMove({ task, target });
+      setPendingMove({ task, target, from: currentKey });
       return;
     }
-    place(task, target);
+    place(task, target, currentKey);
   }
 
-  /** Puts a task where it was dropped: into the group (its section, status, priority or assignee changes with it) and at that spot. */
-  function place(task: Task, target: Drop, confirmOpenSubtasks = false) {
-    const changed = target.groupKey !== groupKeyOf(task);
+  /**
+   * Puts a task where it was dropped: into the group (its section, status, priority or assignee changes with it) and at
+   * that spot. `from` is the group the row was picked up in.
+   */
+  function place(task: Task, target: Drop, from: string, confirmOpenSubtasks = false) {
+    const changed = target.groupKey !== from;
     const spot = { beforeTaskUuid: target.beforeUuid, afterTaskUuid: target.afterUuid };
     let patch: Partial<Task> = {};
     let save: () => Promise<{ ok: true } | { ok: false; error: string; openSubtasks?: number }>;
@@ -224,12 +231,16 @@ export function TaskList({
       if (changed) patch = { priority: target.groupKey as Task["priority"] };
       save = () => safe(updateTaskAction)(projectUuid, task.uuid, { ...(changed ? { priority: target.groupKey as Task["priority"] } : {}), place: spot });
     } else if (prefs.group === "assignee") {
+      // From one person to another: the first comes off the task, the second goes on (others stay). Into Unassigned: everyone comes off.
+      let change: { add: string[]; remove: string[] } | undefined;
       if (changed) {
-        const assignee = target.groupKey === "unassigned" ? null : (shown.find((t) => t.assignee?.uuid === target.groupKey)?.assignee ?? null);
-        patch = { assignee };
+        const to = target.groupKey === UNASSIGNED_GROUP ? null : target.groupKey;
+        change = to === null ? { add: [], remove: task.assignees.map((a) => a.uuid) } : { add: [to], remove: from === UNASSIGNED_GROUP ? [] : [from] };
+        const person = to === null ? null : { uuid: to, name: groups.find((g) => g.key === to)?.label ?? "" };
+        const kept = task.assignees.filter((a) => !change!.remove.includes(a.uuid) && a.uuid !== to);
+        patch = { assignees: person ? [...kept, person].sort((a, b) => a.name.localeCompare(b.name)) : kept };
       }
-      save = () =>
-        safe(updateTaskAction)(projectUuid, task.uuid, { ...(changed ? { assigneeUuid: target.groupKey === "unassigned" ? null : target.groupKey } : {}), place: spot });
+      save = () => safe(updateTaskAction)(projectUuid, task.uuid, { ...(change ? { assignees: change } : {}), place: spot });
     } else {
       save = () => safe(updateTaskAction)(projectUuid, task.uuid, { place: spot });
     }
@@ -240,7 +251,7 @@ export function TaskList({
       const result = await save();
       if (!result.ok) {
         // The page was out of date and the task has open subtasks after all: ask now.
-        if (result.openSubtasks) setPendingMove({ task: { ...task, subtaskOpen: result.openSubtasks }, target });
+        if (result.openSubtasks) setPendingMove({ task: { ...task, subtaskOpen: result.openSubtasks }, target, from });
         else setDragError(result.error);
       }
     });
@@ -248,14 +259,14 @@ export function TaskList({
 
   // Screen readers get task and group names, never ids. There is no keyboard drag in the List: the task panel's pills (Status, Assignee, Priority, Section) are the keyboard route.
   const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${shown.find((t) => t.uuid === active.id)?.title ?? "task"}.`,
+    onDragStart: ({ active }) => `Picked up ${shown.find((t) => t.uuid === taskOfDrag(active.id))?.title ?? "task"}.`,
     onDragOver: () => undefined,
     onDragEnd: ({ active, over }) => {
-      const title = shown.find((t) => t.uuid === active.id)?.title ?? "Task";
+      const title = shown.find((t) => t.uuid === taskOfDrag(active.id))?.title ?? "Task";
       const group = groups.find((g) => g.key === over?.id)?.label;
       return group ? `Dropped ${title} in ${group}.` : `${title} was dropped.`;
     },
-    onDragCancel: ({ active }) => `Cancelled. ${shown.find((t) => t.uuid === active.id)?.title ?? "Task"} was not moved.`,
+    onDragCancel: ({ active }) => `Cancelled. ${shown.find((t) => t.uuid === taskOfDrag(active.id))?.title ?? "Task"} was not moved.`,
   };
 
   const visible = visibleTasks(shown, prefs, today, categoryOf);
@@ -278,14 +289,15 @@ export function TaskList({
       ];
     }
     if (prefs.group === "assignee") {
+      // A task with several assignees shows in each of their groups.
       const people = new Map<string, string>();
-      for (const t of visible) if (t.assignee) people.set(t.assignee.uuid, t.assignee.name);
+      for (const t of visible) for (const a of t.assignees) people.set(a.uuid, a.name);
       const named = [...people].sort((a, b) => a[1].localeCompare(b[1])).map(([uuid, name]) => ({
         key: uuid,
         label: name,
-        tasks: visible.filter((t) => t.assignee?.uuid === uuid),
+        tasks: visible.filter((t) => t.assignees.some((a) => a.uuid === uuid)),
       }));
-      return [...named, { key: "unassigned", label: "Unassigned", tasks: visible.filter((t) => !t.assignee) }];
+      return [...named, { key: UNASSIGNED_GROUP, label: "Unassigned", tasks: visible.filter((t) => t.assignees.length === 0) }];
     }
     return statuses.map((s) => ({ key: s.uuid, label: s.name, tasks: visible.filter((t) => t.statusUuid === s.uuid) }));
   }
@@ -341,7 +353,7 @@ export function TaskList({
       sensors={sensors}
       collisionDetection={pointerWithin}
       onDragStart={(event) => {
-        setActiveUuid(event.active.id);
+        setActiveId(event.active.id);
         setDragError(null);
       }}
       onDragMove={onDragMove}
@@ -349,7 +361,7 @@ export function TaskList({
       onDragOver={onDragMove}
       onDragEnd={onDragEnd}
       onDragCancel={() => {
-        setActiveUuid(null);
+        setActiveId(null);
         setDrop(null);
       }}
       accessibility={{ announcements }}
@@ -431,6 +443,7 @@ export function TaskList({
                   return (
                     <Fragment key={task.uuid}>
                       <DraggableTaskRow
+                        dragId={dragId(group.key, task.uuid)}
                         line={line}
                         task={task}
                         category={categoryOf.get(task.statusUuid) ?? "not_started"}
@@ -465,7 +478,7 @@ export function TaskList({
       <OpenSubtasksDialog
         prompt={pendingMove ? { title: pendingMove.task.title, count: pendingMove.task.subtaskOpen } : null}
         onResolve={(confirmed) => {
-          if (confirmed && pendingMove) place(pendingMove.task, pendingMove.target, true);
+          if (confirmed && pendingMove) place(pendingMove.task, pendingMove.target, pendingMove.from, true);
           setPendingMove(null);
         }}
       />
@@ -501,13 +514,16 @@ function GroupDrop({ id, children }: { id: string; children: React.ReactNode }) 
 
 /** A List row that can be picked up with the mouse or a long press and dropped in any group, at any spot. */
 function DraggableTaskRow({
+  dragId,
   line,
   ...props
 }: {
+  /** Unique per row on screen (see dragId): the same task can show in more than one group. */
+  dragId: string;
   /** Shows the drop line on this row's top or bottom edge while another row is dragged over its group. */
   line: "above" | "below" | null;
 } & React.ComponentProps<typeof TaskRow>) {
-  const { setNodeRef, listeners, isDragging } = useDraggable({ id: props.task.uuid });
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: dragId });
   useReportDragging(isDragging);
   const itemProps = {
     ref: setNodeRef,

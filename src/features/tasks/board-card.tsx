@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { AssigneeAvatars } from "./assignee-avatars";
 import { DueChip } from "@/components/ui/due-chip";
 import { LabelChips } from "@/components/ui/label-chip";
 import { PriorityFlag } from "@/components/ui/priority-flag";
@@ -52,7 +52,7 @@ export function BoardCard({
         )}
         <span className="ml-auto flex items-center gap-2">
           {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
-          <Avatar name={task.assignee?.name ?? null} id={task.assignee?.uuid} size={22} />
+          <AssigneeAvatars people={task.assignees} size={22} />
         </span>
       </div>
     </div>

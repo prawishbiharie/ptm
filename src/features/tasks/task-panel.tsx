@@ -29,14 +29,14 @@ import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
 import { isCallFailure, safe } from "@/lib/safe-action";
 
-type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignee" | "labels" | "sectionUuid">>;
+type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignees" | "labels" | "sectionUuid">>;
 
 const iconButtonClass =
   "inline-flex size-8 flex-none items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg";
 
 /**
  * The right-hand panel (420px) for one task: key, an inline-editable title, and the Status,
- * Assignee, Due date and Priority pills. Each change shows at once and is saved in the background.
+ * Assignees, Due date and Priority pills. Each change shows at once and is saved in the background.
  */
 export function TaskPanel({
   projectUuid,
@@ -273,8 +273,17 @@ export function TaskPanel({
             />
             <AssigneePicker
               people={people}
-              value={shown.assignee}
-              onChange={(person) => change({ assignee: person }, { assigneeUuid: person?.uuid ?? null })}
+              value={shown.assignees}
+              onToggle={(person, assigned) =>
+                change(
+                  {
+                    assignees: assigned
+                      ? [...shown.assignees, person].sort((a, b) => a.name.localeCompare(b.name))
+                      : shown.assignees.filter((p) => p.uuid !== person.uuid),
+                  },
+                  { assignees: assigned ? { add: [person.uuid], remove: [] } : { add: [], remove: [person.uuid] } },
+                )
+              }
             />
             <DuePicker value={shown.dueDate} today={today} onChange={(dueDate) => change({ dueDate }, { dueDate })} />
             <PriorityPicker value={shown.priority} onChange={(priority: Priority) => change({ priority }, { priority })} />

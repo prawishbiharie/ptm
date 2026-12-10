@@ -2,11 +2,12 @@ import "server-only";
 import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
-import { sections, statuses, tasks, users, workspaceMembers } from "@/server/db/schema";
+import { sections, statuses, tasks } from "@/server/db/schema";
 import type { LabelSummary } from "@/lib/labels";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority, StatusCategory } from "@/lib/task-fields";
 import { labelsByTask } from "@/server/labels/labels";
+import { assigneesByTask, type Assignee } from "./assignees";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 /** A project's status, as the UI sees it (public id only). */
@@ -27,7 +28,8 @@ export type TaskRow = {
   /** Calendar day ("YYYY-MM-DD"), or null. Date-only due dates are stored as UTC midnight. */
   dueDate: string | null;
   statusUuid: string;
-  assignee: { uuid: string; name: string } | null;
+  /** The people it is assigned to, A to Z; empty when nobody. */
+  assignees: Assignee[];
   /** The labels on the task, A to Z. */
   labels: LabelSummary[];
   /** The section the task is in, or null. Only top-level tasks have one. */
@@ -64,24 +66,24 @@ async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: 
       statusUuid: statuses.uuid,
       parentUuid: parentTask.uuid,
       sectionUuid: sections.uuid,
-      assigneeUuid: workspaceMembers.uuid,
-      assigneeName: users.name,
     })
     .from(tasks)
     .innerJoin(statuses, and(eq(statuses.id, tasks.statusId), eq(statuses.projectId, tasks.projectId)))
     .leftJoin(parentTask, eq(parentTask.id, tasks.parentTaskId))
     .leftJoin(sections, and(eq(sections.id, tasks.sectionId), eq(sections.projectId, tasks.projectId)))
-    .leftJoin(workspaceMembers, and(eq(workspaceMembers.id, tasks.assigneeMemberId), eq(workspaceMembers.workspaceId, tasks.workspaceId)))
-    .leftJoin(users, eq(users.id, workspaceMembers.userId))
     .where(and(eq(tasks.workspaceId, ws.id), eq(tasks.projectId, project.id), isNull(tasks.deletedAt), isNull(tasks.archivedAt), scope))
     .orderBy(asc(tasks.position), asc(tasks.id));
 
-  const [subtaskCounts, taskLabelMap] = await Promise.all([
+  const [subtaskCounts, taskLabelMap, assigneeMap] = await Promise.all([
     countSubtasks(
       ws,
       rows.map((r) => r.id),
     ),
     labelsByTask(
+      ws,
+      rows.map((r) => r.id),
+    ),
+    assigneesByTask(
       ws,
       rows.map((r) => r.id),
     ),
@@ -94,7 +96,7 @@ async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: 
     priority: r.priority,
     dueDate: r.dueAt ? r.dueAt.toISOString().slice(0, 10) : null,
     statusUuid: r.statusUuid,
-    assignee: r.assigneeUuid && r.assigneeName ? { uuid: r.assigneeUuid, name: r.assigneeName } : null,
+    assignees: assigneeMap.get(r.id) ?? [],
     labels: taskLabelMap.get(r.id) ?? [],
     sectionUuid: r.sectionUuid,
     parentUuid: r.parentUuid,
