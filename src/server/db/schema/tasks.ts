@@ -9,6 +9,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -44,7 +45,6 @@ export const tasks = pgTable(
     // editing at once cannot silently overwrite each other.
     descriptionVersion: integer().notNull().default(0),
     priority: taskPriorityEnum().notNull().default("none"),
-    assigneeMemberId: bigint({ mode: "number" }),
     dueAt: timestamp({ withTimezone: true }),
     // False means a date-only due date (the time part of dueAt is not meaningful).
     dueHasTime: boolean().notNull().default(false),
@@ -81,11 +81,6 @@ export const tasks = pgTable(
       foreignColumns: [statuses.id, statuses.projectId],
     }),
     foreignKey({
-      name: "tasks_assignee_fk",
-      columns: [t.assigneeMemberId, t.workspaceId],
-      foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
-    }),
-    foreignKey({
       name: "tasks_created_by_fk",
       columns: [t.createdByMemberId, t.workspaceId],
       foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
@@ -106,7 +101,6 @@ export const tasks = pgTable(
     check("tasks_not_own_parent", sql`${t.parentTaskId} is null or ${t.parentTaskId} <> ${t.id}`),
     check("tasks_due_time_needs_date", sql`not ${t.dueHasTime} or ${t.dueAt} is not null`),
     index("tasks_project_status_idx").on(t.workspaceId, t.projectId, t.statusId),
-    index("tasks_assignee_due_idx").on(t.workspaceId, t.assigneeMemberId, t.dueAt),
     index("tasks_parent_idx").on(t.parentTaskId),
     index("tasks_section_idx").on(t.sectionId),
     // Foreign-key lookups when a status is deleted or members are erased.
@@ -136,5 +130,34 @@ export const taskKeyAliases = pgTable(
       foreignColumns: [tasks.id, tasks.workspaceId],
     }),
     index("task_key_aliases_task_idx").on(t.taskId),
+  ],
+);
+
+/**
+ * The people a task is assigned to: any number of members of the task's Workspace, all equal (no "main" assignee).
+ * The composite foreign keys keep both sides in the task's Workspace. At most 20 per task (an app rule).
+ */
+export const taskAssignees = pgTable(
+  "task_assignees",
+  {
+    workspaceId: workspaceIdColumn(),
+    taskId: bigint({ mode: "number" }).notNull(),
+    memberId: bigint({ mode: "number" }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "task_assignees_pk", columns: [t.taskId, t.memberId] }),
+    foreignKey({
+      name: "task_assignees_task_fk",
+      columns: [t.taskId, t.workspaceId],
+      foreignColumns: [tasks.id, tasks.workspaceId],
+    }),
+    foreignKey({
+      name: "task_assignees_member_fk",
+      columns: [t.memberId, t.workspaceId],
+      foreignColumns: [workspaceMembers.id, workspaceMembers.workspaceId],
+    }),
+    // A member's tasks (My Tasks, the sidebar count) and the foreign-key lookups when members are erased.
+    index("task_assignees_member_idx").on(t.workspaceId, t.memberId),
   ],
 );

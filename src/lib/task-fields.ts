@@ -11,3 +11,6 @@ export const priorityLabel: Record<Priority, string> = {
   high: "High",
   urgent: "Urgent",
 };
+
+/** How many people one task can be assigned to. */
+export const MAX_ASSIGNEES = 20;

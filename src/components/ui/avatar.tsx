@@ -79,10 +79,13 @@ export function AvatarStack({
       ))}
       {extra > 0 && (
         <span
+          role="img"
+          aria-label={`and ${extra} more: ${people.slice(max).map((p) => p.name).join(", ")}`}
+          title={people.slice(max).map((p) => p.name).join(", ")}
           style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}
           className="inline-flex flex-none items-center justify-center rounded-full bg-neutral-tint font-medium text-fg-2 ring-2 ring-s1"
         >
-          +{extra}
+          <span aria-hidden="true">+{extra}</span>
         </span>
       )}
     </div>

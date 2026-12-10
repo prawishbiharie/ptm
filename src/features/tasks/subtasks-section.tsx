@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { AssigneeAvatars } from "./assignee-avatars";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { cn } from "@/lib/cn";
 import type { StatusCategory } from "@/lib/task-fields";
@@ -98,7 +98,7 @@ export function SubtasksSection({
               >
                 {subtask.title}
               </Link>
-              <Avatar name={subtask.assignee?.name ?? null} id={subtask.assignee?.uuid} size={20} />
+              <AssigneeAvatars people={subtask.assignees} size={20} max={2} />
             </li>
           );
         })}

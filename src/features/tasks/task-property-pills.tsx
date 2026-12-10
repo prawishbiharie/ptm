@@ -13,8 +13,9 @@ import { addDays, formatDayHeading, formatDue, weekdayOf } from "@/lib/dates";
 import { parseDateText } from "@/lib/quick-add";
 import { MAX_LABEL_NAME_LENGTH, cleanLabelName, type LabelSummary } from "@/lib/labels";
 import type { SectionSummary } from "@/lib/sections";
-import { priorityLabel, type Priority } from "@/lib/task-fields";
+import { MAX_ASSIGNEES, priorityLabel, type Priority } from "@/lib/task-fields";
 import type { StatusSummary } from "@/server/tasks/queries";
+import { AssigneeAvatars } from "./assignee-avatars";
 
 /** The pill that opens a picker. Quiet: tinted fill and a hairline border, never a second primary button. */
 const pillClass =
@@ -77,42 +78,73 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
   );
 }
 
-const UNASSIGNED = "unassigned";
-
+/**
+ * Who the task is assigned to: any number of people, all equal. The pill shows their avatars (one name when there is
+ * one person); the popover finds people by name and ticks them on or off, one change at a time.
+ */
 export function AssigneePicker({
   people,
   value,
-  onChange,
+  onToggle,
 }: {
+  /** The active members of the Workspace. */
   people: Person[];
-  value: Person | null;
-  onChange: (person: Person | null) => void;
+  value: Person[];
+  onToggle: (person: Person, assigned: boolean) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const selected = new Set(value.map((p) => p.uuid));
+  const typed = query.trim().toLowerCase();
+  const matches = people.filter((p) => p.name.toLowerCase().includes(typed));
+  const full = value.length >= MAX_ASSIGNEES;
+
   return (
-    <Menu>
-      <MenuTrigger className={pillClass} aria-label={`Assignee: ${value?.name ?? "unassigned"}`}>
-        <Avatar name={value?.name ?? null} id={value?.uuid} size={18} />
-        <span className="truncate">{value?.name ?? "Assignee"}</span>
-      </MenuTrigger>
-      <MenuContent>
-        <MenuLabel>Assign to</MenuLabel>
-        <MenuRadioGroup
-          value={value?.uuid ?? UNASSIGNED}
-          onValueChange={(next) => onChange(people.find((p) => p.uuid === next) ?? null)}
-        >
-          <MenuRadioItem value={UNASSIGNED}>
-            <Avatar name={null} size={18} />
-            Unassigned
-          </MenuRadioItem>
-          {people.map((person) => (
-            <MenuRadioItem key={person.uuid} value={person.uuid}>
-              <Avatar name={person.name} id={person.uuid} size={18} />
-              {person.name}
-            </MenuRadioItem>
-          ))}
-        </MenuRadioGroup>
-      </MenuContent>
-    </Menu>
+    <Popover onOpenChange={(open) => !open && setQuery("")}>
+      <PopoverTrigger className={pillClass} aria-label={value.length > 0 ? `Assignees: ${value.map((p) => p.name).join(", ")}` : "Assignees: unassigned"}>
+        <AssigneeAvatars people={value} size={18} />
+        <span className="truncate">{value.length === 0 ? "Assignee" : value.length === 1 ? value[0].name : `${value.length} people`}</span>
+      </PopoverTrigger>
+      <PopoverContent className="w-64">
+        <div className="px-1 pb-1.5">
+          <input
+            value={query}
+            maxLength={80}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || matches.length !== 1) return;
+              event.preventDefault();
+              const only = matches[0];
+              if (selected.has(only.uuid) || !full) onToggle(only, !selected.has(only.uuid));
+            }}
+            placeholder="Find a person"
+            aria-label="Find a person"
+            className="h-9 w-full rounded-control border border-line-strong bg-transparent px-2.5 text-[13px] text-fg outline-none placeholder:text-fg-3 focus:border-accent"
+          />
+        </div>
+        <div role="group" aria-label="Assignees" className="max-h-56 overflow-y-auto">
+          {matches.map((person) => {
+            const on = selected.has(person.uuid);
+            return (
+              <button
+                key={person.uuid}
+                type="button"
+                role="checkbox"
+                aria-checked={on}
+                disabled={!on && full}
+                onClick={() => onToggle(person, !on)}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-fg-2 hover:bg-hover hover:text-fg disabled:opacity-50 disabled:hover:bg-transparent"
+              >
+                <Avatar name={person.name} id={person.uuid} size={18} />
+                <span className="min-w-0 truncate">{person.name}</span>
+                {on && <Check size={14} strokeWidth={2} className="ml-auto flex-none text-accent" aria-hidden="true" />}
+              </button>
+            );
+          })}
+          {matches.length === 0 && <p className="m-0 px-2.5 py-1.5 text-[13px] text-fg-3">Nobody by that name</p>}
+        </div>
+        {full && <p className="m-0 px-2.5 pt-1.5 text-xs text-fg-3">A task can have at most {MAX_ASSIGNEES} people.</p>}
+      </PopoverContent>
+    </Popover>
   );
 }
 

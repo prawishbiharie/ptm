@@ -4,25 +4,26 @@ import { revalidatePath } from "next/cache";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { sections, statuses, tasks, workspaceMembers } from "@/server/db/schema";
+import { sections, statuses, tasks } from "@/server/db/schema";
 import { requireUser } from "@/server/auth/session";
 import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
 import { findProjectForUser } from "@/server/projects/queries";
 import { setTaskLabels } from "@/server/labels/labels";
+import { memberIdsOf, resolveAssignees, TooManyAssigneesError } from "@/server/tasks/assignees";
 import { createTask } from "@/server/tasks/create-task";
 import { moveTask } from "@/server/tasks/move-task";
 import { OpenSubtasksError } from "@/server/tasks/open-subtasks";
 import { setTaskDone } from "@/server/tasks/set-task-done";
 import { DescriptionConflictError, deleteTask, updateTask, type TaskPatch } from "@/server/tasks/update-task";
 import { MAX_RICH_TEXT_LENGTH, type RichText } from "@/lib/rich-text";
-import { priorities } from "@/lib/task-fields";
+import { MAX_ASSIGNEES, priorities } from "@/lib/task-fields";
 
 const newTaskSchema = z.object({
   projectUuid: z.uuid(),
   title: z.string().trim().min(1).max(500),
   priority: z.enum(priorities).default("none"),
   dueDate: z.iso.date().nullable().default(null),
-  assigneeUuid: z.uuid().nullable().default(null),
+  assigneeUuids: z.array(z.uuid()).max(MAX_ASSIGNEES).default([]),
   statusUuid: z.uuid().nullable().default(null),
   labelUuids: z.array(z.uuid()).max(20).default([]),
   sectionUuid: z.uuid().nullable().default(null),
@@ -34,22 +35,15 @@ export type CreateTaskResult = { ok: true; key: string; uuid: string } | { ok: f
 export async function createTaskAction(input: z.input<typeof newTaskSchema>): Promise<CreateTaskResult> {
   const parsed = newTaskSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Enter a task title." };
-  const { projectUuid, title, priority, dueDate, assigneeUuid, statusUuid, labelUuids, sectionUuid } = parsed.data;
+  const { projectUuid, title, priority, dueDate, assigneeUuids, statusUuid, labelUuids, sectionUuid } = parsed.data;
 
   const user = await requireUser();
   const found = await findProjectForUser(user, projectUuid);
   if (!found) return { ok: false, error: "That project is not available." };
   if (!(await withinContentLimit("task"))) return { ok: false, error: TOO_FAST };
 
-  let assigneeMemberId: number | null = null;
-  if (assigneeUuid) {
-    const [member] = await db
-      .select({ id: workspaceMembers.id })
-      .from(workspaceMembers)
-      .where(and(eq(workspaceMembers.uuid, assigneeUuid), eq(workspaceMembers.workspaceId, found.workspace.id), isNull(workspaceMembers.removedAt)));
-    if (!member) return { ok: false, error: "That person is not in this Workspace." };
-    assigneeMemberId = member.id;
-  }
+  const assigneeMemberIds = await resolveAssignees(found.workspace, assigneeUuids);
+  if (!assigneeMemberIds) return { ok: false, error: "That person is not in this Workspace." };
 
   let statusId: number | undefined;
   if (statusUuid) {
@@ -71,7 +65,7 @@ export async function createTaskAction(input: z.input<typeof newTaskSchema>): Pr
     sectionId = section.id;
   }
 
-  const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, assigneeMemberId, statusId, sectionId });
+  const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, assigneeMemberIds, statusId, sectionId });
   // A label that was removed a moment ago is simply not attached; the task is made either way.
   if (labelUuids.length > 0 && found.workspace.role !== "guest") await setTaskLabels(found.workspace, found.project.id, task.uuid, labelUuids);
   revalidatePath("/", "layout");
@@ -156,7 +150,8 @@ const patchSchema = z.object({
   priority: z.enum(priorities).optional(),
   dueDate: z.iso.date().nullable().optional(),
   statusUuid: z.uuid().optional(),
-  assigneeUuid: z.uuid().nullable().optional(),
+  /** People to put on the task and take off it (member ids). */
+  assignees: z.object({ add: z.array(z.uuid()).max(MAX_ASSIGNEES).default([]), remove: z.array(z.uuid()).max(200).default([]) }).optional(),
   place: z.object({ beforeTaskUuid: z.uuid().nullable(), afterTaskUuid: z.uuid().nullable() }).optional(),
 });
 
@@ -170,7 +165,7 @@ export type UpdateTaskResult =
       conflict?: { description: RichText | null; version: number };
     };
 
-/** Changes the title, status, priority, due date or assignee of a task, and/or its place in the order (`place`). Only the fields sent change. */
+/** Changes the title, status, priority, due date or assignees of a task, and/or its place in the order (`place`). Only the fields sent change. */
 export async function updateTaskAction(
   projectUuid: string,
   taskUuid: string,
@@ -208,16 +203,12 @@ export async function updateTaskAction(
     resolved.statusId = status.id;
   }
 
-  if (fields.data.assigneeUuid !== undefined) {
-    if (fields.data.assigneeUuid === null) resolved.assigneeMemberId = null;
-    else {
-      const [member] = await db
-        .select({ id: workspaceMembers.id })
-        .from(workspaceMembers)
-        .where(and(eq(workspaceMembers.uuid, fields.data.assigneeUuid), eq(workspaceMembers.workspaceId, workspace.id), isNull(workspaceMembers.removedAt)));
-      if (!member) return { ok: false, error: "That person is not in this Workspace." };
-      resolved.assigneeMemberId = member.id;
-    }
+  if (fields.data.assignees) {
+    const add = await resolveAssignees(workspace, fields.data.assignees.add);
+    if (!add) return { ok: false, error: "That person is not in this Workspace." };
+    // Taking someone off needs no check: a person who is not on the task is simply skipped.
+    const remove = await memberIdsOf(workspace, fields.data.assignees.remove);
+    resolved.assignees = { add, remove };
   }
 
   let saved: Awaited<ReturnType<typeof updateTask>>;
@@ -226,6 +217,7 @@ export async function updateTaskAction(
     if (!saved) return { ok: false, error: "That task no longer exists." };
   } catch (error) {
     if (error instanceof OpenSubtasksError) return openSubtasksResult(error);
+    if (error instanceof TooManyAssigneesError) return { ok: false, error: error.message };
     if (error instanceof DescriptionConflictError) {
       return {
         ok: false,

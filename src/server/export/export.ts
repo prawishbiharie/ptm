@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
-import { comments, labels, projects, sections, statuses, taskLabels, tasks, users, workspaceMembers, workspaces } from "@/server/db/schema";
+import { comments, labels, projects, sections, statuses, taskAssignees, taskLabels, tasks, users, workspaceMembers, workspaces } from "@/server/db/schema";
 import { canEditWorkspace } from "@/lib/roles";
 import { plainText, type RichText } from "@/lib/rich-text";
 import { recordWorkspaceActivity } from "@/server/activity/log";
@@ -27,7 +27,7 @@ async function collect(ws: WorkspaceContext) {
     .where(and(eq(workspaces.id, ws.id), isNull(workspaces.deletedAt)));
   if (!workspace) throw new Error("That Workspace is not available.");
 
-  const [memberRows, labelRows, projectRows, statusRows, sectionRows, taskRows, taskLabelRows, commentRows] = await Promise.all([
+  const [memberRows, labelRows, projectRows, statusRows, sectionRows, taskRows, taskLabelRows, commentRows, assigneeRows] = await Promise.all([
     db
       .select({
         id: workspaceMembers.id,
@@ -49,6 +49,7 @@ async function collect(ws: WorkspaceContext) {
     db.select().from(tasks).where(and(eq(tasks.workspaceId, ws.id), isNull(tasks.deletedAt))).orderBy(asc(tasks.number)),
     db.select().from(taskLabels).where(eq(taskLabels.workspaceId, ws.id)),
     db.select().from(comments).where(and(eq(comments.workspaceId, ws.id), isNull(comments.deletedAt))).orderBy(asc(comments.createdAt), asc(comments.id)),
+    db.select().from(taskAssignees).where(eq(taskAssignees.workspaceId, ws.id)).orderBy(asc(taskAssignees.createdAt), asc(taskAssignees.memberId)),
   ]);
 
   const memberById = new Map(memberRows.map((m) => [m.id, m]));
@@ -63,6 +64,11 @@ async function collect(ws: WorkspaceContext) {
   for (const row of taskLabelRows) {
     const name = labelById.get(row.labelId)?.name;
     if (name) labelNamesByTask.set(row.taskId, [...(labelNamesByTask.get(row.taskId) ?? []), name]);
+  }
+  const assigneesByTask = new Map<number, string[]>();
+  for (const row of assigneeRows) {
+    const uuid = memberUuid(row.memberId);
+    if (uuid) assigneesByTask.set(row.taskId, [...(assigneesByTask.get(row.taskId) ?? []), uuid]);
   }
   const commentsByTask = new Map<number, typeof commentRows>();
   for (const row of commentRows) commentsByTask.set(row.taskId, [...(commentsByTask.get(row.taskId) ?? []), row]);
@@ -83,7 +89,7 @@ async function collect(ws: WorkspaceContext) {
         status: statusById.get(t.statusId)?.name ?? null,
         section: t.sectionId === null ? null : (sectionById.get(t.sectionId)?.name ?? null),
         priority: t.priority,
-        assignee: memberUuid(t.assigneeMemberId),
+        assignees: assigneesByTask.get(t.id) ?? [],
         dueAt: iso(t.dueAt),
         dueHasTime: t.dueHasTime,
         completedAt: iso(t.completedAt),
@@ -147,7 +153,7 @@ function cell(value: string | number | null): string {
 /** The tasks as a spreadsheet: one row per task or subtask, descriptions as plain text. */
 function toCsv(data: WorkspaceData): string {
   const people = new Map(data.members.map((m) => [m.id, m.name]));
-  const header = ["Key", "Project", "Parent", "Title", "Status", "Section", "Priority", "Assignee", "Due", "Completed", "Labels", "Created", "Created by", "Comments", "Description"];
+  const header = ["Key", "Project", "Parent", "Title", "Status", "Section", "Priority", "Assignees", "Due", "Completed", "Labels", "Created", "Created by", "Comments", "Description"];
   const lines = [header.map(cell).join(",")];
   for (const project of data.projects) {
     for (const t of project.tasks) {
@@ -160,7 +166,7 @@ function toCsv(data: WorkspaceData): string {
           t.status,
           t.section,
           t.priority === "none" ? "" : t.priority,
-          t.assignee ? (people.get(t.assignee) ?? "") : "",
+          t.assignees.map((id) => people.get(id) ?? "").filter(Boolean).join("; "),
           t.dueAt ? (t.dueHasTime ? t.dueAt : t.dueAt.slice(0, 10)) : "",
           t.completedAt,
           t.labels.join("; "),
