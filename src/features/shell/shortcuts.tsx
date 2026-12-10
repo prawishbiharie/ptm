@@ -28,6 +28,7 @@ const SECTIONS: Section[] = [
     title: "Anywhere",
     rows: [
       { label: "New task", ways: [["C"]] },
+      { label: "Go to My Tasks", ways: [["M"]] },
       { label: "Search and commands", ways: [["mod", "K"]] },
       { label: "Show or hide the sidebar", ways: [["["], ["mod", "B"]] },
       { label: "Undo deleting or completing a task", ways: [["mod", "Z"]] },
