@@ -90,7 +90,7 @@ export async function searchWorkspace(ws: WorkspaceContext, query: string): Prom
     .select({ uuid: projects.uuid, name: projects.name, key: projects.key })
     .from(projects)
     .where(and(visibleProjects(ws), or(ilike(projects.name, pattern), ilike(projects.key, pattern))))
-    .orderBy(desc(ilike(projects.name, prefix)), asc(projects.name))
+    .orderBy(desc(ilike(projects.name, prefix)), asc(sql`lower(${projects.name})`), asc(projects.id))
     .limit(MAX_PROJECTS);
 
   return {

@@ -8,8 +8,8 @@ import { getActiveWorkspace } from "@/server/workspaces/context";
 async function Start(): Promise<null> {
   const user = await requireUser();
   const workspace = await getActiveWorkspace(user);
-  const { favorites, recent } = await getSidebarProjects(workspace);
-  const first = favorites[0] ?? recent[0];
+  const { favorites, others } = await getSidebarProjects(workspace);
+  const first = favorites[0] ?? others[0];
   redirect(first ? `/projects/${first.uuid}` : "/projects");
 }
 

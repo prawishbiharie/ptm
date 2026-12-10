@@ -122,3 +122,13 @@ export async function listMyTaskDueCounts(ws: WorkspaceContext, today: string): 
 function assignedToMe(ws: WorkspaceContext) {
   return sql`exists (select 1 from ${taskAssignees} where ${taskAssignees.taskId} = ${tasks.id} and ${taskAssignees.workspaceId} = ${ws.id} and ${taskAssignees.memberId} = ${ws.memberId})`;
 }
+
+/** The public id of the project a task (or subtask) lives in, when the member can open that project; else null. */
+export async function findTaskProjectUuid(ws: WorkspaceContext, taskUuid: string): Promise<string | null> {
+  const [row] = await db
+    .select({ projectUuid: projects.uuid })
+    .from(tasks)
+    .innerJoin(projects, and(eq(projects.id, tasks.projectId), visibleProjects(ws)))
+    .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), isNull(tasks.deletedAt)));
+  return row?.projectUuid ?? null;
+}

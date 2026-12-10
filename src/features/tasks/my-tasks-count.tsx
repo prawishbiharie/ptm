@@ -13,7 +13,7 @@ export function MyTasksCount({ dueCounts, serverToday }: { dueCounts: DueCount[]
   const total = dueCounts.reduce((sum, d) => (d.date <= today ? sum + d.count : sum), 0);
   if (total === 0) return null;
   return (
-    <span className="text-xs text-fg-3">
+    <span className="text-xs text-fg-3" title={`${total} due today or overdue`}>
       {total}
       <span className="sr-only"> due or overdue</span>
     </span>

@@ -299,6 +299,11 @@ function QuickAddDialog({
                 </span>
               )}
             </div>
+            {parsed.unmatched.length > 0 && (
+              <p className="mt-2 text-xs text-fg-3">
+                {parsed.unmatched.map((u) => `No ${u.kind === "person" ? "person" : u.kind} “${u.name}”${u.kind === "section" ? " in this project" : ""}`).join(". ")}. {parsed.unmatched.length === 1 ? "It stays" : "They stay"} in the title.
+              </p>
+            )}
             <p role="status" className={`mt-2 min-h-4 text-xs ${message?.kind === "error" ? "text-danger-text" : "text-success-text"}`}>
               {message?.text}
             </p>

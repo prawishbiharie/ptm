@@ -107,6 +107,8 @@ export function describeWorkspaceActivity(action: string, changes: Record<string
       return "left the Workspace";
     case "project.renamed":
       return `renamed the project ${quote(text(c.from))} to ${quote(text(c.to))}`;
+    case "project.description_changed":
+      return `changed the description of the project ${quote(text(c.project))}`;
     case "project.key_changed":
       return `changed the key of ${quote(text(c.project))} from ${text(c.from)} to ${text(c.to)}`;
     case "project.archived":

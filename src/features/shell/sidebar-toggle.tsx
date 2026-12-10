@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Menu, PanelLeft, X } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -60,8 +61,9 @@ export function SidebarToggle({ className }: { className?: string }) {
   );
 }
 
-/** Global shortcuts for the shell: `[` and Ctrl or Cmd+B toggle the sidebar (never while typing). */
+/** Global shortcuts for the shell: `[` and Ctrl or Cmd+B toggle the sidebar, `M` opens My Tasks (single keys never while typing or with a dialog open). */
 export function ShellShortcuts() {
+  const router = useRouter();
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
@@ -71,10 +73,13 @@ export function ShellShortcuts() {
         toggleSidebar();
       } else if (event.key === "[" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
         toggleSidebar();
+      } else if (event.key.toLowerCase() === "m" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+        if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+        router.push("/my-tasks");
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [router]);
   return null;
 }

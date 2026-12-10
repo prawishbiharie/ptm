@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { TextField } from "@/components/ui/input";
+import { TextAreaField, TextField } from "@/components/ui/input";
 import { normalizeProjectKey, suggestProjectKey } from "@/lib/project-key";
+import { MAX_PROJECT_DESCRIPTION_LENGTH } from "@/lib/project-settings";
 import { createProjectAction } from "./actions";
 import { safe } from "@/lib/safe-action";
 
@@ -48,6 +49,7 @@ export function NewProjectProvider({
 function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: string; takenKeys: string[]; onDone: () => void }) {
   const router = useRouter();
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   // Until the user types their own key, it follows the name.
   const [typedKey, setTypedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +61,7 @@ function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: s
     event.preventDefault();
     if (pending) return;
     startTransition(async () => {
-      const result = await safe(createProjectAction)({ workspaceUuid, name, key });
+      const result = await safe(createProjectAction)({ workspaceUuid, name, key, description });
       if (!result.ok) return setError(result.error);
       // The shell (and this dialog) stays mounted across pages, so it has to close itself.
       onDone();
@@ -76,6 +78,7 @@ function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: s
           value={name}
           autoFocus
           maxLength={80}
+          autoComplete="off"
           placeholder="Customer portal"
           onChange={(event) => {
             setName(event.target.value);
@@ -87,6 +90,7 @@ function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: s
             label="Key"
             value={key}
             maxLength={10}
+            autoComplete="off"
             autoCapitalize="characters"
             className="w-28 flex-none"
             onChange={(event) => {
@@ -98,6 +102,16 @@ function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: s
             Used in task keys, like <span className="font-mono">{key || "KEY"}-1</span>. You can change it later.
           </p>
         </div>
+        <TextAreaField
+          label="Description (optional)"
+          value={description}
+          maxLength={MAX_PROJECT_DESCRIPTION_LENGTH}
+          placeholder="What this project is for"
+          onChange={(event) => {
+            setDescription(event.target.value);
+            setError(null);
+          }}
+        />
         <p role="status" className="min-h-4 text-xs text-danger-text">
           {error}
         </p>

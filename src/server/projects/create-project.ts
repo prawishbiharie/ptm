@@ -19,11 +19,11 @@ const DEFAULT_STATUSES = [
  */
 export async function insertProject(
   tx: Transaction,
-  input: { workspaceId: number; memberId: number; name: string; key: string },
+  input: { workspaceId: number; memberId: number; name: string; key: string; description?: string | null },
 ) {
   const [project] = await tx
     .insert(projects)
-    .values({ workspaceId: input.workspaceId, name: input.name, key: input.key, createdByMemberId: input.memberId })
+    .values({ workspaceId: input.workspaceId, name: input.name, key: input.key, description: input.description ?? null, createdByMemberId: input.memberId })
     .returning();
 
   await tx.insert(statuses).values(
@@ -56,7 +56,7 @@ async function keyTaken(workspaceId: number, key: string) {
 }
 
 /** Creates a project for a member. The caller has already checked the key's format and the member's role. */
-export async function createProject(ws: WorkspaceContext, input: { name: string; key: string }): Promise<CreateProjectResult> {
+export async function createProject(ws: WorkspaceContext, input: { name: string; key: string; description?: string | null }): Promise<CreateProjectResult> {
   if (await keyTaken(ws.id, input.key)) return { ok: false, error: `The key ${input.key} is already used in this Workspace.` };
   try {
     const project = await db.transaction((tx) => insertProject(tx, { workspaceId: ws.id, memberId: ws.memberId, ...input }));

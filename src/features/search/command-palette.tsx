@@ -100,6 +100,8 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
   const newProject = useNewProject();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  // With nothing found, "Create task" is only offered: it is not chosen (and Enter does nothing) until the person moves to it.
+  const [armed, setArmed] = useState(false);
   // What the server last answered, and for which text. It can lag a keystroke behind the box.
   const [found, setFound] = useState<{ text: string; results: SearchResults } | null>(null);
 
@@ -179,7 +181,7 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       run: go(`/projects/${p.uuid}`),
     });
 
-    if (!text) return [...recentProjects.map((p) => projectEntry(p, "Recent")), ...actions];
+    if (!text) return [...recentProjects.map((p) => projectEntry(p, "Projects")), ...actions];
 
     const results = found?.results;
     const taskEntries: Entry[] = (results?.tasks ?? []).map((t) => ({
@@ -232,9 +234,11 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       event.preventDefault();
       if (entries.length === 0) return;
       const step = event.key === "ArrowDown" ? 1 : -1;
+      setArmed(true);
       setActiveIndex((active + step + entries.length) % entries.length);
     } else if (event.key === "Enter") {
       event.preventDefault();
+      if (nothingFound && !armed) return;
       entries[active]?.run();
     }
   }
@@ -258,6 +262,7 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
           onChange={(event) => {
             setQuery(event.target.value);
             setActiveIndex(0);
+            setArmed(false);
           }}
           onKeyDown={onKeyDown}
           className="min-w-0 flex-1 bg-transparent text-[15px] text-fg outline-none placeholder:text-fg-3"
@@ -277,17 +282,20 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
             <div
               id={`palette-option-${entry.id}`}
               role="option"
-              aria-selected={index === active}
-              onMouseMove={() => setActiveIndex(index)}
+              aria-selected={index === active && (!nothingFound || armed)}
+              onMouseMove={() => {
+                setActiveIndex(index);
+                setArmed(true);
+              }}
               onClick={entry.run}
               className={cn(
                 "flex cursor-default items-center gap-3 rounded-lg px-2.5 py-2 text-[14px] text-fg",
-                index === active && "bg-accent-tint",
+                index === active && (!nothingFound || armed) && "bg-accent-tint",
               )}
             >
               <span className="flex w-[18px] flex-none items-center justify-center text-fg-2">{entry.icon}</span>
               <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-              {entry.hint}
+              {nothingFound && !armed ? null : entry.hint}
             </div>
           </div>
         ))}

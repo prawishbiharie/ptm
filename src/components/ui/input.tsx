@@ -28,12 +28,55 @@ export function TextField({
         {label}
       </label>
       <BaseInput
+        // A field that asks for no autofill is not a login field: tell password managers (1Password, LastPass, Bitwarden) to keep out of it.
+        {...(props.autoComplete === "off" ? { "data-1p-ignore": true, "data-lpignore": "true", "data-bwignore": "true" } : {})}
         {...props}
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? messageId : undefined}
         className={cn(
           "h-10 w-full rounded-control border bg-transparent px-3 text-sm text-fg outline-none transition-shadow placeholder:text-fg-3",
+          "focus:border-accent focus:ring-[3px] focus:ring-accent-tint",
+          error ? "border-danger" : "border-line-strong",
+        )}
+      />
+      {(error || hint) && (
+        <p id={messageId} className={cn("text-xs", error ? "text-danger-text" : "text-fg-3")}>
+          {error ?? hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A labeled multi-line text box, styled like `TextField`. */
+export function TextAreaField({
+  label,
+  error,
+  hint,
+  className,
+  ...props
+}: Omit<React.ComponentProps<"textarea">, "className"> & {
+  label: string;
+  error?: string;
+  hint?: string;
+  className?: string;
+}) {
+  const id = useId();
+  const messageId = `${id}-message`;
+  return (
+    <div className={cn("flex flex-col gap-1.5", className)}>
+      <label htmlFor={id} className="text-[13px] font-medium text-fg">
+        {label}
+      </label>
+      <textarea
+        rows={3}
+        {...props}
+        id={id}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? messageId : undefined}
+        className={cn(
+          "w-full resize-y rounded-control border bg-transparent px-3 py-2 text-sm text-fg outline-none transition-shadow placeholder:text-fg-3",
           "focus:border-accent focus:ring-[3px] focus:ring-accent-tint",
           error ? "border-danger" : "border-line-strong",
         )}

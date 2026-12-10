@@ -54,6 +54,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         projectUuid={found.project.uuid}
         name={found.project.name}
         projectKey={found.project.key}
+        description={found.project.description ?? ""}
         oldKeys={settings.oldKeys}
         canEdit
       />

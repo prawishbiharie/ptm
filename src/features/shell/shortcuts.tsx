@@ -28,8 +28,10 @@ const SECTIONS: Section[] = [
     title: "Anywhere",
     rows: [
       { label: "New task", ways: [["C"]] },
+      { label: "Go to My Tasks", ways: [["M"]] },
       { label: "Search and commands", ways: [["mod", "K"]] },
       { label: "Show or hide the sidebar", ways: [["["], ["mod", "B"]] },
+      { label: "Move the focused project in the sidebar", ways: [["Alt", "↑"], ["Alt", "↓"]] },
       { label: "Undo deleting or completing a task", ways: [["mod", "Z"]] },
       { label: "Close a dialog or the task panel", ways: [["Esc"]] },
       { label: "This list", ways: [["?"]] },

@@ -37,6 +37,12 @@ export function addDays(date: string, days: number) {
   return new Date(parseDay(date).getTime() + days * MS_PER_DAY).toISOString().slice(0, 10);
 }
 
+/** A calendar date as "Dec 19" (no weekday, no year). */
+export function formatShortDate(date: string) {
+  const day = parseDay(date);
+  return `${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}`;
+}
+
 /** Day of the week for a calendar date: 0 is Sunday. */
 export function weekdayOf(date: string) {
   return parseDay(date).getUTCDay();
