@@ -26,7 +26,7 @@ RUN npm init -y > /dev/null \
       "drizzle-orm@$(node -p "require('/tmp/package.json').dependencies['drizzle-orm']")" \
       "pg@$(node -p "require('/tmp/package.json').dependencies['pg']")"
 COPY scripts/migrate.mjs ./migrate.mjs
-COPY scripts/purge-deleted-workspaces.mjs ./purge-deleted-workspaces.mjs
+COPY scripts/purge.mjs ./purge.mjs
 COPY src/server/db/migrations ./migrations
 
 # 3. What actually runs.

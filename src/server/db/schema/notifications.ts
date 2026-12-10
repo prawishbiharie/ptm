@@ -54,5 +54,8 @@ export const notifications = pgTable(
     // The unread count and the Unread tab.
     index("notifications_unread_idx").on(t.workspaceId, t.recipientMemberId).where(sql`${t.readAt} is null`),
     index("notifications_recipient_idx").on(t.workspaceId, t.recipientMemberId, t.createdAt),
+    // Foreign-key lookups when tasks or members are erased (the purge job).
+    index("notifications_task_idx").on(t.taskId),
+    index("notifications_actor_idx").on(t.actorMemberId),
   ],
 );

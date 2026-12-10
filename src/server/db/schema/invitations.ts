@@ -36,6 +36,9 @@ export const invitations = pgTable(
       .where(sql`${t.acceptedAt} is null and ${t.revokedAt} is null`),
     check("invitations_email_lower", sql`${t.email} = lower(${t.email})`),
     check("invitations_role_invitable", sql`${t.role} in ('admin', 'member')`),
+    check("invitations_token_hash_shape", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check("invitations_email_length", sql`char_length(${t.email}) between 3 and 254`),
+    index("invitations_invited_by_idx").on(t.invitedByMemberId),
     // Sign-up looks for a pending invitation by address alone.
     index("invitations_email_idx").on(t.email),
     index("invitations_workspace_idx").on(t.workspaceId, t.createdAt),

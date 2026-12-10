@@ -19,6 +19,9 @@ const client = new pg.Client({ connectionString: url });
 try {
   await client.connect();
   await client.query("select pg_advisory_lock($1)", [LOCK_ID]);
+  // The running version keeps serving while this migrates. A migration that has to wait for a busy table gives up after
+  // 10 s (the deploy fails and the old version keeps running) instead of queueing every request behind its lock.
+  await client.query("set lock_timeout = '10s'");
   await migrate(drizzle(client), { migrationsFolder: folder });
   console.log(JSON.stringify({ level: "info", event: "migrations_applied", folder }));
 } catch (error) {

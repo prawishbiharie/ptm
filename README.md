@@ -80,7 +80,7 @@ Generate the auth secret with `openssl rand -base64 32` and paste it into `.env.
 | `pnpm db:studio` | Browse the database |
 | `pnpm db:backup` | Back up the database (`pg_dump` custom format, newest 14 kept) |
 | `pnpm db:restore <file> [db name]` | Restore a backup into a **new** database |
-| `pnpm db:purge-deleted` | Permanently erase Workspaces deleted more than 30 days ago (`-- --dry-run` to preview) |
+| `pnpm db:purge` | Permanently erase Workspaces and Trash items deleted more than 30 days ago (`-- --dry-run` to preview) |
 
 ## Configuration
 
@@ -118,7 +118,7 @@ docker run -p 3000:3000 \
 - **Health check:** `GET /api/health` returns `200` when the database answers and `503` when it does not.
 - **Logs:** unhandled errors are written as single JSON lines (`request_error`, with a digest that matches the reference shown on the error page).
 - **Backups:** schedule database backups at the platform level, and keep `BETTER_AUTH_SECRET` somewhere safe.
-- **Cleanup:** deleted Workspaces can be restored for 30 days. Schedule `node /migrate/purge-deleted-workspaces.mjs` daily in the container to erase older ones.
+- **Cleanup:** deleted Workspaces and Trash items can be restored for 30 days. Schedule `node /migrate/purge.mjs` daily in the container to erase older ones.
 
 ## Project structure
 

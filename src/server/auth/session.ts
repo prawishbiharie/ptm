@@ -15,6 +15,8 @@ export type CurrentUser = {
   name: string;
   email: string;
   emailVerified: boolean;
+  /** IANA zone the browser last reported, or null (see TimeZoneSync). */
+  timeZone: string | null;
 };
 
 /** The signed-in user for this request, or null. Cached per request. */
@@ -24,7 +26,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   const id = Number(session.user.id);
   const [row] = await db
-    .select({ id: users.id, uuid: users.uuid, name: users.name, email: users.email, emailVerified: users.emailVerified })
+    .select({ id: users.id, uuid: users.uuid, name: users.name, email: users.email, emailVerified: users.emailVerified, timeZone: users.timeZone })
     .from(users)
     .where(eq(users.id, id));
   return row ?? null;

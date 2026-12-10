@@ -4,6 +4,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { eq } from "drizzle-orm";
+import { db } from "@/server/db";
+import { users } from "@/server/db/schema";
+import { isTimeZone } from "@/lib/dates";
 import { MAX_WORKSPACE_NAME_LENGTH } from "@/lib/roles";
 import { rateLimit } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
@@ -84,4 +88,12 @@ export async function restoreWorkspaceAction(workspaceUuid: string): Promise<{ o
 export async function dismissOnboardingAction() {
   await dismissOnboarding(await requireUser());
   revalidatePath("/", "layout");
+}
+
+/** Remembers the time zone the browser reports, for dates worked out without a browser (emails, reminders). */
+export async function saveTimeZoneAction(zone: string) {
+  if (typeof zone !== "string" || !isTimeZone(zone)) return;
+  const user = await requireUser();
+  if (user.timeZone === zone || !rateLimit(`time-zone:${user.id}`, { max: 20, windowMs: 60 * 60 * 1000 })) return;
+  await db.update(users).set({ timeZone: zone }).where(eq(users.id, user.id));
 }

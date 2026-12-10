@@ -65,7 +65,7 @@ export default async function ProjectPage({
     listProjectStatuses(found.workspace, found.project.id),
     listProjectTasks(found.workspace, found.project),
     listProjectSubtasks(found.workspace, found.project),
-    openTaskUuid.success ? getTaskDescription(found.workspace, found.project.id, openTaskUuid.data) : null,
+    openTaskUuid.success ? getTaskDescription(found.workspace, found.project.id, openTaskUuid.data) : { doc: null, version: 0 },
     openTaskUuid.success ? listTaskComments(found.workspace, found.project.id, openTaskUuid.data) : [],
     openTaskUuid.success ? listTaskActivity(found.workspace, found.project.id, openTaskUuid.data) : [],
   ]);

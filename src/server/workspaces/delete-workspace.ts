@@ -9,7 +9,7 @@ import { MAX_OWNED_WORKSPACES, countOwnedWorkspaces } from "./create-workspace";
 
 /**
  * How long a deleted Workspace can be restored by its Owner. After that the Workspace is only waiting to be
- * erased for good by `scripts/purge-deleted-workspaces.mjs`, which uses the same number of days (30 by default).
+ * erased for good by `scripts/purge.mjs`, which uses the same number of days (30 by default).
  */
 export const RESTORE_WINDOW_DAYS = 30;
 

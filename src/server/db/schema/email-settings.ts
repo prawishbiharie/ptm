@@ -28,5 +28,9 @@ export const workspaceEmailSettings = pgTable(
   (t) => [
     check("workspace_email_settings_security_known", sql`${t.security} in ('none', 'starttls', 'tls')`),
     check("workspace_email_settings_port_range", sql`${t.port} between 1 and 65535`),
+    check("workspace_email_settings_host_length", sql`char_length(${t.host}) between 1 and 253`),
+    check("workspace_email_settings_from_email_length", sql`char_length(${t.fromEmail}) between 3 and 254`),
+    check("workspace_email_settings_from_name_length", sql`${t.fromName} is null or char_length(${t.fromName}) <= 100`),
+    check("workspace_email_settings_username_length", sql`${t.username} is null or char_length(${t.username}) <= 254`),
   ],
 );
