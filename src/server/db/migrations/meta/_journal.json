@@ -127,6 +127,13 @@
       "when": 1796939255959,
       "tag": "0017_sidebar_order",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796940424544,
+      "tag": "0018_row_level_security",
+      "breakpoints": true
     }
   ]
 }

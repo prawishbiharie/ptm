@@ -9,7 +9,7 @@
 //    its monthly partitions for the coming months.
 // Safe to run as often as you like (daily is enough).
 //
-//   DATABASE_URL=... node scripts/purge.mjs [--days 30] [--dry-run]
+//   DATABASE_ADMIN_URL=... node scripts/purge.mjs [--days 30] [--dry-run]
 //   In the container:  node /migrate/purge.mjs
 //   Locally:           pnpm db:purge [-- --dry-run]
 //
@@ -17,9 +17,10 @@
 // column) and emptied in foreign-key order, so a new table needs no change here.
 import pg from "pg";
 
-const url = process.env.DATABASE_URL;
+// The purge job crosses Workspaces, so it runs as the owner role (the app's restricted role would see nothing).
+const url = process.env.DATABASE_ADMIN_URL ?? process.env.DATABASE_URL;
 if (!url) {
-  console.error("DATABASE_URL is not set.");
+  console.error("DATABASE_ADMIN_URL (or DATABASE_URL) is not set.");
   process.exit(1);
 }
 

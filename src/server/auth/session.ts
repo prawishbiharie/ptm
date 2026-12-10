@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { users } from "@/server/db/schema";
+import { setRequestUser } from "@/server/db/scope";
 
 export type CurrentUser = {
   /** Internal id: for server code and joins only, never sent to the browser. */
@@ -29,7 +30,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     .select({ id: users.id, uuid: users.uuid, name: users.name, email: users.email, emailVerified: users.emailVerified, timeZone: users.timeZone })
     .from(users)
     .where(eq(users.id, id));
-  return row ?? null;
+  if (!row) return null;
+  await setRequestUser(row.id);
+  return row;
 });
 
 /** The signed-in user, or a redirect to the sign-in page. Use at the top of every private page. */

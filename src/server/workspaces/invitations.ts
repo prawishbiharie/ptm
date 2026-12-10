@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
-import { db } from "@/server/db";
+import { db, systemDb } from "@/server/db";
 import { invitations, users, workspaceMembers, workspaces } from "@/server/db/schema";
 import { canManageMembers, rolesAssignableBy, type WorkspaceRole } from "@/lib/roles";
 import { recordWorkspaceActivity } from "@/server/activity/log";
@@ -142,7 +142,8 @@ export type InvitationPreview = {
 
 /** Looks an invitation up by its link token. Null when no invitation has that token. */
 export async function previewInvitation(token: string): Promise<InvitationPreview | null> {
-  const [row] = await db
+  // The link token is the credential and the person has no Workspace yet: this reads on the owner connection, by token hash only.
+  const [row] = await systemDb
     .select({
       workspaceName: workspaces.name,
       invitedBy: users.name,
@@ -170,7 +171,8 @@ export type AcceptResult = { ok: true; workspaceUuid: string } | { ok: false; er
  * exists, the rule in docs/architecture.md, that the email is verified first, applies here.)
  */
 export async function acceptInvitation(user: CurrentUser, token: string): Promise<AcceptResult> {
-  return db.transaction(async (tx) => {
+  // Joining a Workspace the person is not in yet: owner connection, and the invitation (found by token hash) names the Workspace.
+  return systemDb.transaction(async (tx) => {
     const [invite] = await tx
       .select({
         id: invitations.id,

@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
-import { db } from "@/server/db";
+import { db, systemDb } from "@/server/db";
 import { workspaceMembers, workspaces } from "@/server/db/schema";
 import { recordWorkspaceActivity } from "@/server/activity/log";
 import type { CurrentUser } from "@/server/auth/session";
@@ -91,7 +91,8 @@ export async function restoreWorkspace(user: CurrentUser, workspaceUuid: string)
   if ((await countOwnedWorkspaces(user.id)) >= MAX_OWNED_WORKSPACES) {
     return { ok: false, error: `You can own up to ${MAX_OWNED_WORKSPACES} Workspaces. Delete or hand over one first.` };
   }
-  return db.transaction(async (tx) => {
+  // The Workspace being restored is not the active one (it is deleted), so this runs on the owner connection; ownership is checked below.
+  return systemDb.transaction(async (tx) => {
     const [row] = await tx
       .select({ id: workspaces.id, memberId: workspaceMembers.id })
       .from(workspaces)

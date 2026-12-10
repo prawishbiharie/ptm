@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
+import { runInScope } from "@/server/db/scope";
 import { comments, notifications, projects, tasks, users, workspaceEmailSettings, workspaceMembers } from "@/server/db/schema";
 import { plainText, type RichText } from "@/lib/rich-text";
 import { appUrl } from "@/server/app-url";
@@ -23,7 +24,8 @@ const SNIPPET_LENGTH = 300;
 export async function queueNotificationEmails(workspaceId: number) {
   try {
     const base = await appUrl();
-    after(() => sendPendingNotificationEmails(workspaceId, base).catch((error) => console.error("[email] notification emails failed:", (error as Error).message)));
+    // After the response there is no request to take the scope from, so it is named here.
+    after(() => runInScope({ userId: null, workspaceId }, () => sendPendingNotificationEmails(workspaceId, base)).catch((error) => console.error("[email] notification emails failed:", (error as Error).message)));
   } catch (error) {
     console.error("[email] could not queue notification emails:", (error as Error).message);
   }
