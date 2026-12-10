@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/server/db";
 import { sections, statuses, tasks, workspaceMembers } from "@/server/db/schema";
 import { requireUser } from "@/server/auth/session";
+import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
 import { findProjectForUser } from "@/server/projects/queries";
 import { setTaskLabels } from "@/server/labels/labels";
 import { createTask } from "@/server/tasks/create-task";
@@ -38,6 +39,7 @@ export async function createTaskAction(input: z.input<typeof newTaskSchema>): Pr
   const user = await requireUser();
   const found = await findProjectForUser(user, projectUuid);
   if (!found) return { ok: false, error: "That project is not available." };
+  if (!(await withinContentLimit("task"))) return { ok: false, error: TOO_FAST };
 
   let assigneeMemberId: number | null = null;
   if (assigneeUuid) {
@@ -86,6 +88,7 @@ export async function createSubtaskAction(projectUuid: string, parentUuid: strin
   const user = await requireUser();
   const found = await findProjectForUser(user, parsed.data.projectUuid);
   if (!found) return { ok: false, error: "That project is not available." };
+  if (!(await withinContentLimit("task"))) return { ok: false, error: TOO_FAST };
 
   const [parent] = await db
     .select({ id: tasks.id })
@@ -129,6 +132,7 @@ export async function setTaskDoneAction(
   const user = await requireUser();
   const found = await findProjectForUser(user, ids.data.projectUuid);
   if (!found) return { ok: false, error: "That project is not available." };
+  if (!(await withinContentLimit("edit"))) return { ok: false, error: TOO_FAST };
   try {
     if (!(await setTaskDone(found.workspace, found.project.id, ids.data.taskUuid, done, confirmOpenSubtasks === true))) {
       return { ok: false, error: "That task no longer exists." };
@@ -174,6 +178,7 @@ export async function updateTaskAction(
   const user = await requireUser();
   const found = await findProjectForUser(user, ids.data.projectUuid);
   if (!found) return { ok: false, error: "That project is not available." };
+  if (!(await withinContentLimit("edit"))) return { ok: false, error: TOO_FAST };
   const { workspace, project } = found;
 
   const resolved: TaskPatch = {
@@ -232,6 +237,7 @@ export async function moveTaskAction(
   const user = await requireUser();
   const found = await findProjectForUser(user, parsed.data.projectUuid);
   if (!found) return { ok: false, error: "That project is not available." };
+  if (!(await withinContentLimit("edit"))) return { ok: false, error: TOO_FAST };
   const { workspace, project } = found;
 
   const [status] = await db
@@ -265,6 +271,7 @@ export async function deleteTaskAction(projectUuid: string, taskUuid: string): P
   const user = await requireUser();
   const found = await findProjectForUser(user, ids.data.projectUuid);
   if (!found) return { ok: false, error: "That project is not available." };
+  if (!(await withinContentLimit("edit"))) return { ok: false, error: TOO_FAST };
   if (!(await deleteTask(found.workspace, found.project.id, ids.data.taskUuid))) return { ok: false, error: "That task no longer exists." };
   revalidatePath("/", "layout");
   return { ok: true };

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
+import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
 import { addComment, deleteComment, editComment } from "@/server/comments/comments";
 import { findProjectForUser } from "@/server/projects/queries";
 import { isBlank, MAX_COMMENT_LENGTH, type RichText } from "@/lib/rich-text";
@@ -34,6 +35,7 @@ async function open(projectUuid: string, id: string, body?: unknown) {
 export async function addCommentAction(projectUuid: string, taskUuid: string, body: unknown): Promise<CommentResult> {
   const ctx = await open(projectUuid, taskUuid, body);
   if (!ctx.ok) return ctx;
+  if (!(await withinContentLimit("comment"))) return { ok: false, error: TOO_FAST };
   if (!(await addComment(ctx.found.workspace, ctx.found.project.id, ctx.id, ctx.doc!))) return { ok: false, error: "That task no longer exists." };
   revalidatePath("/", "layout");
   return { ok: true };
@@ -43,6 +45,7 @@ export async function addCommentAction(projectUuid: string, taskUuid: string, bo
 export async function editCommentAction(projectUuid: string, commentUuid: string, body: unknown): Promise<CommentResult> {
   const ctx = await open(projectUuid, commentUuid, body);
   if (!ctx.ok) return ctx;
+  if (!(await withinContentLimit("edit"))) return { ok: false, error: TOO_FAST };
   if (!(await editComment(ctx.found.workspace, ctx.found.project.id, ctx.id, ctx.doc!))) return { ok: false, error: "You can only edit your own comments." };
   revalidatePath("/", "layout");
   return { ok: true };

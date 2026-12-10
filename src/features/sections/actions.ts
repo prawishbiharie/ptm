@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
+import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
 import { findProjectForUser } from "@/server/projects/queries";
 import { createSection, deleteSection, moveSection, renameSection, setTaskSection } from "@/server/sections/sections";
 import { MAX_SECTION_NAME_LENGTH, cleanSectionName, type SectionSummary } from "@/lib/sections";
@@ -30,6 +31,7 @@ export async function createSectionAction(projectUuid: string, name: string): Pr
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "That section is not valid." };
   const found = await editableProject(parsed.data.projectUuid);
   if (!found) return { ok: false, error: "You cannot change sections here." };
+  if (!(await withinContentLimit("section"))) return { ok: false, error: TOO_FAST };
 
   const section = await createSection(found.workspace, found.project.id, parsed.data.name);
   if (!section) return { ok: false, error: taken };

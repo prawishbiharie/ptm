@@ -36,7 +36,7 @@ import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { useQuickAdd } from "./quick-add";
 import { SubtaskRow, TaskRow } from "./task-row";
 import { useToday } from "./use-today";
-import { safe } from "@/lib/safe-action";
+import { isCallFailure, safe } from "@/lib/safe-action";
 
 type Change = { taskUuid: string; statusUuid: string };
 
@@ -302,6 +302,8 @@ export function TaskList({
       const result = await safe(setTaskDoneAction)(projectUuid, task.uuid, done, confirmed);
       // The page was out of date and the task has open subtasks after all: ask now.
       if (!result.ok && "openSubtasks" in result && result.openSubtasks) setPrompt({ ...task, subtaskOpen: result.openSubtasks });
+      // Any other refusal (too many changes at once, a task deleted meanwhile): the tick springs back, so say why.
+      else if (!result.ok && !isCallFailure(result.error)) showToast({ message: result.error });
       // Completing offers to take it back, to the status it came from (not just the default one).
       if (result.ok && done) {
         showToast({

@@ -19,7 +19,7 @@ import { useToast } from "@/features/shell/toast";
 import { setTaskDoneAction } from "./actions";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { useToday } from "./use-today";
-import { safe } from "@/lib/safe-action";
+import { isCallFailure, safe } from "@/lib/safe-action";
 
 type TabId = "today" | "upcoming" | "overdue";
 
@@ -64,6 +64,8 @@ export function MyTasks({ tasks, serverToday }: { tasks: MyTask[]; serverToday: 
       const result = await safe(setTaskDoneAction)(task.project.uuid, task.uuid, done, confirmed);
       // The page was out of date and the task has open subtasks after all: ask now.
       if (!result.ok && "openSubtasks" in result && result.openSubtasks) setPrompt({ ...task, subtaskOpen: result.openSubtasks });
+      // Any other refusal (too many changes at once, a task deleted meanwhile): the tick springs back, so say why.
+      else if (!result.ok && !isCallFailure(result.error)) showToast({ message: result.error });
       if (result.ok && done) {
         showToast({
           message: `Completed “${task.title}”`,

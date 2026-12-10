@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
+import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
 import { findProjectForUser } from "@/server/projects/queries";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 import { createLabel, deleteLabel, setTaskLabels, updateLabel } from "@/server/labels/labels";
@@ -24,6 +25,7 @@ export async function createLabelAction(projectUuid: string, name: string): Prom
   const user = await requireUser();
   const found = await findProjectForUser(user, parsed.data.projectUuid);
   if (!found || found.workspace.role === "guest") return { ok: false, error: "You cannot add labels here." };
+  if (!(await withinContentLimit("label"))) return { ok: false, error: TOO_FAST };
 
   const label = await createLabel(found.workspace, parsed.data.name);
   revalidatePath("/", "layout");
@@ -60,6 +62,7 @@ export async function addLabelAction(name: string, color: string | null): Promis
   const user = await requireUser();
   const workspace = await getActiveWorkspace(user);
   if (workspace.role === "guest") return { ok: false, error: "You cannot add labels here." };
+  if (!(await withinContentLimit("label"))) return { ok: false, error: TOO_FAST };
 
   const label = await createLabel(workspace, parsed.data.name, parsed.data.color ? (parsed.data.color as LabelSummary["color"]) : undefined);
   revalidatePath("/", "layout");
