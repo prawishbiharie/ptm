@@ -15,8 +15,8 @@ export function ForgotPasswordForm() {
       <div className="flex flex-col gap-4">
         <h1 className="text-xl font-medium text-fg">Check your email</h1>
         <p className="text-[13px] text-fg-2">
-          If an account exists for that address and email is set up for its Workspace, we sent a link to choose a new password. It works for an
-          hour. If nothing arrives, ask a Workspace Owner or Admin to check the email settings.
+          If an account exists for that address, we sent a link to choose a new password. It works for an hour. If nothing arrives, check your
+          spam folder, or contact the people who run this PTM server.
         </p>
         <Link href="/sign-in" className="text-[13px] font-medium text-accent-text hover:underline">
           Back to sign in

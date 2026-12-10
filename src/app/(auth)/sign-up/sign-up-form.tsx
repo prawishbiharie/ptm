@@ -5,11 +5,13 @@ import { safeForm } from "@/lib/safe-action";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
+import { CheckEmail } from "../check-email";
 import { signUpAction, type FormState } from "../actions";
 
 /** `invitedEmail` is the address an invitation was sent to: it starts in the box so the person does not retype it. */
 export function SignUpForm({ next, invitedEmail }: { next?: string; invitedEmail?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(safeForm(signUpAction), {});
+  if (state.checkEmail) return <CheckEmail email={state.checkEmail} after="sign-up" />;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       {next && <input type="hidden" name="next" value={next} />}

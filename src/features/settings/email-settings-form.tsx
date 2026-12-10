@@ -11,7 +11,8 @@ import { safe } from "@/lib/safe-action";
 const defaultPort = (security: string) => smtpSecurityOptions.find((o) => o.value === security)?.port ?? 587;
 
 /**
- * Email (SMTP) settings: where the Workspace's invitations and password resets are sent from.
+ * Email (SMTP) settings: where the Workspace's invitations and @mention and assignment emails are sent from.
+ * Account emails (password resets, verification) never use these: they go through the installation's own server.
  * Owners and Admins only (the page does not render it for anyone else). The saved password is never
  * sent here: a blank password field keeps it.
  */
@@ -73,7 +74,7 @@ export function EmailSettingsForm({ saved, myEmail }: { saved: EmailSettingsView
         Email
       </h2>
       <p className="mb-4 mt-1 text-xs text-fg-3">
-        PTM sends invitations and password resets through your own SMTP server. Save the settings, then send yourself a test email.
+        PTM sends this Workspace&apos;s invitations and @mention and assignment emails through your own SMTP server. Save the settings, then send yourself a test email.
       </p>
       <form onSubmit={save} className="flex flex-col gap-4">
         <div className="grid grid-cols-[1fr_6rem] gap-3">

@@ -14,6 +14,13 @@ case "$BETTER_AUTH_URL" in https://*) ;; *) fail "BETTER_AUTH_URL must start wit
 [ "${#BETTER_AUTH_SECRET}" -ge 32 ] || fail "BETTER_AUTH_SECRET must be at least 32 characters"
 [ "$BETTER_AUTH_SECRET" != "replace-with-a-random-32-byte-secret" ] || fail "BETTER_AUTH_SECRET is still the example value"
 
+# Open sign-up needs the installation's own mail server: new accounts must confirm their address, or anyone
+# could register someone else's. Invite-only installations may run without one (no password reset by email then).
+SIGNUP_MODE_VALUE=$(printf '%s' "${SIGNUP_MODE:-open}" | tr '[:upper:]' '[:lower:]' | tr -d ' ')
+if [ "$SIGNUP_MODE_VALUE" != "invite" ]; then
+  [ -n "${SMTP_HOST:-}" ] && [ -n "${SMTP_FROM:-}" ] || fail "Open sign-up needs SMTP_HOST and SMTP_FROM (the server's own mail server for account emails), or set SIGNUP_MODE=invite"
+fi
+
 MIGRATIONS_DIR=/migrate/migrations node /migrate/migrate.mjs
 
 exec node server.js
