@@ -27,7 +27,7 @@ import { SubtasksSection } from "./subtasks-section";
 import { AssigneePicker, DuePicker, LabelPicker, PriorityPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
 import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
-import { safe } from "@/lib/safe-action";
+import { isCallFailure, safe } from "@/lib/safe-action";
 
 type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignee" | "labels" | "sectionUuid">>;
 
@@ -179,7 +179,8 @@ export function TaskPanel({
     if (!target) return;
     startTransition(async () => {
       applySubtaskStatus({ uuid: subtask.uuid, statusUuid: target.uuid });
-      await safe(setTaskDoneAction)(projectUuid, subtask.uuid, done);
+      const result = await safe(setTaskDoneAction)(projectUuid, subtask.uuid, done);
+      if (!result.ok && !isCallFailure(result.error)) setError(result.error);
     });
   }
 

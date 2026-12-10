@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
+import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
 import { isValidProjectKey } from "@/lib/project-key";
 import { viewPrefsSchema } from "@/lib/view-prefs";
 import { createProject, type CreateProjectResult } from "@/server/projects/create-project";
@@ -60,6 +61,7 @@ export async function createProjectAction(input: z.input<typeof newProjectSchema
   const workspace = (await listUserWorkspaces(user.id)).find((w) => w.uuid === parsed.data.workspaceUuid);
   if (!workspace) return { ok: false, error: "That Workspace is not available." };
   if (workspace.role === "guest") return { ok: false, error: "Guests cannot create projects." };
+  if (!(await withinContentLimit("project"))) return { ok: false, error: TOO_FAST };
 
   const result = await createProject(workspace, { name: parsed.data.name, key: parsed.data.key });
   if (result.ok) revalidatePath("/", "layout");

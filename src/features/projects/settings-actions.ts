@@ -5,6 +5,7 @@ import { z } from "zod";
 import { statusCategories } from "@/lib/task-fields";
 import type { SettingsResult } from "@/lib/project-settings";
 import { requireUser } from "@/server/auth/session";
+import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
 import { findProjectForUser } from "@/server/projects/queries";
 import {
   addStatus,
@@ -63,7 +64,9 @@ const newStatusSchema = z.object({ name: z.string().max(500), category: z.enum(s
 export async function addStatusAction(projectUuid: string, input: { name: string; category: string }) {
   const parsed = newStatusSchema.safeParse(input);
   if (!parsed.success) return BAD_INPUT;
-  return withProject(projectUuid, (f) => addStatus(f.workspace, f.project.id, parsed.data));
+  return withProject(projectUuid, async (f) =>
+    (await withinContentLimit("status")) ? addStatus(f.workspace, f.project.id, parsed.data) : { ok: false, error: TOO_FAST },
+  );
 }
 
 export async function renameStatusAction(projectUuid: string, statusUuid: string, name: string) {

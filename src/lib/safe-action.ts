@@ -51,6 +51,9 @@ export function safe<A extends unknown[], R>(action: (...args: A) => Promise<R>)
 
 export const actionFailureMessage = (kind: ActionFailureKind) => messages[kind];
 
+/** True for the answer `safe` gives when the call itself failed: its toast is already showing, so callers should not show it again. */
+export const isCallFailure = (error: string) => (Object.values(messages) as string[]).includes(error);
+
 /**
  * The same protection for a form's action (`useActionState`): a failed call becomes the form's `error`,
  * and the name and email that were typed come back in `values` (the password never does), so nothing is lost.
