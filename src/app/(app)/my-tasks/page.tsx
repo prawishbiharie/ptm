@@ -2,6 +2,7 @@ import { SquareCheckBig } from "lucide-react";
 import { z } from "zod";
 import { MyTasks } from "@/features/tasks/my-tasks";
 import { TaskPanel } from "@/features/tasks/task-panel";
+import { TaskPanelSlot } from "@/features/tasks/task-panel-slot";
 import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { requireUser } from "@/server/auth/session";
 import { listTaskActivity } from "@/server/activity/log";
@@ -49,6 +50,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
     const parent = selected?.parentUuid ? projectTasks.find((t) => t.uuid === selected.parentUuid) : undefined;
     if (selected) {
       panel = (
+        <TaskPanelSlot>
         <TaskPanel
           key={selected.uuid}
           projectUuid={found.project.uuid}
@@ -68,6 +70,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
           serverToday={serverToday}
           closeHref="/my-tasks"
         />
+        </TaskPanelSlot>
       );
     }
   }

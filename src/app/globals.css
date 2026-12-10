@@ -115,6 +115,29 @@
   }
 }
 
+/* The task panel opening: beside the list it grows from nothing (max-width, because its width is set by its own classes);
+   over the page it slides in from the right. */
+@keyframes panel-push {
+  from {
+    max-width: 0;
+    opacity: 0;
+  }
+  to {
+    max-width: 420px;
+    opacity: 1;
+  }
+}
+@keyframes panel-slide {
+  from {
+    transform: translateX(2rem);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

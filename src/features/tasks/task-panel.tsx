@@ -223,7 +223,7 @@ export function TaskPanel({
       ref={panelRef}
       aria-label="Task details"
       style={{ paddingBottom: keyboardLift || undefined }}
-      className="flex w-[420px] flex-none flex-col overflow-hidden border-l border-line bg-s1 @max-[900px]:w-[360px] md:@max-[760px]:absolute md:@max-[760px]:inset-0 md:@max-[760px]:z-20 md:@max-[760px]:w-full! md:@max-[760px]:border-l-0 max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full! max-md:border-l-0"
+      className="flex w-[420px] flex-none flex-col overflow-hidden border-l border-line bg-s1 @max-[900px]:w-[360px] md:@max-[760px]:absolute md:@max-[760px]:inset-0 md:@max-[760px]:z-20 md:@max-[760px]:w-full! md:@max-[760px]:border-l-0 max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full! max-md:border-l-0 max-md:animate-[panel-slide_220ms_ease-out] md:@max-[760px]:animate-[panel-slide_220ms_ease-out]"
     >
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex items-center gap-1 px-5 pt-4 max-md:pt-3">
