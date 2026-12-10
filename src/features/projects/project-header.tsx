@@ -23,7 +23,7 @@ export function ProjectHeader({
   labels,
   sections,
 }: {
-  project: { uuid: string; name: string };
+  project: { uuid: string; name: string; description?: string | null };
   isFavorite: boolean;
   members: Array<{ id: string; name: string }>;
   /** Which view is open (`?view=list` or `?view=board`; with neither, the member's saved one). */
@@ -71,6 +71,14 @@ export function ProjectHeader({
           )}
         </div>
       </div>
+      {project.description && (
+        <p
+          title={project.description}
+          className="m-0 mt-1.5 line-clamp-2 max-w-3xl whitespace-pre-line pl-[calc(2rem+0.75rem)] text-[13px] text-fg-3 @max-[600px]:pl-0"
+        >
+          {project.description}
+        </p>
+      )}
       <div className="mt-3 flex items-end justify-between gap-4">
         <ViewTabs projectUuid={project.uuid} view={view} />
         {overdueCount > 0 && (

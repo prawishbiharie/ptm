@@ -38,10 +38,10 @@ async function withProject<T extends object>(
   return result;
 }
 
-const detailsSchema = z.object({ name: z.string().max(500), key: z.string().max(40) });
+const detailsSchema = z.object({ name: z.string().max(500), key: z.string().max(40), description: z.string().max(10_000) });
 
 /** Renames a project and/or changes its key. */
-export async function updateProjectDetailsAction(projectUuid: string, input: { name: string; key: string }) {
+export async function updateProjectDetailsAction(projectUuid: string, input: { name: string; key: string; description: string }) {
   const parsed = detailsSchema.safeParse(input);
   if (!parsed.success) return BAD_INPUT;
   return withProject(projectUuid, (f) => updateProjectDetails(f.workspace, f.project.id, parsed.data));

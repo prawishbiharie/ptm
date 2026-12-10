@@ -100,6 +100,7 @@ export async function listProjects(ws: WorkspaceContext) {
       uuid: projects.uuid,
       name: projects.name,
       key: projects.key,
+      description: projects.description,
       isFavorite: projectUserState.isFavorite,
       openTasks: count(tasks.id),
     })

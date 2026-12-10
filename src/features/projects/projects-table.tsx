@@ -7,13 +7,13 @@ import { ProjectIcon } from "@/components/ui/project-icon";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FavoriteButton } from "./favorite-button";
 
-type Row = { uuid: string; name: string; key: string; isFavorite: boolean; openTasks: number };
+type Row = { uuid: string; name: string; key: string; description: string | null; isFavorite: boolean; openTasks: number };
 
-/** The All projects table with a search box that filters by name or key. */
+/** The All projects table with a search box that filters by name, key or description. */
 export function ProjectsTable({ projects }: { projects: Row[] }) {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
-  const rows = needle ? projects.filter((p) => p.name.toLowerCase().includes(needle) || p.key.toLowerCase().includes(needle)) : projects;
+  const rows = needle ? projects.filter((p) => p.name.toLowerCase().includes(needle) || p.key.toLowerCase().includes(needle) || (p.description ?? "").toLowerCase().includes(needle)) : projects;
 
   return (
     <>
@@ -49,7 +49,10 @@ export function ProjectsTable({ projects }: { projects: Row[] }) {
                 <td>
                   <Link href={`/projects/${project.uuid}`} className="touch-target flex items-center gap-3 font-medium text-fg">
                     <ProjectIcon id={project.uuid} name={project.name} size={24} />
-                    {project.name}
+                    <span className="min-w-0">
+                      <span className="block truncate">{project.name}</span>
+                      {project.description && <span className="block truncate text-xs font-normal text-fg-3">{project.description.split("\n")[0]}</span>}
+                    </span>
                   </Link>
                 </td>
                 <td className="font-mono text-xs text-fg-3 @max-[600px]:hidden">{project.key}</td>

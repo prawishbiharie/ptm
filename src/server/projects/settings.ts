@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { projectKeyAliases, projects, projectUserState, statuses, tasks } from "@/server/db/schema";
-import { MAX_PROJECT_NAME_LENGTH, MAX_STATUS_NAME_LENGTH, type SettingsResult } from "@/lib/project-settings";
+import { MAX_PROJECT_DESCRIPTION_LENGTH, MAX_PROJECT_NAME_LENGTH, MAX_STATUS_NAME_LENGTH, tidyDescription, type SettingsResult } from "@/lib/project-settings";
 import { isValidProjectKey } from "@/lib/project-key";
 import { canDeleteProject, canEditProject } from "@/lib/roles";
 import { statusCategories, type StatusCategory } from "@/lib/task-fields";
@@ -23,7 +23,7 @@ const isUniqueViolation = (error: unknown) => (error as { cause?: { code?: strin
 /** Locks the project row for this transaction and returns it, or null when it is not in this Workspace or was deleted. */
 async function lockProject(tx: Transaction, ws: WorkspaceContext, projectId: number) {
   const [project] = await tx
-    .select({ id: projects.id, name: projects.name, key: projects.key, archivedAt: projects.archivedAt })
+    .select({ id: projects.id, name: projects.name, key: projects.key, description: projects.description, archivedAt: projects.archivedAt })
     .from(projects)
     .where(and(eq(projects.id, projectId), eq(projects.workspaceId, ws.id), isNull(projects.deletedAt)))
     .for("update");
@@ -80,12 +80,14 @@ export async function getProjectSettings(ws: WorkspaceContext, projectId: number
 export async function updateProjectDetails(
   ws: WorkspaceContext,
   projectId: number,
-  input: { name: string; key: string },
-): Promise<SettingsResult<{ name: string; key: string }>> {
+  input: { name: string; key: string; description: string },
+): Promise<SettingsResult<{ name: string; key: string; description: string }>> {
   if (!canEditProject(ws.role)) return NOT_ALLOWED;
   const name = tidy(input.name);
   if (!name) return { ok: false, error: "Enter a project name." };
   if (name.length > MAX_PROJECT_NAME_LENGTH) return { ok: false, error: `Use ${MAX_PROJECT_NAME_LENGTH} characters or fewer.` };
+  const description = tidyDescription(input.description);
+  if (description && description.length > MAX_PROJECT_DESCRIPTION_LENGTH) return { ok: false, error: `Use ${MAX_PROJECT_DESCRIPTION_LENGTH} characters or fewer.` };
   if (!isValidProjectKey(input.key)) return { ok: false, error: "Use 2 to 10 capital letters or digits, starting with a letter." };
   const taken = { ok: false, error: `The key ${input.key} is already used in this Workspace.` } as const;
 
@@ -115,7 +117,11 @@ export async function updateProjectDetails(
         await tx.update(projects).set({ name, updatedAt: new Date() }).where(eq(projects.id, project.id));
         await recordProjectActivity(tx, ws, project.id, "project.renamed", { from: project.name, to: name });
       }
-      return { ok: true, name, key: input.key } as const;
+      if (description !== (project.description ?? null)) {
+        await tx.update(projects).set({ description, updatedAt: new Date() }).where(eq(projects.id, project.id));
+        await recordProjectActivity(tx, ws, project.id, "project.description_changed", { project: name });
+      }
+      return { ok: true, name, key: input.key, description: description ?? "" } as const;
     });
   } catch (error) {
     // Two people picking the same key at once: the unique constraint decides.
