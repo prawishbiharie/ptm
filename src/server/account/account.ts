@@ -10,7 +10,7 @@ import { describeDevice } from "@/lib/user-agent";
 import { recordWorkspaceActivity } from "@/server/activity/log";
 import { auth } from "@/server/auth";
 import { rateLimit } from "@/server/auth/rate-limit";
-import { findEmailSenderWorkspace } from "@/server/email/sender";
+import { NO_PLATFORM_MAIL, platformMail } from "@/server/email/platform";
 import type { CurrentUser } from "@/server/auth/session";
 import { takeOut } from "@/server/workspaces/members";
 
@@ -27,13 +27,10 @@ export async function updateName(user: CurrentUser, rawName: string): Promise<Ac
   return { ok: true, name };
 }
 
-const NO_EMAIL_SETUP =
-  "None of your Workspaces can send email yet. Ask an Owner or Admin to set it up under Workspace settings > Email, then try again.";
-
 /** Emails a new verification link to the person's current address. */
 export async function requestVerification(user: CurrentUser): Promise<AccountResult> {
   if (user.emailVerified) return { ok: false, error: "Your email address is already verified." };
-  if ((await findEmailSenderWorkspace(user.id)) === null) return { ok: false, error: NO_EMAIL_SETUP };
+  if (!platformMail()) return { ok: false, error: NO_PLATFORM_MAIL };
   if (!rateLimit(`verify:${user.id}`, { max: 3, windowMs: 10 * 60 * 1000 })) return { ok: false, error: "Too many emails. Try again in a few minutes." };
   try {
     await auth.api.sendVerificationEmail({ body: { email: user.email }, headers: await headers() });
@@ -59,7 +56,7 @@ export async function requestEmailChange(user: CurrentUser, rawNewEmail: string,
   if (newEmail === user.email.toLowerCase()) return { ok: false, error: "That is already your email address." };
   if (!rateLimit(`email-change:${user.id}`, { max: 5, windowMs: 15 * 60 * 1000 })) return { ok: false, error: "Too many attempts. Try again in a few minutes." };
   if (!(await checkPassword(user.id, password))) return { ok: false, error: "Your password is not right." };
-  if ((await findEmailSenderWorkspace(user.id)) === null) return { ok: false, error: NO_EMAIL_SETUP };
+  if (!platformMail()) return { ok: false, error: NO_PLATFORM_MAIL };
   try {
     await auth.api.changeEmail({ body: { newEmail }, headers: await headers() });
   } catch (error) {

@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { peekEmailToken, type EmailTokenKind } from "@/lib/email-token";
@@ -10,12 +10,15 @@ import { auth } from "@/server/auth";
 import { clientIp as clientKey, rateLimit } from "@/server/auth/rate-limit";
 import { checkSignUp, signUpRefusal } from "@/server/auth/signup-policy";
 import { db } from "@/server/db";
-import { users } from "@/server/db/schema";
-import { sql } from "drizzle-orm";
+import { users, workspaceMembers } from "@/server/db/schema";
+import { eq, sql } from "drizzle-orm";
+import { emailVerificationRequired } from "@/server/email/platform";
 import { createWorkspace } from "@/server/workspaces/create-workspace";
 
 export type FormState = {
   error?: string;
+  /** Sign-up finished, but the address must be confirmed first: a link was sent here. */
+  checkEmail?: string;
   fieldErrors?: Partial<Record<"name" | "email" | "password", string>>;
   values?: { name?: string; email?: string };
 };
@@ -32,6 +35,34 @@ const signInSchema = z.object({
   email,
   password: z.string().min(1, "Enter your password"),
 });
+
+/** Where to go once an emailed link has confirmed the address (an invitation page, say). Kept in this browser for a day. */
+const AFTER_VERIFY_COOKIE = "ptm-after-verify";
+
+async function rememberAfterVerify(next: string) {
+  if (next === "/") return;
+  (await cookies()).set(AFTER_VERIFY_COOKIE, next, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24,
+  });
+}
+
+/**
+ * With verification on, Better Auth answers a sign-up for an address that is already registered with a
+ * made-up user, so the form cannot reveal who has an account. Only a real, brand-new account (that id,
+ * that address, in no Workspace yet) gets its first Workspace.
+ */
+async function genuineNewUserId(rawId: string, email: string): Promise<number | null> {
+  const id = Number(rawId);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, id));
+  if (!user || user.email.toLowerCase() !== email.toLowerCase()) return null;
+  const [membership] = await db.select({ id: workspaceMembers.id }).from(workspaceMembers).where(eq(workspaceMembers.userId, id)).limit(1);
+  return membership ? null : id;
+}
 
 function fieldErrors(error: z.ZodError): FormState["fieldErrors"] {
   const result: Record<string, string> = {};
@@ -54,11 +85,12 @@ export async function signUpAction(_previous: FormState, formData: FormData): Pr
   const decision = await checkSignUp(parsed.data.email);
   if (!decision.ok) return { error: signUpRefusal(decision.reason), values: raw };
 
+  const verify = emailVerificationRequired();
   try {
     // The request headers let Better Auth record the browser and address of the session (shown on the Account page).
     const result = await auth.api.signUpEmail({ body: parsed.data, headers: await headers() });
-    const userId = Number(result.user.id);
-    await createWorkspace({ userId, name: `${parsed.data.name}'s workspace` });
+    const userId = verify ? await genuineNewUserId(result.user.id, parsed.data.email) : Number(result.user.id);
+    if (userId !== null) await createWorkspace({ userId, name: `${parsed.data.name}'s workspace` });
   } catch (error) {
     if (error instanceof APIError) {
       const exists = /exist/i.test(error.message);
@@ -68,6 +100,12 @@ export async function signUpAction(_previous: FormState, formData: FormData): Pr
       };
     }
     throw error;
+  }
+  if (verify) {
+    // No session yet: the emailed link confirms the address and signs the person in. The answer is the same
+    // for an address that already has an account (which gets no email), so it reveals nothing.
+    await rememberAfterVerify(safeNext(formData.get("next")));
+    return { checkEmail: parsed.data.email };
   }
   redirect(safeNext(formData.get("next")));
 }
@@ -91,7 +129,14 @@ export async function signInAction(_previous: FormState, formData: FormData): Pr
   try {
     await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
   } catch (error) {
-    if (error instanceof APIError) return { error: "Incorrect email or password.", values: raw };
+    if (error instanceof APIError) {
+      // Only said after the password was right: Better Auth has just emailed a fresh link.
+      if ((error.body as { code?: string } | undefined)?.code === "EMAIL_NOT_VERIFIED") {
+        await rememberAfterVerify(safeNext(formData.get("next")));
+        return { checkEmail: parsed.data.email, values: raw };
+      }
+      return { error: "Incorrect email or password.", values: raw };
+    }
     throw error;
   }
   redirect(safeNext(formData.get("next")));
@@ -106,7 +151,7 @@ export type ResetFormState = { error?: string; sent?: boolean };
 
 /**
  * Asks for a password reset link. The answer is the same whether or not the address has an account
- * (or a Workspace with email set up), so it cannot be used to find out who is registered.
+ * (or the server can send email), so it cannot be used to find out who is registered.
  */
 export async function forgotPasswordAction(_previous: ResetFormState, formData: FormData): Promise<ResetFormState> {
   const parsed = email.safeParse(String(formData.get("email") ?? ""));
@@ -146,7 +191,7 @@ export async function resetPasswordAction(token: string, _previous: ResetFormSta
   redirect("/sign-in?reset=1");
 }
 
-export type ConfirmEmailState = { done?: EmailTokenKind; error?: string };
+export type ConfirmEmailState = { done?: EmailTokenKind; error?: string; next?: string };
 
 /**
  * Confirms an emailed link: verifying an address, approving an address change, or finishing one.
@@ -173,5 +218,9 @@ export async function confirmEmailAction(token: string): Promise<ConfirmEmailSta
   if (info.kind === "change-finish") {
     await db.update(users).set({ emailVerified: true }).where(sql`lower(${users.email}) = ${info.email.toLowerCase()}`);
   }
-  return { done: info.kind };
+  // A first confirmation also signed the person in; send them where they were going (an invitation, say).
+  const jar = await cookies();
+  const next = info.kind === "verify" ? jar.get(AFTER_VERIFY_COOKIE)?.value : undefined;
+  if (next) jar.delete(AFTER_VERIFY_COOKIE);
+  return { done: info.kind, next: next ? safeNext(next) : undefined };
 }

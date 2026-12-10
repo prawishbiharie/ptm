@@ -28,6 +28,7 @@ const copy: Record<EmailTokenKind, { title: (email: string) => string; button: s
 /** The page an emailed link opens. It asks for one click, so a mail scanner opening the link cannot confirm anything. */
 export function VerifyEmailForm({ token, info }: { token: string; info: EmailTokenInfo | null }) {
   const [done, setDone] = useState<EmailTokenKind | null>(null);
+  const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -50,8 +51,8 @@ export function VerifyEmailForm({ token, info }: { token: string; info: EmailTok
         <p role="status" className="text-[13px] text-fg-2">
           {copy[done].done}
         </p>
-        <Link href="/" className="text-[13px] font-medium text-accent-text hover:underline">
-          Continue to PTM
+        <Link href={next ?? "/"} className="text-[13px] font-medium text-accent-text hover:underline">
+          {next ? "Continue to your invitation" : "Continue to PTM"}
         </Link>
       </div>
     );
@@ -76,7 +77,10 @@ export function VerifyEmailForm({ token, info }: { token: string; info: EmailTok
           startTransition(async () => {
             setError(null);
             const result = await safe(confirmEmailAction)(token);
-            if ("done" in result && result.done) setDone(result.done);
+            if ("done" in result && result.done) {
+              setNext(result.next ?? null);
+              setDone(result.done);
+            }
             else setError(result.error ?? "Something went wrong.");
           })
         }

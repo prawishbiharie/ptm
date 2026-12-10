@@ -5,6 +5,7 @@ import { db } from "@/server/db";
 import { workspaceEmailSettings } from "@/server/db/schema";
 import { resolveSmtpHost } from "./network-guard";
 import { open } from "./secret-box";
+import { platformMail } from "./platform";
 import type { EmailContent } from "./templates";
 
 /** `notConfigured` is true when the Workspace has no email settings or has switched email off (not a failure to report loudly). */
@@ -29,10 +30,54 @@ function explain(error: unknown, host: string, port: number): string {
   return "The email could not be sent. Check the settings and try again.";
 }
 
+type Server = {
+  /** The host name as typed: shown in errors and used to check the certificate. */
+  host: string;
+  /** The address to connect to (the checked one for a Workspace server). */
+  connectTo: string;
+  port: number;
+  security: SmtpSecurity;
+  username: string | null;
+  password: string | undefined;
+  fromEmail: string;
+  fromName: string;
+};
+
+async function deliver(server: Server, to: string, content: EmailContent): Promise<SendResult> {
+  try {
+    const transport = nodemailer.createTransport({
+      // Connect to the address given, and still verify the certificate against the host name.
+      host: server.connectTo,
+      port: server.port,
+      secure: server.security === "tls",
+      requireTLS: server.security === "starttls",
+      ignoreTLS: server.security === "none",
+      tls: { servername: server.host },
+      auth: server.username ? { user: server.username, pass: server.password ?? "" } : undefined,
+      connectionTimeout: TIMEOUT_MS,
+      greetingTimeout: TIMEOUT_MS,
+      socketTimeout: 2 * TIMEOUT_MS,
+      name: "ptm",
+    });
+    await transport.sendMail({
+      from: { name: server.fromName, address: server.fromEmail },
+      to,
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
+    });
+    return { ok: true };
+  } catch (error) {
+    console.error("[email] send failed:", (error as { code?: string })?.code ?? "unknown", (error as Error)?.message);
+    return { ok: false, error: explain(error, server.host, server.port) };
+  }
+}
+
 /**
  * Sends one email through the Workspace's own SMTP server. Fails with a readable message when the
  * Workspace has no settings, has switched email off, or the server refuses; callers decide whether
  * that matters (an invitation still works by link, so it only mentions it).
+ * Only for email about that Workspace (invitations, @mentions, assignments): never account email.
  */
 export async function sendWorkspaceEmail(workspaceId: number, to: string, content: EmailContent): Promise<SendResult> {
   const [settings] = await db.select().from(workspaceEmailSettings).where(eq(workspaceEmailSettings.workspaceId, workspaceId));
@@ -48,31 +93,29 @@ export async function sendWorkspaceEmail(workspaceId: number, to: string, conten
   const target = await resolveSmtpHost(settings.host);
   if (!target.ok) return target;
 
-  try {
-    const transport = nodemailer.createTransport({
-      // Connect to the address we checked, and still verify the certificate against the host name.
-      host: target.address,
+  return deliver(
+    {
+      host: settings.host,
+      connectTo: target.address,
       port: settings.port,
-      secure: settings.security === "tls",
-      requireTLS: settings.security === "starttls",
-      ignoreTLS: settings.security === "none",
-      tls: { servername: settings.host },
-      auth: settings.username ? { user: settings.username, pass: password ?? "" } : undefined,
-      connectionTimeout: TIMEOUT_MS,
-      greetingTimeout: TIMEOUT_MS,
-      socketTimeout: 2 * TIMEOUT_MS,
-      name: "ptm",
-    });
-    await transport.sendMail({
-      from: { name: settings.fromName ?? "", address: settings.fromEmail },
-      to,
-      subject: content.subject,
-      text: content.text,
-      html: content.html,
-    });
-    return { ok: true };
-  } catch (error) {
-    console.error("[email] send failed:", (error as { code?: string })?.code ?? "unknown", (error as Error)?.message);
-    return { ok: false, error: explain(error, settings.host, settings.port) };
-  }
+      security: settings.security as SmtpSecurity,
+      username: settings.username,
+      password,
+      fromEmail: settings.fromEmail,
+      fromName: settings.fromName ?? "",
+    },
+    to,
+    content,
+  );
+}
+
+/**
+ * Sends an account email (password reset, verification, address change) through the installation's
+ * own SMTP server (see `platform.ts`). Its host is set by whoever runs PTM, so it is not checked
+ * against private networks: an internal mail relay is fine there.
+ */
+export async function sendAccountEmail(to: string, content: EmailContent): Promise<SendResult> {
+  const server = platformMail();
+  if (!server) return { ok: false, error: "Email is not set up on this server.", notConfigured: true };
+  return deliver({ ...server, connectTo: server.host, password: server.password ?? undefined }, to, content);
 }

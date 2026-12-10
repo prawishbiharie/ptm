@@ -9,6 +9,7 @@ import { accounts, sessions, users, verifications } from "@/server/db/schema";
 import { RESET_VALID_SECONDS, sendPasswordResetEmail } from "@/server/email/password-reset";
 import { checkSignUp, signUpRefusal } from "./signup-policy";
 import { sendChangeConfirmationLink, sendVerificationLink } from "@/server/email/verification";
+import { emailVerificationRequired } from "@/server/email/platform";
 
 /**
  * Authentication (Better Auth). Email and password only in v1; Google and Microsoft come in v2.
@@ -36,6 +37,10 @@ export const auth = betterAuth({
   },
   emailVerification: {
     expiresIn: 60 * 60 * 24,
+    // While verification is required, signing in to an unconfirmed account sends a fresh link,
+    // and opening a link signs the person in (the confirm page still asks for a click first).
+    sendOnSignIn: true,
+    autoSignInAfterVerification: true,
     // Better Auth builds a link to its own (unmounted) routes; we send our own page's link with the token instead.
     sendVerificationEmail: async ({ user, token }) => {
       after(() => sendVerificationLink({ id: Number(user.id), name: user.name, email: user.email }, token));
@@ -45,8 +50,9 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
     maxPasswordLength: 128,
-    // Verification is optional: a new account has no Workspace that can send email yet, so requiring it would lock people out.
-    requireEmailVerification: false,
+    // Required whenever the installation can send the link (SMTP_* set): otherwise anyone could register someone else's address.
+    // Without an installation SMTP server it cannot be required, or nobody could ever sign in.
+    requireEmailVerification: emailVerificationRequired(),
     resetPasswordTokenExpiresIn: RESET_VALID_SECONDS,
     // A reset signs the account out everywhere, in case someone else had it.
     revokeSessionsOnPasswordReset: true,
