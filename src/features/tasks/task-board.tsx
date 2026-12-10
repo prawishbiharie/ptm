@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { useReportDragging } from "@/lib/drag-state";
@@ -129,6 +129,19 @@ export function TaskBoard({
 }) {
   const today = useToday(serverToday);
   const { prefs } = useViewPrefs();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  // Opening the panel narrows the board: bring the chosen card's column into view so the card is never hidden behind the edge.
+  useEffect(() => {
+    if (!selectedTaskUuid) return;
+    const scroller = scrollerRef.current;
+    const card = scroller?.querySelector<HTMLElement>(`[data-task-uuid="${selectedTaskUuid}"]`);
+    const column = card?.closest<HTMLElement>("section");
+    if (!scroller || !column) return;
+    const box = scroller.getBoundingClientRect();
+    const col = column.getBoundingClientRect();
+    if (col.left < box.left) scroller.scrollBy({ left: col.left - box.left - 16 });
+    else if (col.right > box.right) scroller.scrollBy({ left: col.right - box.right + 16 });
+  }, [selectedTaskUuid]);
   // Filters narrow the cards; a status filter or hiding closed tasks also drops whole columns.
   const statuses = allStatuses.filter(
     (s) => (prefs.showClosed || !isClosed(s.category)) && (prefs.statuses.length === 0 || prefs.statuses.includes(s.uuid)),
@@ -265,7 +278,14 @@ export function TaskBoard({
       <p role="status" aria-live="polite" className="sr-only">
         {moveText}
       </p>
-      <div className="flex min-h-0 flex-1 snap-x snap-mandatory items-start gap-4 overflow-x-auto scroll-px-4 px-8 pt-4 pb-8 @max-[600px]:px-4 md:snap-none">
+      <div
+        ref={scrollerRef}
+        // With the panel open the board is about half as wide, so the side padding shrinks to leave room for columns.
+        className={cn(
+          "flex min-h-0 flex-1 snap-x snap-mandatory items-start gap-4 overflow-x-auto scroll-px-4 px-8 pt-4 pb-8 @max-[600px]:px-4 md:snap-none",
+          selectedTaskUuid && "md:px-4",
+        )}
+      >
         {statuses.map((status) => {
           const inColumn = shown.filter((t) => t.statusUuid === status.uuid);
           // The line shows where the dragged card would land: above one card, or below the last other card.
