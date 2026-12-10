@@ -69,7 +69,7 @@ export function ProjectDangerZone({
 
       {canDelete && (
         <div className="mt-4 flex items-start justify-between gap-4">
-          <p className="m-0 text-[13px] text-fg-2">Deleting removes the project and its tasks from view for everyone. The key {projectKey} stays reserved.</p>
+          <p className="m-0 text-[13px] text-fg-2">Deleting removes the project and its tasks from view for everyone. It stays in the Trash for 30 days, then it is erased with all its tasks. Until then the key {projectKey} stays reserved.</p>
           <Button
             variant="danger"
             onClick={() => {

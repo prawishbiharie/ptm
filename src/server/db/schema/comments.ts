@@ -35,6 +35,9 @@ export const comments = pgTable(
     // Target for notifications, so a notification's comment is always on the notification's task.
     unique("comments_id_task_unique").on(t.id, t.taskId),
     check("comments_body_object", sql`jsonb_typeof(${t.body}) = 'object'`),
+    // The app allows 20,000 characters of JSON; Postgres prints jsonb with extra spaces.
+    check("comments_body_size", sql`char_length(${t.body}::text) <= 30000`),
+    index("comments_author_idx").on(t.authorMemberId),
     index("comments_task_idx").on(t.workspaceId, t.taskId, t.createdAt),
   ],
 );

@@ -61,6 +61,17 @@ export function formatDayHeading(date: string, today: string) {
 /** The cookie that tells the server which time zone the browser is in (see TimeZoneSync). */
 export const TIME_ZONE_COOKIE = "ptm-tz";
 
+/** True for an IANA time zone name this runtime knows ("Europe/Amsterdam"), in the shape the database accepts. */
+export function isTimeZone(zone: string) {
+  if (!/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(zone)) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The calendar date ("YYYY-MM-DD") at `now` in an IANA time zone such as "Europe/Amsterdam".
  * A missing or unknown zone means UTC, so a first visit (before the browser has said which zone it is in) still works.

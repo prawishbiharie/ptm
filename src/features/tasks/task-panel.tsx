@@ -13,7 +13,7 @@ import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { ActivityRow } from "@/server/activity/log";
 import type { CommentRow } from "@/server/comments/queries";
-import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
+import type { StatusSummary, TaskDescription, TaskRow } from "@/server/tasks/queries";
 import { createLabelAction, setTaskLabelsAction } from "@/features/labels/actions";
 import { setTaskSectionAction } from "@/features/sections/actions";
 import { restoreTaskAction } from "@/features/trash/actions";
@@ -21,7 +21,7 @@ import { useToast } from "@/features/shell/toast";
 import { deleteTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
 import { ActivitySection } from "./activity-section";
 import { CommentsSection } from "./comments-section";
-import { DescriptionField } from "./description-field";
+import { DescriptionField, type DescriptionSaveResult } from "./description-field";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { SubtasksSection } from "./subtasks-section";
 import { AssigneePicker, DuePicker, LabelPicker, PriorityPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
@@ -58,7 +58,7 @@ export function TaskPanel({
 }: {
   projectUuid: string;
   task: TaskRow;
-  description: RichText | null;
+  description: TaskDescription;
   /** This task's subtasks (always empty for a subtask itself). */
   subtasks: TaskRow[];
   comments: CommentRow[];
@@ -185,10 +185,16 @@ export function TaskPanel({
   }
 
   /** Saves the description in the background (it is typed in place, so there is nothing to show at once). */
-  async function saveDescription(next: RichText | null) {
-    const result = await safe(updateTaskAction)(projectUuid, task.uuid, { description: next });
-    setError(result.ok ? null : result.error);
-    return result.ok;
+  async function saveDescription(next: RichText | null, base: number | null): Promise<DescriptionSaveResult> {
+    const result = await safe(updateTaskAction)(projectUuid, task.uuid, base === null ? { description: next } : { description: next, descriptionBase: base });
+    if (result.ok) {
+      setError(null);
+      return { ok: true, version: result.descriptionVersion ?? null };
+    }
+    // A conflict is shown by the description itself, with a choice.
+    if ("conflict" in result && result.conflict) return { ok: false, conflict: result.conflict };
+    setError(result.error);
+    return { ok: false };
   }
 
   function remove() {
@@ -276,7 +282,7 @@ export function TaskPanel({
             <LabelPicker labels={allLabels} value={shown.labels} onChange={changeLabels} onCreate={makeLabel} />
           </div>
 
-          <DescriptionField initial={description} onSave={saveDescription} />
+          <DescriptionField initial={description.doc} version={description.version} onSave={saveDescription} />
 
           {!parent && (
             <SubtasksSection
@@ -321,7 +327,7 @@ export function TaskPanel({
         <DialogContent className="max-w-sm p-5">
           <DialogTitle>Delete this task?</DialogTitle>
           <DialogDescription className="mt-1.5">
-            “{shown.title}” and its subtasks move to the Trash. You can restore them from the Workspace menu.
+            “{shown.title}” and its subtasks move to the Trash. You can restore them from there for 30 days.
           </DialogDescription>
           <div className="mt-5 flex justify-end gap-2">
             <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>

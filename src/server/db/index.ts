@@ -20,6 +20,10 @@ const pool =
     // and let idle connections go so a database restart leaves no dead ones behind.
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
+    // A stuck query or a forgotten open transaction must not hold one of the few connections (and its locks) forever:
+    // Postgres cancels a statement after 20 s and closes a session idle inside a transaction after 60 s.
+    statement_timeout: 20_000,
+    idle_in_transaction_session_timeout: 60_000,
   });
 if (!globalForDb.ptmPool) {
   // An idle connection that dies (the database restarted, a network blip) is reported here. Without a listener,

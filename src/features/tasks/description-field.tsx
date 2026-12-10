@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
 import type { RichText } from "@/lib/rich-text";
+import { Button } from "@/components/ui/button";
+
+/** What a save answers: the new version, a refusal because someone else saved first (with what is there now), or a failure to retry. */
+export type DescriptionSaveResult =
+  | { ok: true; version: number | null }
+  | { ok: false; conflict?: { description: RichText | null; version: number } };
 
 /** How long typing must pause before the description is saved. Leaving the field saves at once. */
 const SAVE_DELAY_MS = 800;
@@ -17,27 +23,50 @@ const MAX_RETRIES = 12;
  * `1. ` numbered list, `> ` quote, `**bold**`, `_italic_`, backticks for code). It saves by itself
  * once typing pauses, when focus leaves, and when the panel closes. Escape leaves the field first
  * (a second Escape closes the panel). Links open with Ctrl or Cmd+click, since a plain click edits.
+ *
+ * Every save names the `version` it started from. When someone else saved in between, nothing is overwritten: the
+ * field keeps what this person typed and asks whether to keep it or take the other version. A newer version that
+ * arrives while this person is not editing (a page refresh) simply replaces the text.
  */
-export function DescriptionField({ initial, onSave }: { initial: RichText | null; onSave: (next: RichText | null) => Promise<boolean> | void }) {
+export function DescriptionField({
+  initial,
+  version,
+  onSave,
+}: {
+  initial: RichText | null;
+  version: number;
+  onSave: (next: RichText | null, base: number | null) => Promise<DescriptionSaveResult>;
+}) {
   const timer = useRef<number | undefined>(undefined);
   const dirty = useRef(false);
   const retries = useRef(0);
   const latest = useRef<RichText | null>(initial);
+  const base = useRef(version);
   const save = useRef(onSave);
+  // Set while a save was refused because someone else saved first; nothing is saved until the person chooses.
+  const [conflict, setConflict] = useState<{ description: RichText | null; version: number } | null>(null);
+  const conflictRef = useRef(conflict);
   useEffect(() => {
     save.current = onSave;
-  }, [onSave]);
+    conflictRef.current = conflict;
+  }, [onSave, conflict]);
 
   function flush() {
     window.clearTimeout(timer.current);
-    if (!dirty.current) return;
+    if (!dirty.current || conflictRef.current) return;
     dirty.current = false;
     const sent = latest.current;
     // A save that did not reach the server (offline, a restart) is tried again on the next pause, blur or close,
     // unless something newer was typed in the meantime (that will be saved anyway).
-    void Promise.resolve(save.current(sent)).then((ok) => {
-      if (ok !== false) retries.current = 0;
-      else if (latest.current === sent && retries.current < MAX_RETRIES) {
+    void save.current(sent, base.current).then((result) => {
+      if (result.ok) {
+        retries.current = 0;
+        if (result.version !== null) base.current = result.version;
+      } else if (result.conflict) {
+        dirty.current = true;
+        conflictRef.current = result.conflict;
+        setConflict(result.conflict);
+      } else if (latest.current === sent && retries.current < MAX_RETRIES) {
         retries.current += 1;
         dirty.current = true;
         window.clearTimeout(timer.current);
@@ -72,6 +101,33 @@ export function DescriptionField({ initial, onSave }: { initial: RichText | null
     onBlur: flush,
   });
 
+  // Someone else's newer text (it arrives with a page refresh) replaces this one when nothing is being typed here.
+  useEffect(() => {
+    if (!editor || version <= base.current || dirty.current || editor.isFocused) return;
+    base.current = version;
+    latest.current = initial;
+    editor.commands.setContent((initial as JSONContent | null) ?? "", { emitUpdate: false });
+  }, [editor, version, initial]);
+
+  function useTheirs() {
+    if (!editor || !conflict) return;
+    editor.commands.setContent((conflict.description as JSONContent | null) ?? "", { emitUpdate: false });
+    latest.current = conflict.description;
+    base.current = conflict.version;
+    dirty.current = false;
+    conflictRef.current = null;
+    setConflict(null);
+  }
+
+  function keepMine() {
+    if (!conflict) return;
+    base.current = conflict.version;
+    conflictRef.current = null;
+    setConflict(null);
+    dirty.current = true;
+    flush();
+  }
+
   // Whatever was typed last is saved when the panel goes away or another task opens.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, on unmount; `flush` only reads refs
   useEffect(() => flush, []);
@@ -88,6 +144,17 @@ export function DescriptionField({ initial, onSave }: { initial: RichText | null
       className="-mx-2 mt-5 rounded-control px-2 py-1.5 text-[14px] leading-relaxed text-fg-2 hover:bg-hover focus-within:bg-transparent focus-within:ring-2 focus-within:ring-accent-tint"
     >
       <EditorContent editor={editor} />
+      {conflict && (
+        <div role="alert" className="mt-2 rounded-lg bg-warning-tint px-3 py-2 text-[13px] text-fg">
+          <p className="m-0">Someone else changed this description while you were editing. Your text is not saved yet.</p>
+          <div className="mt-2 flex gap-2">
+            <Button variant="primary" onClick={keepMine}>
+              Keep mine
+            </Button>
+            <Button onClick={useTheirs}>Use theirs</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

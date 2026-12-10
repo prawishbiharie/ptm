@@ -16,6 +16,11 @@ export type TaskPatch = {
   title?: string;
   /** The rich-text description, or null to clear it. */
   description?: RichText | null;
+  /**
+   * The description version the edit started from. When the stored one has moved on (someone else saved meanwhile),
+   * nothing is saved and DescriptionConflictError says what is there now. Leave it out to overwrite regardless.
+   */
+  descriptionBase?: number;
   priority?: Priority;
   /** Calendar day ("YYYY-MM-DD") or null. Stored as UTC midnight with no time part. */
   dueDate?: string | null;
@@ -28,6 +33,16 @@ export type TaskPatch = {
    */
   place?: { beforeTaskUuid: string | null; afterTaskUuid: string | null };
 };
+
+/** Someone else saved the description after this edit started; `current` and `version` are what is stored now. */
+export class DescriptionConflictError extends Error {
+  constructor(
+    readonly current: RichText | null,
+    readonly version: number,
+  ) {
+    super("The description was changed by someone else");
+  }
+}
 
 /**
  * Changes a task of a project. Moving it into a Done status sets `completed_at` (kept if it was
@@ -52,14 +67,26 @@ export async function updateTask(
         statusId: tasks.statusId,
         assigneeMemberId: tasks.assigneeMemberId,
         parentTaskId: tasks.parentTaskId,
+        description: tasks.description,
+        descriptionVersion: tasks.descriptionVersion,
       })
       .from(tasks)
-      .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
+      .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)))
+      // Locked until the end of the transaction, so two saves of the description cannot both pass the version check.
+      .for("update");
     if (!task) return false;
 
     const set: Partial<typeof tasks.$inferInsert> = {};
     if (patch.title !== undefined) set.title = patch.title;
-    if (patch.description !== undefined) set.description = patch.description;
+    let descriptionVersion: number | null = null;
+    if (patch.description !== undefined) {
+      if (patch.descriptionBase !== undefined && patch.descriptionBase !== task.descriptionVersion) {
+        throw new DescriptionConflictError((task.description as RichText | null) ?? null, task.descriptionVersion);
+      }
+      set.description = patch.description;
+      descriptionVersion = task.descriptionVersion + 1;
+      set.descriptionVersion = descriptionVersion;
+    }
     if (patch.priority !== undefined) set.priority = patch.priority;
     if (patch.assigneeMemberId !== undefined) set.assigneeMemberId = patch.assigneeMemberId;
     if (patch.dueDate !== undefined) {
@@ -124,7 +151,7 @@ export async function updateTask(
       await recordTaskActivity(tx, ws, task.id, "task.priority_changed", { from: task.priority, to: patch.priority });
     }
     if (patch.description !== undefined) await recordDescriptionEdit(tx, ws, task.id);
-    return true;
+    return { descriptionVersion };
   });
   // After the commit, so a new assignment notice exists when the emailer looks for it.
   if (updated && patch.assigneeMemberId) await queueNotificationEmails(ws.id);

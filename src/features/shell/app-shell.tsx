@@ -65,7 +65,7 @@ export async function AppShell({
               <ShellShortcuts />
               <KeyboardPanReset />
               <ShellRefresher workspaceUuid={workspace.uuid} />
-              <TimeZoneSync />
+              <TimeZoneSync stored={user.timeZone} />
             </div>
             </ShortcutsProvider>
           </UnreadProvider>

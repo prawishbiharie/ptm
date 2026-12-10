@@ -49,6 +49,9 @@ export const projects = pgTable(
     check("projects_key_format", sql`${t.key} ~ ${KEY_PATTERN}`),
     check("projects_name_length", sql`char_length(btrim(${t.name})) between 1 and 80`),
     check("projects_next_task_number_positive", sql`${t.nextTaskNumber} >= 1`),
+    check("projects_description_length", sql`${t.description} is null or char_length(${t.description}) <= 2000`),
+    // Foreign-key lookups when members are erased (the purge job).
+    index("projects_created_by_idx").on(t.createdByMemberId),
   ],
 );
 
@@ -126,6 +129,8 @@ export const projectUserState = pgTable(
       foreignColumns: [projects.id, projects.workspaceId],
     }),
     check("project_user_state_view_prefs_object", sql`jsonb_typeof(${t.viewPrefs}) = 'object'`),
+    check("project_user_state_view_prefs_size", sql`char_length(${t.viewPrefs}::text) <= 20000`),
+    index("project_user_state_project_idx").on(t.projectId),
     index("project_user_state_recent_idx").on(t.workspaceId, t.workspaceMemberId, t.lastVisitedAt),
   ],
 );

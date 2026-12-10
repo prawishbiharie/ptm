@@ -114,13 +114,16 @@ export async function listProjectSubtasks(ws: WorkspaceContext, project: { id: n
   return selectTaskRows(ws, project, isNotNull(tasks.parentTaskId));
 }
 
-/** The description of one task of a project, or null when it has none. Loaded only for the open task panel. */
-export async function getTaskDescription(ws: WorkspaceContext, projectId: number, taskUuid: string): Promise<RichText | null> {
+/** A task's description and the version it is at (saves must name the version they started from). */
+export type TaskDescription = { doc: RichText | null; version: number };
+
+/** The description of one task of a project. Loaded only for the open task panel. */
+export async function getTaskDescription(ws: WorkspaceContext, projectId: number, taskUuid: string): Promise<TaskDescription> {
   const [row] = await db
-    .select({ description: tasks.description })
+    .select({ description: tasks.description, version: tasks.descriptionVersion })
     .from(tasks)
     .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
-  return (row?.description as RichText | null | undefined) ?? null;
+  return { doc: (row?.description as RichText | null | undefined) ?? null, version: row?.version ?? 0 };
 }
 
 /** Subtask totals, done and open counts per parent task id. */

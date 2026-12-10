@@ -13,8 +13,8 @@ import { createTask } from "@/server/tasks/create-task";
 import { moveTask } from "@/server/tasks/move-task";
 import { OpenSubtasksError } from "@/server/tasks/open-subtasks";
 import { setTaskDone } from "@/server/tasks/set-task-done";
-import { deleteTask, updateTask, type TaskPatch } from "@/server/tasks/update-task";
-import { MAX_RICH_TEXT_LENGTH } from "@/lib/rich-text";
+import { DescriptionConflictError, deleteTask, updateTask, type TaskPatch } from "@/server/tasks/update-task";
+import { MAX_RICH_TEXT_LENGTH, type RichText } from "@/lib/rich-text";
 import { priorities } from "@/lib/task-fields";
 
 const newTaskSchema = z.object({
@@ -152,6 +152,7 @@ const richTextSchema = z
 const patchSchema = z.object({
   title: z.string().trim().min(1).max(500).optional(),
   description: richTextSchema.nullable().optional(),
+  descriptionBase: z.number().int().min(0).optional(),
   priority: z.enum(priorities).optional(),
   dueDate: z.iso.date().nullable().optional(),
   statusUuid: z.uuid().optional(),
@@ -159,7 +160,15 @@ const patchSchema = z.object({
   place: z.object({ beforeTaskUuid: z.uuid().nullable(), afterTaskUuid: z.uuid().nullable() }).optional(),
 });
 
-export type UpdateTaskResult = { ok: true } | { ok: false; error: string; openSubtasks?: number };
+export type UpdateTaskResult =
+  | { ok: true; descriptionVersion?: number }
+  | {
+      ok: false;
+      error: string;
+      openSubtasks?: number;
+      /** The description was saved by someone else meanwhile: what is stored now. */
+      conflict?: { description: RichText | null; version: number };
+    };
 
 /** Changes the title, status, priority, due date or assignee of a task, and/or its place in the order (`place`). Only the fields sent change. */
 export async function updateTaskAction(
@@ -184,6 +193,7 @@ export async function updateTaskAction(
   const resolved: TaskPatch = {
     title: fields.data.title,
     description: fields.data.description,
+    descriptionBase: fields.data.descriptionBase,
     priority: fields.data.priority,
     dueDate: fields.data.dueDate,
     place: fields.data.place,
@@ -210,16 +220,23 @@ export async function updateTaskAction(
     }
   }
 
+  let saved: Awaited<ReturnType<typeof updateTask>>;
   try {
-    if (!(await updateTask(workspace, project.id, ids.data.taskUuid, resolved, confirmOpenSubtasks === true))) {
-      return { ok: false, error: "That task no longer exists." };
-    }
+    saved = await updateTask(workspace, project.id, ids.data.taskUuid, resolved, confirmOpenSubtasks === true);
+    if (!saved) return { ok: false, error: "That task no longer exists." };
   } catch (error) {
     if (error instanceof OpenSubtasksError) return openSubtasksResult(error);
+    if (error instanceof DescriptionConflictError) {
+      return {
+        ok: false,
+        error: "Someone else changed this description while you were editing.",
+        conflict: { description: error.current, version: error.version },
+      };
+    }
     throw error;
   }
   revalidatePath("/", "layout");
-  return { ok: true };
+  return saved.descriptionVersion === null ? { ok: true } : { ok: true, descriptionVersion: saved.descriptionVersion };
 }
 
 /** Moves a task into a status column, above `beforeTaskUuid` (or at the end when that is null). */

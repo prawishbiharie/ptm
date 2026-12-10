@@ -40,6 +40,9 @@ export const tasks = pgTable(
     title: text().notNull(),
     // Rich-text document (Tiptap JSON).
     description: jsonb(),
+    // Goes up by one on every description save; a save must name the version it started from, so two people
+    // editing at once cannot silently overwrite each other.
+    descriptionVersion: integer().notNull().default(0),
     priority: taskPriorityEnum().notNull().default("none"),
     assigneeMemberId: bigint({ mode: "number" }),
     dueAt: timestamp({ withTimezone: true }),
@@ -94,6 +97,8 @@ export const tasks = pgTable(
     // NaN and infinity would break ordering; the comparison is false for both.
     check("tasks_position_finite", sql`${t.position} < 'Infinity' and ${t.position} > '-Infinity'`),
     check("tasks_description_object", sql`${t.description} is null or jsonb_typeof(${t.description}) = 'object'`),
+    // The app allows 200,000 characters of JSON; Postgres prints jsonb with extra spaces, hence the room.
+    check("tasks_description_size", sql`${t.description} is null or char_length(${t.description}::text) <= 300000`),
     check("tasks_title_length", sql`char_length(btrim(${t.title})) between 1 and 500`),
     // Trigram index: the command palette searches titles with ILIKE '%text%'.
     index("tasks_title_trgm_idx").using("gin", sql`${t.title} gin_trgm_ops`),
@@ -104,6 +109,9 @@ export const tasks = pgTable(
     index("tasks_assignee_due_idx").on(t.workspaceId, t.assigneeMemberId, t.dueAt),
     index("tasks_parent_idx").on(t.parentTaskId),
     index("tasks_section_idx").on(t.sectionId),
+    // Foreign-key lookups when a status is deleted or members are erased.
+    index("tasks_status_idx").on(t.statusId),
+    index("tasks_created_by_idx").on(t.createdByMemberId),
   ],
 );
 
@@ -120,6 +128,8 @@ export const taskKeyAliases = pgTable(
   },
   (t) => [
     unique("task_key_aliases_workspace_key_number_unique").on(t.workspaceId, t.key, t.number),
+    check("task_key_aliases_key_format", sql`${t.key} ~ '^[A-Z][A-Z0-9]{1,9}$'`),
+    check("task_key_aliases_number_positive", sql`${t.number} >= 1`),
     foreignKey({
       name: "task_key_aliases_task_fk",
       columns: [t.taskId, t.workspaceId],

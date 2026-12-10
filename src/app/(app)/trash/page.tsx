@@ -18,6 +18,7 @@ export default async function Trash() {
         <SidebarToggle className="-ml-2" />
         <h1 className="text-xl font-medium text-fg">Trash</h1>
       </div>
+      <p className="-mt-3 mb-5 text-[13px] text-fg-3">Deleted tasks and projects stay here for 30 days. After that they are erased for good.</p>
       <TrashView tasks={tasks} projects={projects} canEdit={canEditProject(workspace.role)} canRestoreProjects={canDeleteProject(workspace.role)} />
     </div>
   );

@@ -1,14 +1,17 @@
-// Daily housekeeping, in two parts.
+// Daily housekeeping, in three parts.
 // 1. Erases for good every Workspace that was deleted more than N days ago (default 30, the time an Owner can still
 //    restore it), with everything in it: projects, tasks, comments, members, invitations, history, email settings.
 //    People's accounts are not touched. Runs in one transaction per Workspace, so a failure leaves that Workspace whole.
-// 2. Removes rows that can never be used again: expired sign-in sessions, expired verification and reset tokens, and
-//    invitations that were accepted, revoked or expired more than 90 days ago.
+// 2. Empties the Trash the same way: tasks and projects deleted more than N days ago (with their subtasks, comments,
+//    labels, notifications and history) and deleted comments. One transaction.
+// 3. Removes rows that can never be used again: expired sign-in sessions, expired verification and reset tokens, and
+//    invitations that were accepted, revoked or expired more than 90 days ago. Also makes sure the activity log has
+//    its monthly partitions for the coming months.
 // Safe to run as often as you like (daily is enough).
 //
-//   DATABASE_URL=... node scripts/purge-deleted-workspaces.mjs [--days 30] [--dry-run]
-//   In the container:  node /migrate/purge-deleted-workspaces.mjs
-//   Locally:           pnpm db:purge-deleted [-- --dry-run]
+//   DATABASE_URL=... node scripts/purge.mjs [--days 30] [--dry-run]
+//   In the container:  node /migrate/purge.mjs
+//   Locally:           pnpm db:purge [-- --dry-run]
 //
 // Uses only `pg`, like migrate.mjs. The tables are found from the database itself (every table with a `workspace_id`
 // column) and emptied in foreign-key order, so a new table needs no change here.
@@ -34,7 +37,10 @@ const log = (event, extra = {}) => console.log(JSON.stringify({ level: "info", e
 /** Tables holding a `workspace_id`, ordered so that a table comes before the tables it points to. */
 async function deletionOrder(client) {
   const { rows: tableRows } = await client.query(
-    `select table_name from information_schema.columns where table_schema = 'public' and column_name = 'workspace_id'`,
+    // Partitions (the activity log's months) are emptied through their parent table.
+    `select c.table_name from information_schema.columns c
+       join pg_class k on k.relname = c.table_name and k.relnamespace = 'public'::regnamespace
+      where c.table_schema = 'public' and c.column_name = 'workspace_id' and not k.relispartition`,
   );
   const tables = new Set(tableRows.map((row) => row.table_name));
   const { rows: edges } = await client.query(
@@ -59,6 +65,55 @@ async function deletionOrder(client) {
   return order;
 }
 
+/**
+ * Erases what has been in the Trash longer than `days`: deleted projects with everything in them, deleted tasks with
+ * their subtasks, and deleted comments. Their notifications and history go too (history keeps titles and names).
+ */
+async function emptyTrash(client) {
+  const cutoff = `now() - make_interval(days => ${Number(days)})`;
+  await client.query("begin");
+  try {
+    await client.query(`create temp table purge_projects on commit drop as
+      select id from projects where deleted_at < ${cutoff}`);
+    await client.query(`create temp table purge_tasks on commit drop as
+      select id from tasks where deleted_at < ${cutoff} or project_id in (select id from purge_projects)`);
+    // Never take a parent whose subtasks are staying (cannot happen through the app; a safety net for hand edits).
+    await client.query(`delete from purge_tasks p where exists (
+      select 1 from tasks c where c.parent_task_id = p.id and c.id not in (select id from purge_tasks))`);
+    await client.query(`create temp table purge_comments on commit drop as
+      select id from comments where deleted_at < ${cutoff} or task_id in (select id from purge_tasks)`);
+
+    const statements = [
+      ["notifications", `delete from notifications where task_id in (select id from purge_tasks) or comment_id in (select id from purge_comments)`],
+      ["comments", `delete from comments where id in (select id from purge_comments)`],
+      ["task_labels", `delete from task_labels where task_id in (select id from purge_tasks)`],
+      ["task_key_aliases", `delete from task_key_aliases where task_id in (select id from purge_tasks)`],
+      ["activity_log", `delete from activity_log where (entity_type = 'task' and entity_id in (select id from purge_tasks))
+        or (entity_type = 'project' and entity_id in (select id from purge_projects))`],
+      ["subtasks", `delete from tasks where id in (select id from purge_tasks) and parent_task_id is not null`],
+      ["tasks", `delete from tasks where id in (select id from purge_tasks)`],
+      ["sections", `delete from sections where project_id in (select id from purge_projects)`],
+      ["statuses", `delete from statuses where project_id in (select id from purge_projects)`],
+      ["project_key_aliases", `delete from project_key_aliases where project_id in (select id from purge_projects)`],
+      ["project_members", `delete from project_members where project_id in (select id from purge_projects)`],
+      ["project_user_state", `delete from project_user_state where project_id in (select id from purge_projects)`],
+      ["projects", `delete from projects where id in (select id from purge_projects)`],
+    ];
+    const counts = {};
+    for (const [name, sql] of statements) {
+      const n = dryRun
+        ? (await client.query(sql.replace(/^delete from (\w+)/, "select count(*)::int as n from $1"))).rows[0].n
+        : (await client.query(sql)).rowCount;
+      if (n) counts[name] = n;
+    }
+    await client.query(dryRun ? "rollback" : "commit");
+    log(dryRun ? "trash_would_empty" : "trash_emptied", { days, rows: counts });
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  }
+}
+
 /** Expired sessions and tokens, and long-finished invitations. Nothing the app can still use. */
 async function housekeeping(client) {
   const statements = {
@@ -77,6 +132,10 @@ async function housekeeping(client) {
     }
   }
   log(dryRun ? "housekeeping_would_remove" : "housekeeping_done", { rows: counts });
+  if (!dryRun) {
+    const { rows } = await client.query("select ensure_activity_log_partitions() as created");
+    log("activity_partitions_ready", { created: rows[0].created });
+  }
 }
 
 const client = new pg.Client({ connectionString: url });
@@ -115,6 +174,7 @@ try {
     }
     log(dryRun ? "purge_dry_run_done" : "purge_done", { days, found: due.length, purged });
   }
+  await emptyTrash(client);
   await housekeeping(client);
 } catch (error) {
   console.error(JSON.stringify({ level: "error", event: "purge_failed", message: error instanceof Error ? error.message : String(error) }));

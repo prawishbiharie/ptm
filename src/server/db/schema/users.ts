@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, check, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { idColumn, publicId, timestamps } from "../columns";
 
 export const users = pgTable(
@@ -15,10 +15,16 @@ export const users = pgTable(
     emailNotifications: boolean().notNull().default(true),
     /** When the person closed the welcome checklist (null: not yet). Accounts that existed before it was built start out closed. */
     onboardingDismissedAt: timestamp({ withTimezone: true }),
+    /** IANA time zone the person's browser last reported ("Europe/Amsterdam"); null until it has. For dates computed without a browser (emails, reminders). */
+    timeZone: text(),
     ...timestamps,
   },
   (t) => [
     // One account per email, compared case-insensitively.
     uniqueIndex("users_email_lower_unique").on(sql`lower(${t.email})`),
+    check("users_name_length", sql`char_length(btrim(${t.name})) between 1 and 80`),
+    check("users_email_shape", sql`char_length(${t.email}) between 3 and 254 and ${t.email} = lower(${t.email}) and position('@' in ${t.email}) > 1`),
+    check("users_avatar_url_length", sql`${t.avatarUrl} is null or char_length(${t.avatarUrl}) <= 2048`),
+    check("users_time_zone_shape", sql`${t.timeZone} is null or ${t.timeZone} ~ '^[A-Za-z][A-Za-z0-9_+/-]{0,63}$'`),
   ],
 );
