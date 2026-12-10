@@ -1,4 +1,4 @@
-import { ChevronRight, SquareCheckBig } from "lucide-react";
+import { Folder, SquareCheckBig } from "lucide-react";
 import { canEditWorkspace } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/session";
 import { getSidebarProjects } from "@/server/projects/queries";
@@ -79,7 +79,7 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
         )}
         <div className="mt-4 flex items-center gap-0.5">
           <NavLink href="/projects" className="min-w-0 flex-1 text-fg-3">
-            <ChevronRight size={14} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
+            <Folder size={14} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
             <span className="flex-1">All projects</span>
             <span className="text-xs">{total}</span>
           </NavLink>

@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { cn } from "@/lib/cn";
-import { addDays, formatDayHeading, formatDue, weekdayOf } from "@/lib/dates";
+import { addDays, formatDayHeading, formatDue, formatShortDate, weekdayOf } from "@/lib/dates";
 import { parseDateText } from "@/lib/quick-add";
 import { MAX_LABEL_NAME_LENGTH, cleanLabelName, type LabelSummary } from "@/lib/labels";
 import type { SectionSummary } from "@/lib/sections";
@@ -201,7 +201,7 @@ export function DuePicker({ value, today, onChange }: { value: string | null; to
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
             aria-label="Type a due date"
-            placeholder="Type a date: fri, Dec 10"
+            placeholder={`Type a date, like fri or ${formatShortDate(addDays(today, 9))}`}
             className="h-9 w-full rounded-control border border-line-strong bg-transparent px-2 text-sm text-fg outline-none placeholder:text-fg-3 focus:border-accent"
           />
           {typed.trim() && (

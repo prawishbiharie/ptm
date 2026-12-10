@@ -20,6 +20,8 @@ export type QuickAddResult = {
   labels: QuickAddLabel[];
   /** The section named with `/section`, one of the sections of the task's project. */
   section: QuickAddSection | null;
+  /** Words that look like `#project`, `+person`, `@label` or `/section` but name nothing known: they stay in the title, and the box says so. */
+  unmatched: Array<{ kind: "project" | "person" | "label" | "section"; name: string }>;
 };
 
 /** A lookup table without prototype keys, so a title word like "constructor" is never mistaken for a hit. */
@@ -299,6 +301,13 @@ function endOfMonth(today: string) {
   return realDate(yearOf(today), monthOf(today), lastDayOf(yearOf(today), monthOf(today)));
 }
 
+/** Records a word like "@urgent" that named nothing known (only words with a letter after the sign; "+1" or "#2" are plain text). */
+function noteUnmatched(result: QuickAddResult, kind: QuickAddResult["unmatched"][number]["kind"], typed: string) {
+  const name = typed.slice(1);
+  if (!/^\p{L}/u.test(name) || result.unmatched.some((u) => u.kind === kind && u.name.toLowerCase() === name.toLowerCase())) return;
+  result.unmatched.push({ kind, name });
+}
+
 /**
  * Reads a quick-add line like `Fix login bug #Web +Dana p2 tomorrow`.
  * Recognized: `#project` (name or key), `+person` (any number; `+me` is yourself), `p1` to `p4`, and dates (see `readDate`: tomorrow,
@@ -320,7 +329,7 @@ export function parseQuickAdd(
     today: string;
   },
 ): QuickAddResult {
-  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, assignees: [], labels: [], section: null };
+  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, assignees: [], labels: [], section: null, unmatched: [] };
   const tokens = text.split(/\s+/).filter(Boolean);
   // Matching ignores case and punctuation at the end of a word ("Friday," or "+Dana."), but the title keeps the words as typed.
   const words = tokens.map((t) => t.toLowerCase().replace(/[.,;:!?)\]]+$/, ""));
@@ -339,6 +348,7 @@ export function parseQuickAdd(
         result.project = project;
         continue;
       }
+      noteUnmatched(result, "project", typed);
     } else if (token.startsWith("+") && result.assignees.length < MAX_ASSIGNEES) {
       const me = lower === "+me" ? context.people.find((p) => p.uuid === context.meUuid) : undefined;
       const person = me ?? (lower === "+me" ? null : resolveName(typed.slice(1), context.people));
@@ -346,12 +356,14 @@ export function parseQuickAdd(
         if (!result.assignees.some((p) => p.uuid === person.uuid)) result.assignees.push(person);
         continue;
       }
+      if (lower !== "+me") noteUnmatched(result, "person", typed);
     } else if (token.startsWith("@")) {
       const label = resolveName(typed.slice(1), context.labels ?? []);
       if (label) {
         if (!result.labels.some((l) => l.uuid === label.uuid)) result.labels.push(label);
         continue;
       }
+      noteUnmatched(result, "label", typed);
     } else if (PRIORITY_BY_TOKEN[lower] && !result.priority) {
       result.priority = PRIORITY_BY_TOKEN[lower];
       continue;
@@ -378,6 +390,7 @@ export function parseQuickAdd(
       kept.splice(at, 1);
       break;
     }
+    noteUnmatched(result, "section", token.replace(/[.,;:!?)\]]+$/, ""));
   }
 
   // A date taken out of "Review report, Friday." leaves a dangling comma behind.

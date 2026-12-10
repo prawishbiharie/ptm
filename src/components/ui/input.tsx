@@ -28,6 +28,8 @@ export function TextField({
         {label}
       </label>
       <BaseInput
+        // A field that asks for no autofill is not a login field: tell password managers (1Password, LastPass, Bitwarden) to keep out of it.
+        {...(props.autoComplete === "off" ? { "data-1p-ignore": true, "data-lpignore": "true", "data-bwignore": "true" } : {})}
         {...props}
         id={id}
         aria-invalid={error ? true : undefined}

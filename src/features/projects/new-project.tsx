@@ -78,6 +78,7 @@ function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: s
           value={name}
           autoFocus
           maxLength={80}
+          autoComplete="off"
           placeholder="Customer portal"
           onChange={(event) => {
             setName(event.target.value);
@@ -89,6 +90,7 @@ function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: s
             label="Key"
             value={key}
             maxLength={10}
+            autoComplete="off"
             autoCapitalize="characters"
             className="w-28 flex-none"
             onChange={(event) => {

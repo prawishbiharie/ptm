@@ -112,6 +112,8 @@ export async function listProjects(ws: WorkspaceContext) {
         eq(tasks.projectId, projects.id),
         isNull(tasks.deletedAt),
         isNull(tasks.archivedAt),
+        // The project page lists top-level tasks (subtasks show as progress under them), so the count agrees with it.
+        isNull(tasks.parentTaskId),
         inArray(
           tasks.statusId,
           db.select({ id: statuses.id }).from(statuses).where(inArray(statuses.category, ["not_started", "active"])),
@@ -120,7 +122,7 @@ export async function listProjects(ws: WorkspaceContext) {
     )
     .where(visibleProjects(ws))
     .groupBy(projects.id, projectUserState.isFavorite)
-    .orderBy(asc(projects.name));
+    .orderBy(asc(sql`lower(${projects.name})`), asc(projects.id));
   return rows.map((r) => ({ ...r, isFavorite: r.isFavorite ?? false }));
 }
 
@@ -181,7 +183,7 @@ export const listProjectOptions = cache(async (ws: WorkspaceContext) => {
     .select({ uuid: projects.uuid, name: projects.name, key: projects.key })
     .from(projects)
     .where(visibleProjects(ws))
-    .orderBy(asc(projects.name));
+    .orderBy(asc(sql`lower(${projects.name})`), asc(projects.id));
 });
 
 /** The Workspace's members, for avatar stacks and quick-add's `+person`. */
