@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, MoreHorizontal, X } from "lucide-react";
@@ -20,8 +21,7 @@ import { restoreTaskAction } from "@/features/trash/actions";
 import { useToast } from "@/features/shell/toast";
 import { deleteTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
 import { ActivitySection } from "./activity-section";
-import { CommentsSection } from "./comments-section";
-import { DescriptionField, type DescriptionSaveResult } from "./description-field";
+import type { DescriptionSaveResult } from "./description-field";
 import { addToMyDayAction, removeFromMyDayAction } from "./my-day-actions";
 import { clearReminderAction, setReminderAction } from "./reminder-actions";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
@@ -30,6 +30,16 @@ import { AssigneePicker, DuePicker, LabelPicker, MyDayPill, PriorityPicker, Remi
 import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
 import { isCallFailure, safe } from "@/lib/safe-action";
+
+// The rich-text editor (Tiptap, about 450 KB) is only needed once a panel is open, so it is its own download rather than part of every
+// project page. EditorPreload (in the shell) fetches it when the browser is idle, so opening a task still finds it ready.
+const DescriptionField = dynamic(() => import("./description-field").then((m) => m.DescriptionField), { loading: () => <EditorPlaceholder /> });
+const CommentsSection = dynamic(() => import("./comments-section").then((m) => m.CommentsSection), { loading: () => <EditorPlaceholder /> });
+
+/** Holds the place of an editor while its code arrives, so the panel does not jump. */
+function EditorPlaceholder() {
+  return <div aria-hidden="true" className="h-20 rounded-control bg-hover motion-safe:animate-pulse" />;
+}
 
 type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignees" | "labels" | "sectionUuid" | "recurrence">>;
 

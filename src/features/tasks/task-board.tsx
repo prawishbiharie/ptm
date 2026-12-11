@@ -48,6 +48,10 @@ function columnCards(column: ParentNode, activeId: UniqueIdentifier | null) {
   return [...column.querySelectorAll<HTMLElement>("[data-task-uuid]")].filter((el) => el.dataset.taskUuid !== String(activeId));
 }
 
+/** Cards a column shows at first, and how many more each "Show more" adds. Thousands of cards at once make the page heavy. */
+const COLUMN_PAGE = 50;
+const COLUMN_MORE = 100;
+
 /** Finds the column under the drag and the first card whose middle is below the drag spot: the card goes above it. */
 function dropFor(event: DragMoveEvent | DragEndEvent): Drop | null {
   const y = dragY(event);
@@ -60,7 +64,8 @@ function dropFor(event: DragMoveEvent | DragEndEvent): Drop | null {
   const index = next === -1 ? cards.length : next;
   return {
     statusUuid: String(event.over.id),
-    beforeUuid: next === -1 ? null : (cards[next].dataset.taskUuid ?? null),
+    // Below the last card shown: before the first card still hidden by "Show more" (if any), else the end of the column.
+    beforeUuid: next === -1 ? (column.dataset.firstHidden ?? null) : (cards[next].dataset.taskUuid ?? null),
     place: index + 1,
     total: cards.length + 1,
   };
@@ -157,6 +162,8 @@ export function TaskBoard({
   });
   const [activeUuid, setActiveUuid] = useState<UniqueIdentifier | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
+  // Cards each column shows (see COLUMN_PAGE); "Show more" raises it.
+  const [limits, setLimits] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const dropRef = useRef<Drop | null>(null);
   const [moveText, setMoveText] = useState("");
@@ -288,13 +295,17 @@ export function TaskBoard({
       >
         {statuses.map((status) => {
           const inColumn = shown.filter((t) => t.statusUuid === status.uuid);
+          const limit = limits[status.uuid] ?? COLUMN_PAGE;
+          const rendered = inColumn.length > limit ? inColumn.slice(0, limit) : inColumn;
+          const hiddenCount = inColumn.length - rendered.length;
+          const firstHidden = hiddenCount > 0 ? inColumn.slice(limit).find((t) => t.uuid !== activeUuid)?.uuid : undefined;
           // The line shows where the dragged card would land: above one card, or below the last other card.
-          const others = inColumn.filter((t) => t.uuid !== activeUuid);
+          const others = rendered.filter((t) => t.uuid !== activeUuid);
           const landing = drop?.statusUuid === status.uuid ? drop : null;
-          const lineAfter = landing && landing.beforeUuid === null ? (others.at(-1)?.uuid ?? null) : null;
+          const lineAfter = landing && (landing.beforeUuid === null || landing.beforeUuid === firstHidden) ? (others.at(-1)?.uuid ?? null) : null;
           return (
-            <Column key={status.uuid} projectUuid={projectUuid} status={status} count={inColumn.length}>
-              {inColumn.map((task) => (
+            <Column key={status.uuid} projectUuid={projectUuid} status={status} count={inColumn.length} firstHidden={firstHidden}>
+              {rendered.map((task) => (
                 <DraggableCard
                   key={task.uuid}
                   task={task}
@@ -305,6 +316,15 @@ export function TaskBoard({
                   line={landing?.beforeUuid === task.uuid ? "above" : lineAfter === task.uuid ? "below" : null}
                 />
               ))}
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setLimits((current) => ({ ...current, [status.uuid]: limit + COLUMN_MORE }))}
+                  className="rounded-control px-2 py-2 text-[13px] text-fg-2 hover:bg-hover hover:text-fg"
+                >
+                  Show {Math.min(COLUMN_MORE, hiddenCount)} more ({hiddenCount} not shown)
+                </button>
+              )}
             </Column>
           );
         })}
@@ -329,11 +349,14 @@ function Column({
   projectUuid,
   status,
   count,
+  firstHidden,
   children,
 }: {
   projectUuid: string;
   status: StatusSummary;
   count: number;
+  /** The first card a column's "Show more" is still hiding: a card dropped below the last one shown goes before it. */
+  firstHidden?: string;
   children: React.ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status.uuid });
@@ -342,6 +365,7 @@ function Column({
     <section
       ref={setNodeRef}
       data-status-uuid={status.uuid}
+      data-first-hidden={firstHidden}
       aria-label={`${status.name}, ${count} ${count === 1 ? "task" : "tasks"}`}
       className={cn("flex w-[272px] flex-none snap-start flex-col gap-2 rounded-card bg-s0 p-3 transition-shadow max-md:w-[300px]", isOver && "ring-2 ring-accent")}
     >
