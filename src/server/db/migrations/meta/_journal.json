@@ -169,6 +169,13 @@
       "when": 1796951497889,
       "tag": "0023_project_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796952048626,
+      "tag": "0024_task_recurrence",
+      "breakpoints": true
     }
   ]
 }

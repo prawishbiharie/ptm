@@ -16,7 +16,9 @@ export type ActivityAction =
   | "task.subtask_added"
   | "task.comment_deleted"
   | "task.deleted"
-  | "task.restored";
+  | "task.restored"
+  | "task.recurred"
+  | "task.repeat_changed";
 
 /** The stored details of one entry: before and after for a change, or a few labels for the rest. */
 export type ActivityChanges = { from?: string | null; to?: string | null; title?: string; key?: string; author?: string };
@@ -67,6 +69,10 @@ export function describeActivity(action: string, changes: ActivityChanges | null
       return c.author ? `deleted a comment by ${c.author}` : "deleted a comment";
     case "task.deleted":
       return "deleted this task";
+    case "task.recurred":
+      return `completed this and moved the due date to ${day(c.to ?? "")}`;
+    case "task.repeat_changed":
+      return c.to ? `set this to repeat: ${c.to.toLowerCase()}` : "stopped this from repeating";
     case "task.restored":
       return "restored this task from the Trash";
     default:

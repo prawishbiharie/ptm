@@ -5,6 +5,7 @@ import { projects, statuses, tasks } from "@/server/db/schema";
 import { recordTaskActivity } from "@/server/activity/log";
 import { changeTaskAssignees } from "./assignees";
 import { queueNotificationEmails } from "@/server/notifications/email";
+import type { Recurrence } from "@/lib/recurrence";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -14,6 +15,8 @@ export type NewTask = {
   priority?: Priority;
   /** Calendar day ("YYYY-MM-DD"). Stored as UTC midnight with `dueHasTime` false. */
   dueDate?: string | null;
+  /** How the task repeats (needs `dueDate`). */
+  recurrence?: Recurrence | null;
   /** Internal ids of active members of this Workspace (the caller has checked them). */
   assigneeMemberIds?: number[];
   /** Internal id of one of the project's statuses; the project's default status when omitted. */
@@ -75,6 +78,7 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
         priority: input.priority ?? "none",
         dueAt: input.dueDate ? new Date(`${input.dueDate}T00:00:00Z`) : null,
         dueHasTime: false,
+        recurrence: input.dueDate ? (input.recurrence ?? null) : null,
         position: (last?.position ?? 0) + 1000,
         createdByMemberId: ws.memberId,
       })

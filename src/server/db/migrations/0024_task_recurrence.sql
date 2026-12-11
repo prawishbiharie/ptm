@@ -1,0 +1,2 @@
+ALTER TABLE "tasks" ADD COLUMN "recurrence" jsonb;--> statement-breakpoint
+ALTER TABLE "tasks" ADD CONSTRAINT "tasks_recurrence_object" CHECK ("tasks"."recurrence" is null or (jsonb_typeof("tasks"."recurrence") = 'object' and "tasks"."due_at" is not null));

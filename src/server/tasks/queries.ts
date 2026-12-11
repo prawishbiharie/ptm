@@ -1,3 +1,4 @@
+import { recurrenceSchema, type Recurrence } from "@/lib/recurrence";
 import "server-only";
 import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -40,6 +41,8 @@ export type TaskRow = {
   subtaskDone: number;
   /** Subtasks that are still open (neither Done nor Canceled). */
   subtaskOpen: number;
+  /** How the task repeats, or null. */
+  recurrence: Recurrence | null;
 };
 
 /** The project's statuses in workflow order. */
@@ -63,6 +66,7 @@ async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: 
       title: tasks.title,
       priority: tasks.priority,
       dueAt: tasks.dueAt,
+      recurrence: tasks.recurrence,
       statusUuid: statuses.uuid,
       parentUuid: parentTask.uuid,
       sectionUuid: sections.uuid,
@@ -95,6 +99,7 @@ async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: 
     title: r.title,
     priority: r.priority,
     dueDate: r.dueAt ? r.dueAt.toISOString().slice(0, 10) : null,
+    recurrence: parseRecurrence(r.recurrence),
     statusUuid: r.statusUuid,
     assignees: assigneeMap.get(r.id) ?? [],
     labels: taskLabelMap.get(r.id) ?? [],
@@ -149,4 +154,11 @@ export async function countSubtasks(ws: WorkspaceContext, parentIds: number[]) {
     result.set(row.parentId, entry);
   }
   return result;
+}
+
+/** The stored rule, or null when there is none or it cannot be read (a task never fails to load because of it). */
+export function parseRecurrence(value: unknown): Recurrence | null {
+  if (!value) return null;
+  const parsed = recurrenceSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }

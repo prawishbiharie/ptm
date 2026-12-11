@@ -25,12 +25,12 @@ import { DescriptionField, type DescriptionSaveResult } from "./description-fiel
 import { addToMyDayAction, removeFromMyDayAction } from "./my-day-actions";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { SubtasksSection } from "./subtasks-section";
-import { AssigneePicker, DuePicker, LabelPicker, MyDayPill, PriorityPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
+import { AssigneePicker, DuePicker, LabelPicker, MyDayPill, PriorityPicker, RepeatPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
 import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
 import { isCallFailure, safe } from "@/lib/safe-action";
 
-type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignees" | "labels" | "sectionUuid">>;
+type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignees" | "labels" | "sectionUuid" | "recurrence">>;
 
 const iconButtonClass =
   "inline-flex size-8 flex-none items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg";
@@ -290,7 +290,22 @@ export function TaskPanel({
                 )
               }
             />
-            <DuePicker value={shown.dueDate} today={today} onChange={(dueDate) => change({ dueDate }, { dueDate })} />
+            <DuePicker
+              value={shown.dueDate}
+              today={today}
+              onChange={(dueDate) => change(dueDate === null ? { dueDate, recurrence: null } : { dueDate }, { dueDate })}
+            />
+            <RepeatPicker
+              value={shown.recurrence}
+              due={shown.dueDate}
+              today={today}
+              onChange={(recurrence) =>
+                change(
+                  { recurrence, ...(recurrence && !shown.dueDate ? { dueDate: today } : {}) },
+                  { recurrence, ...(recurrence && !shown.dueDate ? { dueDate: today } : {}) },
+                )
+              }
+            />
             <PriorityPicker value={shown.priority} onChange={(priority: Priority) => change({ priority }, { priority })} />
             {!parent && sections.length > 0 && <SectionPicker sections={sections} value={shown.sectionUuid} onChange={changeSection} />}
             {(

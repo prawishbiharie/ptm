@@ -3,6 +3,7 @@ import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
 import { recordStatusChange } from "@/server/activity/log";
+import { recurOnComplete } from "./recur";
 import { assertCanComplete } from "./open-subtasks";
 import { positionAt } from "./position";
 import type { WorkspaceContext } from "@/server/workspaces/context";
@@ -24,7 +25,7 @@ export async function moveTask(
 ) {
   return db.transaction(async (tx) => {
     const [task] = await tx
-      .select({ id: tasks.id, completedAt: tasks.completedAt, statusId: tasks.statusId })
+      .select({ id: tasks.id, projectId: tasks.projectId, completedAt: tasks.completedAt, statusId: tasks.statusId, dueAt: tasks.dueAt, recurrence: tasks.recurrence })
       .from(tasks)
       .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
     if (!task) return false;
@@ -35,6 +36,8 @@ export async function moveTask(
       .where(and(eq(statuses.id, target.statusId), eq(statuses.workspaceId, ws.id), eq(statuses.projectId, projectId)));
     if (!status) return false;
     await assertCanComplete(tx, ws, { id: task.id, statusId: task.statusId }, status.category, confirmOpenSubtasks);
+    // Dropping a repeating task into Done starts its next round instead.
+    if (status.category === "done" && !task.completedAt && (await recurOnComplete(tx, ws, task))) return true;
 
     // The column as it is without the moved task, in display order.
     const column = await tx

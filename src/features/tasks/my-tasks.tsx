@@ -20,6 +20,7 @@ import type { MyTask } from "@/server/tasks/my-tasks";
 import { useToast } from "@/features/shell/toast";
 import { setTaskDoneAction } from "./actions";
 import { addToMyDayAction, removeFromMyDayAction, reorderMyDayAction } from "./my-day-actions";
+import { RepeatMark } from "./repeat-mark";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { PlanMyDayDialog } from "./plan-my-day-dialog";
 import { useToday } from "./use-today";
@@ -329,7 +330,12 @@ function Row({
   onToggleDone: (task: MyTask, done: boolean) => void;
   onTogglePlan: (task: MyTask, planned: boolean) => void;
 }) {
-  const due = task.dueDate && !task.done ? <DueChip date={task.dueDate} today={today} /> : null;
+  const due = task.dueDate && !task.done ? (
+    <span className="flex items-center gap-1.5">
+      <RepeatMark rule={task.recurrence} due={task.dueDate} />
+      <DueChip date={task.dueDate} today={today} />
+    </span>
+  ) : null;
   return (
     <SwipeRow
       itemProps={itemProps}

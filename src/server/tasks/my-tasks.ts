@@ -6,7 +6,8 @@ import { myDay, projects, statuses, taskAssignees, tasks } from "@/server/db/sch
 import { addDays } from "@/lib/dates";
 import type { Priority } from "@/lib/task-fields";
 import { visibleProjects } from "@/server/projects/queries";
-import { countSubtasks } from "./queries";
+import type { Recurrence } from "@/lib/recurrence";
+import { countSubtasks, parseRecurrence } from "./queries";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 /** A task assigned to the signed-in member, with the project it belongs to. Public ids only. */
@@ -24,6 +25,8 @@ export type MyTask = {
   parent: { key: string; title: string } | null;
   /** Subtasks of this task that are still open; completing the task asks first when above zero. */
   subtaskOpen: number;
+  /** How the task repeats, or null. */
+  recurrence: Recurrence | null;
   /** The day this task is planned for in My Day ("YYYY-MM-DD"), or null when it is not on the member's list. */
   planDate: string | null;
   /** Order inside the planned day. */
@@ -56,6 +59,7 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
       projectKey: projects.key,
       parentNumber: parentTask.number,
       parentTitle: parentTask.title,
+      recurrence: tasks.recurrence,
       planDate: myDay.planDate,
       planPosition: myDay.position,
     })
@@ -92,6 +96,7 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
     project: { uuid: r.projectUuid, name: r.projectName },
     parent: r.parentNumber && r.parentTitle ? { key: `${r.projectKey}-${r.parentNumber}`, title: r.parentTitle } : null,
     subtaskOpen: subtaskCounts.get(r.id)?.open ?? 0,
+    recurrence: parseRecurrence(r.recurrence),
     planDate: r.planDate,
     planPosition: r.planPosition ?? 0,
   }));

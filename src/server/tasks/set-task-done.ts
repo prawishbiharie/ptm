@@ -3,6 +3,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
 import { recordStatusChange } from "@/server/activity/log";
+import { recurOnComplete } from "./recur";
 import { assertCanComplete } from "./open-subtasks";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -15,7 +16,7 @@ import type { WorkspaceContext } from "@/server/workspaces/context";
 export async function setTaskDone(ws: WorkspaceContext, projectId: number, taskUuid: string, done: boolean, confirmOpenSubtasks = false) {
   return db.transaction(async (tx) => {
     const [task] = await tx
-      .select({ id: tasks.id, projectId: tasks.projectId, statusId: tasks.statusId })
+      .select({ id: tasks.id, projectId: tasks.projectId, statusId: tasks.statusId, completedAt: tasks.completedAt, dueAt: tasks.dueAt, recurrence: tasks.recurrence })
       .from(tasks)
       .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), eq(tasks.projectId, projectId), isNull(tasks.deletedAt)));
     if (!task) return false;
@@ -34,6 +35,8 @@ export async function setTaskDone(ws: WorkspaceContext, projectId: number, taskU
       .limit(1);
     if (!target) return false;
     if (done) await assertCanComplete(tx, ws, { id: task.id, statusId: task.statusId }, "done", confirmOpenSubtasks);
+    // A repeating task starts its next round instead of closing.
+    if (done && !task.completedAt && (await recurOnComplete(tx, ws, task))) return true;
 
     await tx
       .update(tasks)

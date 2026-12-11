@@ -48,6 +48,8 @@ export const tasks = pgTable(
     dueAt: timestamp({ withTimezone: true }),
     // False means a date-only due date (the time part of dueAt is not meaningful).
     dueHasTime: boolean().notNull().default(false),
+    // How the task repeats (see src/lib/recurrence.ts), or null. Completing a repeating task moves its due date on instead of closing it.
+    recurrence: jsonb(),
     // Fractional position for manual ordering within a section or list.
     position: doublePrecision().notNull(),
     createdByMemberId: bigint({ mode: "number" }).notNull(),
@@ -91,6 +93,7 @@ export const tasks = pgTable(
     check("tasks_date_only_due_at_midnight", sql`${t.dueHasTime} or ${t.dueAt} is null or (${t.dueAt} at time zone 'UTC')::time = '00:00'`),
     // NaN and infinity would break ordering; the comparison is false for both.
     check("tasks_position_finite", sql`${t.position} < 'Infinity' and ${t.position} > '-Infinity'`),
+    check("tasks_recurrence_object", sql`${t.recurrence} is null or (jsonb_typeof(${t.recurrence}) = 'object' and ${t.dueAt} is not null)`),
     check("tasks_description_object", sql`${t.description} is null or jsonb_typeof(${t.description}) = 'object'`),
     // The app allows 200,000 characters of JSON; Postgres prints jsonb with extra spaces, hence the room.
     check("tasks_description_size", sql`${t.description} is null or char_length(${t.description}::text) <= 300000`),

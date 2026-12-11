@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { AssigneeAvatars } from "./assignee-avatars";
+import { RepeatMark } from "./repeat-mark";
 import { DueChip } from "@/components/ui/due-chip";
 import { LabelChips } from "@/components/ui/label-chip";
 import { PriorityFlag } from "@/components/ui/priority-flag";
@@ -52,6 +53,7 @@ export function BoardCard({
           </span>
         )}
         <span className="ml-auto flex flex-none items-center gap-2">
+          {!closed && <RepeatMark rule={task.recurrence} due={task.dueDate} />}
           {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
           <AssigneeAvatars people={task.assignees} size={22} />
         </span>

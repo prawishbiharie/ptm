@@ -1,5 +1,6 @@
 import type { Tone } from "@/components/ui/tone";
 import { addDays, weekdayOf } from "@/lib/dates";
+import type { Recurrence } from "@/lib/recurrence";
 import { MAX_ASSIGNEES, type Priority } from "@/lib/task-fields";
 
 export type QuickAddProject = { uuid: string; name: string; key: string };
@@ -14,6 +15,8 @@ export type QuickAddResult = {
   priority: Priority | null;
   /** Calendar day ("YYYY-MM-DD"). */
   dueDate: string | null;
+  /** How the task repeats ("every week", "every 2 days", "every monday", "daily"), or null. Comes with a due date (today unless a weekday was named). */
+  recurrence: Recurrence | null;
   /** The people named with `+person`, each at most once, in the order typed. */
   assignees: QuickAddPerson[];
   /** The Workspace labels named with `@label`, each at most once. */
@@ -316,6 +319,27 @@ function noteUnmatched(result: QuickAddResult, kind: QuickAddResult["unmatched"]
  * `/section` names a section of the task's project (the one named with `#project`, else `defaultProjectUuid`); only the first one that resolves is used.
  * `@label` names a Workspace label (any number; an unknown or ambiguous name stays in the title, a label is never made here). Times are not read; they stay in the title.
  */
+const REPEAT_UNITS = dict<Recurrence["freq"]>({ day: "day", days: "day", week: "week", weeks: "week", month: "month", months: "month", year: "year", years: "year" });
+const REPEAT_WORDS = dict<Recurrence["freq"]>({ daily: "day", weekly: "week", monthly: "month", yearly: "year" });
+
+/** Reads "daily", "every day", "every weekday", "every 2 weeks" or "every monday" at word `i`; `used` is how many words it takes. */
+function readRepeat(words: string[], i: number, today: string): { rule: Recurrence; used: number; date?: string } | null {
+  const rule = (freq: Recurrence["freq"], extra: Partial<Recurrence> = {}): Recurrence => ({ freq, interval: 1, from: "due", done: 0, ...extra });
+  const w = words[i];
+  if (REPEAT_WORDS[w]) return { rule: rule(REPEAT_WORDS[w]), used: 1 };
+  if (w !== "every") return null;
+  const next = words[i + 1];
+  if (!next) return null;
+  if (next === "weekday") return { rule: rule("week", { weekdays: [1, 2, 3, 4, 5] }), used: 2 };
+  if (REPEAT_UNITS[next] && !next.endsWith("s")) return { rule: rule(REPEAT_UNITS[next]), used: 2 };
+  if (/^\d{1,3}$/.test(next) && REPEAT_UNITS[words[i + 2]] && Number(next) >= 1) return { rule: rule(REPEAT_UNITS[words[i + 2]], { interval: Number(next) }), used: 3 };
+  if (next in WEEKDAY_WORDS) {
+    const date = parseDateText(next, today);
+    if (date) return { rule: rule("week", { weekdays: [weekdayOf(date)] }), used: 2, date };
+  }
+  return null;
+}
+
 export function parseQuickAdd(
   text: string,
   context: {
@@ -329,7 +353,7 @@ export function parseQuickAdd(
     today: string;
   },
 ): QuickAddResult {
-  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, assignees: [], labels: [], section: null, unmatched: [] };
+  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, recurrence: null, assignees: [], labels: [], section: null, unmatched: [] };
   const tokens = text.split(/\s+/).filter(Boolean);
   // Matching ignores case and punctuation at the end of a word ("Friday," or "+Dana."), but the title keeps the words as typed.
   const words = tokens.map((t) => t.toLowerCase().replace(/[.,;:!?)\]]+$/, ""));
@@ -367,6 +391,12 @@ export function parseQuickAdd(
     } else if (PRIORITY_BY_TOKEN[lower] && !result.priority) {
       result.priority = PRIORITY_BY_TOKEN[lower];
       continue;
+    } else if (!result.recurrence && readRepeat(words, i, context.today)) {
+      const read = readRepeat(words, i, context.today)!;
+      result.recurrence = read.rule;
+      if (read.date && !result.dueDate) result.dueDate = read.date;
+      i += read.used - 1;
+      continue;
     } else if (!result.dueDate) {
       // "by Friday", "on Dec 10", "due tomorrow": the little word in front belongs to the date.
       const lead = lower === "on" || lower === "by" || lower === "due" || lower === "until" ? 1 : 0;
@@ -391,6 +421,12 @@ export function parseQuickAdd(
       break;
     }
     noteUnmatched(result, "section", token.replace(/[.,;:!?)\]]+$/, ""));
+  }
+
+  if (result.recurrence) {
+    // A repeating task needs a due date: today unless one was named. Monthly ones keep that day of the month.
+    result.dueDate ??= context.today;
+    if (result.recurrence.freq === "month") result.recurrence = { ...result.recurrence, monthDay: Number(result.dueDate.slice(8, 10)) };
   }
 
   // A date taken out of "Review report, Friday." leaves a dangling comma behind.

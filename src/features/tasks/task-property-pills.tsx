@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Calendar, Check, Folder, Plus, Sun, Tag } from "lucide-react";
+import { Calendar, Check, Folder, Plus, Repeat, Sun, Tag } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { LabelChip, LabelChips } from "@/components/ui/label-chip";
 import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -11,6 +12,7 @@ import { StatusGlyph } from "@/components/ui/status-glyph";
 import { cn } from "@/lib/cn";
 import { addDays, formatDayHeading, formatDue, formatShortDate, weekdayOf } from "@/lib/dates";
 import { parseDateText } from "@/lib/quick-add";
+import { describeRecurrence, ordinal, type Recurrence } from "@/lib/recurrence";
 import { MAX_LABEL_NAME_LENGTH, cleanLabelName, type LabelSummary } from "@/lib/labels";
 import type { SectionSummary } from "@/lib/sections";
 import { MAX_ASSIGNEES, priorityLabel, type Priority } from "@/lib/task-fields";
@@ -397,5 +399,163 @@ export function MyDayPill({ planned, onChange }: { planned: boolean; onChange: (
       <Sun size={14} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
       <span className="truncate">My Day</span>
     </button>
+  );
+}
+
+const WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const dayOfMonth = (date: string) => Number(date.slice(8, 10));
+
+/**
+ * How the task repeats: a pill that opens presets (daily, weekdays, weekly, monthly, yearly), a custom form, and the
+ * choice between counting from the due date or from the day it is completed. Picking one without a due date makes the
+ * caller set a due date (today). The rule is applied through `onChange`; null stops the repetition.
+ */
+export function RepeatPicker({
+  value,
+  due,
+  today,
+  onChange,
+}: {
+  value: Recurrence | null;
+  due: string | null;
+  today: string;
+  onChange: (rule: Recurrence | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [custom, setCustom] = useState(false);
+  const base = due ?? today;
+  const from = value?.from ?? "due";
+  const rule = (extra: Partial<Recurrence> & Pick<Recurrence, "freq">): Recurrence => ({ interval: 1, from, done: 0, ...extra });
+  const presets: Array<{ label: string; rule: Recurrence }> = [
+    { label: "Every day", rule: rule({ freq: "day" }) },
+    { label: "Every weekday", rule: rule({ freq: "week", weekdays: [1, 2, 3, 4, 5] }) },
+    { label: `Every week on ${WEEKDAY_NAMES[weekdayOf(base)]}`, rule: rule({ freq: "week", weekdays: [weekdayOf(base)] }) },
+    { label: `Every month on the ${ordinal(dayOfMonth(base))}`, rule: rule({ freq: "month", monthDay: dayOfMonth(base) }) },
+    { label: "Every year", rule: rule({ freq: "year" }) },
+  ];
+  const same = (a: Recurrence | null, b: Recurrence) => !!a && JSON.stringify({ ...a, done: 0 }) === JSON.stringify({ ...b, done: 0 });
+  const choose = (next: Recurrence | null) => {
+    onChange(next);
+    setOpen(false);
+    setCustom(false);
+  };
+  return (
+    <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setCustom(false); }}>
+      <PopoverTrigger className={cn(pillClass, value && "text-accent")} aria-label={`Repeat: ${value ? describeRecurrence(value, due) : "does not repeat"}`}>
+        <Repeat size={14} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
+        <span className="truncate">{value ? describeRecurrence(value, due) : "Repeat"}</span>
+      </PopoverTrigger>
+      <PopoverContent className="w-72">
+        {custom ? (
+          <CustomRepeat initial={value} base={base} from={from} onCancel={() => setCustom(false)} onSave={choose} />
+        ) : (
+          <>
+            <div className="flex flex-col">
+              {presets.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => choose(preset.rule)}
+                  className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-fg-2 hover:bg-hover hover:text-fg"
+                >
+                  {preset.label}
+                  {same(value, preset.rule) && <Check size={14} strokeWidth={2} className="ml-auto text-accent" aria-hidden="true" />}
+                </button>
+              ))}
+              <button type="button" onClick={() => setCustom(true)} className="rounded-lg px-2.5 py-1.5 text-left text-[13px] text-fg-2 hover:bg-hover hover:text-fg">
+                Custom…
+              </button>
+            </div>
+            {value && (
+              <div className="mt-1.5 border-t border-line px-1 pt-2">
+                <label className="flex items-start gap-2 px-1.5 text-[13px] text-fg-2">
+                  <input
+                    type="checkbox"
+                    checked={value.from === "completion"}
+                    onChange={(event) => onChange({ ...value, from: event.target.checked ? "completion" : "due" })}
+                    className="mt-0.5 accent-[var(--color-accent)]"
+                  />
+                  <span>
+                    Count from the day it is completed
+                    <span className="block text-xs text-fg-3">Otherwise it keeps its schedule.</span>
+                  </span>
+                </label>
+                <button type="button" onClick={() => choose(null)} className="mt-2 mb-1 px-1.5 text-[13px] text-fg-2 underline-offset-2 hover:text-fg hover:underline">
+                  Stop repeating
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function CustomRepeat({ initial, base, from, onCancel, onSave }: { initial: Recurrence | null; base: string; from: Recurrence["from"]; onCancel: () => void; onSave: (rule: Recurrence) => void }) {
+  const [interval, setInterval] = useState(String(initial?.interval ?? 1));
+  const [freq, setFreq] = useState<Recurrence["freq"]>(initial?.freq ?? "week");
+  const [weekdays, setWeekdays] = useState<number[]>(initial?.weekdays?.length ? initial.weekdays : [weekdayOf(base)]);
+  const [until, setUntil] = useState(initial?.until ?? "");
+  const [count, setCount] = useState(initial?.count ? String(initial.count) : "");
+  const n = Math.max(1, Math.min(365, Math.floor(Number(interval)) || 1));
+  const field = "h-9 rounded-control border border-line-strong bg-transparent px-2 text-sm text-fg outline-none focus:border-accent";
+  return (
+    <form
+      className="flex flex-col gap-3 px-1 pb-1 pt-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave({
+          freq,
+          interval: n,
+          from,
+          done: 0,
+          ...(freq === "week" ? { weekdays } : {}),
+          ...(freq === "month" ? { monthDay: dayOfMonth(base) } : {}),
+          until: until || null,
+          count: count ? Math.max(1, Math.min(1000, Math.floor(Number(count)) || 1)) : null,
+        });
+      }}
+    >
+      <div className="flex items-center gap-2 text-[13px] text-fg-2">
+        Every
+        <input aria-label="Repeat every" type="number" min={1} max={365} value={interval} onChange={(e) => setInterval(e.target.value)} className={cn(field, "w-16")} />
+        <select aria-label="Unit" value={freq} onChange={(e) => setFreq(e.target.value as Recurrence["freq"])} className={cn(field, "flex-1")}>
+          <option value="day">{n === 1 ? "day" : "days"}</option>
+          <option value="week">{n === 1 ? "week" : "weeks"}</option>
+          <option value="month">{n === 1 ? "month" : "months"}</option>
+          <option value="year">{n === 1 ? "year" : "years"}</option>
+        </select>
+      </div>
+      {freq === "week" && (
+        <div role="group" aria-label="On these days" className="flex gap-1">
+          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={weekdays.includes(d)}
+              onClick={() => setWeekdays((cur) => (cur.includes(d) ? (cur.length > 1 ? cur.filter((x) => x !== d) : cur) : [...cur, d]))}
+              className={cn("h-8 flex-1 rounded-control border text-xs", weekdays.includes(d) ? "border-accent bg-accent-tint text-fg" : "border-line-strong text-fg-3 hover:bg-hover")}
+            >
+              {WEEKDAY_NAMES[d].slice(0, 2)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex gap-2 text-xs text-fg-3">
+        <label className="flex flex-1 flex-col gap-1">
+          Ends on
+          <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className={field} />
+        </label>
+        <label className="flex w-20 flex-col gap-1">
+          Or after
+          <input type="number" min={1} max={1000} placeholder="times" value={count} onChange={(e) => setCount(e.target.value)} className={field} />
+        </label>
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onCancel}>Back</Button>
+        <Button type="submit" variant="primary">Save</Button>
+      </div>
+    </form>
   );
 }
