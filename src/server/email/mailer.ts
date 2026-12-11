@@ -1,10 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
-import { db } from "@/server/db";
-import { workspaceEmailSettings } from "@/server/db/schema";
-import { resolveSmtpHost } from "./network-guard";
-import { open } from "./secret-box";
 import { platformMail } from "./platform";
 import type { EmailContent } from "./templates";
 
@@ -33,7 +28,7 @@ function explain(error: unknown, host: string, port: number): string {
 type Server = {
   /** The host name as typed: shown in errors and used to check the certificate. */
   host: string;
-  /** The address to connect to (the checked one for a Workspace server). */
+  /** The address to connect to. */
   connectTo: string;
   port: number;
   security: SmtpSecurity;
@@ -74,47 +69,13 @@ async function deliver(server: Server, to: string, content: EmailContent): Promi
 }
 
 /**
- * Sends one email through the Workspace's own SMTP server. Fails with a readable message when the
- * Workspace has no settings, has switched email off, or the server refuses; callers decide whether
- * that matters (an invitation still works by link, so it only mentions it).
- * Only for email about that Workspace (invitations, @mentions, assignments): never account email.
+ * Sends one email through the installation's SMTP server (see `platform.ts`): the only mail server PTM uses, for every
+ * Workspace and every kind of email (account emails, invitations, @mention and assignment notices). Its host is set by
+ * whoever runs PTM in the host environment, so it is not checked against private networks: an internal mail relay is fine.
+ * Fails with `notConfigured` when the installation has no SMTP server; callers decide whether that matters (an invitation
+ * still works by link, so it only mentions it).
  */
-export async function sendWorkspaceEmail(workspaceId: number, to: string, content: EmailContent): Promise<SendResult> {
-  const [settings] = await db.select().from(workspaceEmailSettings).where(eq(workspaceEmailSettings.workspaceId, workspaceId));
-  if (!settings || !settings.enabled) return { ok: false, error: "Email is not set up for this Workspace.", notConfigured: true };
-
-  let password: string | undefined;
-  if (settings.passwordEncrypted) {
-    const opened = open(settings.passwordEncrypted);
-    if (opened === null) return { ok: false, error: "The saved SMTP password can no longer be read. Enter it again in the email settings." };
-    password = opened;
-  }
-
-  const target = await resolveSmtpHost(settings.host);
-  if (!target.ok) return target;
-
-  return deliver(
-    {
-      host: settings.host,
-      connectTo: target.address,
-      port: settings.port,
-      security: settings.security as SmtpSecurity,
-      username: settings.username,
-      password,
-      fromEmail: settings.fromEmail,
-      fromName: settings.fromName ?? "",
-    },
-    to,
-    content,
-  );
-}
-
-/**
- * Sends an account email (password reset, verification, address change) through the installation's
- * own SMTP server (see `platform.ts`). Its host is set by whoever runs PTM, so it is not checked
- * against private networks: an internal mail relay is fine there.
- */
-export async function sendAccountEmail(to: string, content: EmailContent): Promise<SendResult> {
+export async function sendEmail(to: string, content: EmailContent): Promise<SendResult> {
   const server = platformMail();
   if (!server) return { ok: false, error: "Email is not set up on this server.", notConfigured: true };
   return deliver({ ...server, connectTo: server.host, password: server.password ?? undefined }, to, content);

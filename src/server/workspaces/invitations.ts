@@ -8,7 +8,7 @@ import { recordWorkspaceActivity } from "@/server/activity/log";
 import type { CurrentUser } from "@/server/auth/session";
 import { appUrl } from "@/server/app-url";
 import { rateLimit } from "@/server/auth/rate-limit";
-import { sendWorkspaceEmail } from "@/server/email/mailer";
+import { sendEmail } from "@/server/email/mailer";
 import { inviteEmail } from "@/server/email/templates";
 import { roleLabel } from "@/lib/roles";
 import type { WorkspaceContext } from "./context";
@@ -74,7 +74,7 @@ export async function createInvitation(ws: WorkspaceContext, rawEmail: string, r
   return { ok: true, token, email, ...(await emailInvitation(ws, email, role, token)) };
 }
 
-/** Emails the invitation link when the Workspace has email set up. The link also stays available to copy. */
+/** Emails the invitation link when the installation has an SMTP server. The link also stays available to copy. */
 async function emailInvitation(ws: WorkspaceContext, email: string, role: WorkspaceRole, token: string): Promise<InviteEmailState> {
   const [row] = await db
     .select({ workspaceName: workspaces.name, invitedBy: users.name })
@@ -90,7 +90,7 @@ async function emailInvitation(ws: WorkspaceContext, email: string, role: Worksp
     url: `${await appUrl()}/invite/${token}`,
     validDays: VALID_DAYS,
   });
-  const result = await sendWorkspaceEmail(ws.id, email, content);
+  const result = await sendEmail(email, content);
   if (result.ok) return { emailed: "sent" };
   return result.notConfigured ? { emailed: "off" } : { emailed: "failed", emailError: result.error };
 }

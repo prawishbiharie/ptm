@@ -49,14 +49,6 @@ export function securityNoticeEmail(input: { name: string; what: string }): Emai
   return { subject: "PTM security notice", text, html };
 }
 
-export function testEmail(input: { workspaceName: string }): EmailContent {
-  const { html, text } = layout({
-    heading: "Your email settings work",
-    paragraphs: [`This test message was sent from the Workspace “${input.workspaceName}”. PTM can now email invitations and password resets.`],
-  });
-  return { subject: "PTM test email", text, html };
-}
-
 export function notificationEmail(input: {
   kind: "mention" | "assignment";
   actorName: string;

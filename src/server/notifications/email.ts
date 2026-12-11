@@ -4,10 +4,11 @@ import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
 import { runInScope } from "@/server/db/scope";
-import { comments, notifications, projects, tasks, users, workspaceEmailSettings, workspaceMembers } from "@/server/db/schema";
+import { comments, notifications, projects, tasks, users, workspaceMembers } from "@/server/db/schema";
 import { plainText, type RichText } from "@/lib/rich-text";
 import { appUrl } from "@/server/app-url";
-import { sendWorkspaceEmail } from "@/server/email/mailer";
+import { sendEmail } from "@/server/email/mailer";
+import { platformMail } from "@/server/email/platform";
 import { notificationEmail } from "@/server/email/templates";
 
 /** A notice older than this is never emailed (so switching email on does not mail the whole backlog, and a failing server is not retried forever). */
@@ -17,7 +18,7 @@ const BATCH = 50;
 const SNIPPET_LENGTH = 300;
 
 /**
- * Emails the Workspace's new notifications after the response has gone out. Call it after the
+ * Emails the Workspace's new notifications (through the installation's SMTP server) after the response has gone out. Call it after the
  * transaction that created a notice has committed. It never throws: a problem with email must not
  * fail a comment or a task change.
  */
@@ -38,12 +39,8 @@ export async function queueNotificationEmails(workspaceId: number) {
  * project is gone) is claimed and skipped; one whose send failed is released, to be tried again by the next pass while it is fresh.
  */
 export async function sendPendingNotificationEmails(workspaceId: number, base: string) {
-  const [settings] = await db
-    .select({ enabled: workspaceEmailSettings.enabled })
-    .from(workspaceEmailSettings)
-    .where(eq(workspaceEmailSettings.workspaceId, workspaceId));
-  // Without email, leave the notices alone: they stay in the inbox and are never mailed later.
-  if (!settings?.enabled) return;
+  // Without an SMTP server on the installation, leave the notices alone: they stay in the inbox and are never mailed later.
+  if (!platformMail()) return;
 
   const candidates = await db
     .select({ id: notifications.id })
@@ -99,8 +96,7 @@ export async function sendPendingNotificationEmails(workspaceId: number, base: s
     );
 
   for (const row of rows) {
-    const result = await sendWorkspaceEmail(
-      workspaceId,
+    const result = await sendEmail(
       row.to,
       notificationEmail({
         kind: row.type === "assignment" ? "assignment" : "mention",
@@ -115,7 +111,7 @@ export async function sendPendingNotificationEmails(workspaceId: number, base: s
     );
     if (!result.ok) {
       console.warn("[email] notification email failed:", result.error);
-      // Release it so the next pass tries again (unless email was switched off meanwhile).
+      // Release it so the next pass tries again.
       await db.update(notifications).set({ emailedAt: null }).where(eq(notifications.id, row.id));
     }
   }

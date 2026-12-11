@@ -30,7 +30,7 @@ export function EmailNotifications({ initial }: { initial: boolean }) {
         Email me when someone mentions me or assigns me a task
       </label>
       <p className="mb-0 mt-1.5 text-xs text-fg-3">
-        Only Workspaces that have email set up send these. Your inbox in PTM always shows them either way.
+        Only sent when this PTM server has email set up. Your inbox in PTM always shows them either way.
       </p>
       {error && (
         <p role="alert" className="mb-0 mt-1.5 text-xs text-danger-text">
