@@ -1,5 +1,5 @@
-/** What the page area shows while a page loads. The sidebar around it stays as it is. */
-export default function Loading() {
+/** What the page area shows while a page loads for the first time. The sidebar around it stays as it is. */
+export function PageSkeleton() {
   return (
     <div role="status" aria-label="Loading" className="px-8 pb-10 pt-6 @max-[600px]:px-5">
       <span className="sr-only">Loading…</span>

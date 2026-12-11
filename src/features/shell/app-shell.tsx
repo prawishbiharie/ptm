@@ -10,8 +10,10 @@ import { countUnread } from "@/server/notifications/notifications";
 import { getSidebarProjects, listProjectOptions, listWorkspaceMembers } from "@/server/projects/queries";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 import { BottomBar } from "./bottom-bar";
+import { EditorPreload } from "./editor-preload";
 import { KeyboardPanReset } from "./keyboard-pan-reset";
 import { Sidebar } from "./sidebar";
+import { NavigationProgress } from "./navigation-progress";
 import { ShellRefresher } from "./shell-refresher";
 import { ShortcutsProvider } from "./shortcuts";
 import { ShellShortcuts } from "./sidebar-toggle";
@@ -66,6 +68,8 @@ export async function AppShell({
               <BottomBar />
               <ShellShortcuts />
               <KeyboardPanReset />
+              <NavigationProgress />
+              <EditorPreload />
               <ShellRefresher workspaceUuid={workspace.uuid} />
               <TimeZoneSync stored={user.timeZone} />
             </div>

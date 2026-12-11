@@ -127,6 +127,15 @@
     opacity: 1;
   }
 }
+/* The page-change bar: moves quickly at first, then crawls, and is removed when the page arrives. */
+@keyframes nav-progress {
+  from {
+    transform: scaleX(0.05);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}
 @keyframes panel-slide {
   from {
     transform: translateX(2rem);
