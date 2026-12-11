@@ -7,7 +7,8 @@ import { workspaceIdColumn, workspaceMembers } from "./workspaces";
 
 /**
  * Something that happened which one member should hear about. `type` is `mention` (someone @mentioned
- * the recipient in a comment on a task) or `assignment` (someone assigned the recipient a task; no comment).
+ * the recipient in a comment on a task), `assignment` (someone assigned the recipient a task; no comment) or `reminder`
+ * (the recipient's own reminder came due; the actor is the recipient themselves).
  * A row is only a pointer: what it says is read from the task and comment when it is shown, so a deleted
  * comment or task simply stops appearing. `emailed_at` is for the email digest that is not built yet.
  */
@@ -50,7 +51,7 @@ export const notifications = pgTable(
     }),
     // One notice per person per comment, so editing a comment never notifies the same person twice.
     uniqueIndex("notifications_one_per_comment").on(t.commentId, t.recipientMemberId, t.type),
-    check("notifications_type_known", sql`${t.type} in ('mention', 'assignment')`),
+    check("notifications_type_known", sql`${t.type} in ('mention', 'assignment', 'reminder')`),
     // The unread count and the Unread tab.
     index("notifications_unread_idx").on(t.workspaceId, t.recipientMemberId).where(sql`${t.readAt} is null`),
     index("notifications_recipient_idx").on(t.workspaceId, t.recipientMemberId, t.createdAt),

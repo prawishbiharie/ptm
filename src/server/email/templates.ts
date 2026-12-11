@@ -50,7 +50,7 @@ export function securityNoticeEmail(input: { name: string; what: string }): Emai
 }
 
 export function notificationEmail(input: {
-  kind: "mention" | "assignment";
+  kind: "mention" | "assignment" | "reminder";
   actorName: string;
   taskKey: string;
   taskTitle: string;
@@ -59,6 +59,15 @@ export function notificationEmail(input: {
   url: string;
   accountUrl: string;
 }): EmailContent {
+  if (input.kind === "reminder") {
+    const { html, text } = layout({
+      heading: "Reminder",
+      paragraphs: [`You asked to be reminded about ${input.taskKey} “${input.taskTitle}” in ${input.projectName}.`],
+      button: { label: "Open the task", url: input.url },
+      note: `You get these emails for your own reminders, mentions and assignments. To stop them, turn them off in your account settings: ${input.accountUrl}`,
+    });
+    return { subject: `Reminder: ${input.taskKey} ${input.taskTitle}`, text, html };
+  }
   const what =
     input.kind === "mention"
       ? `${input.actorName} mentioned you in a comment on ${input.taskKey} “${input.taskTitle}” in ${input.projectName}.`

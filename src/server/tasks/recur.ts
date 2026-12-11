@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
+import { rearmReminders } from "@/server/reminders/reminders";
 import { recordTaskActivity } from "@/server/activity/log";
 import { nextDue } from "@/lib/recurrence";
 import { parseRecurrence } from "./queries";
@@ -48,5 +49,7 @@ export async function recurOnComplete(
     .set({ statusId: open.id, completedAt: null })
     .where(and(eq(tasks.workspaceId, ws.id), eq(tasks.parentTaskId, task.id), isNull(tasks.deletedAt), ne(tasks.statusId, open.id)));
   await recordTaskActivity(tx, ws, task.id, "task.recurred", { from: due, to: next });
+  // Date-based reminders are armed again for the next round.
+  await rearmReminders(tx, ws, task.id, next);
   return true;
 }

@@ -99,7 +99,7 @@ export async function sendPendingNotificationEmails(workspaceId: number, base: s
     const result = await sendEmail(
       row.to,
       notificationEmail({
-        kind: row.type === "assignment" ? "assignment" : "mention",
+        kind: row.type === "assignment" || row.type === "reminder" ? (row.type as "assignment" | "reminder") : "mention",
         actorName: row.actorName,
         taskKey: `${row.projectKey}-${row.taskNumber}`,
         taskTitle: row.taskTitle,

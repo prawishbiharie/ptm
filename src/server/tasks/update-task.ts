@@ -4,6 +4,7 @@ import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
 import { queueNotificationEmails } from "@/server/notifications/email";
 import { recordDescriptionEdit, recordStatusChange, recordTaskActivity } from "@/server/activity/log";
+import { rearmReminders } from "@/server/reminders/reminders";
 import { recurOnComplete, repeats } from "./recur";
 import { assertCanComplete } from "./open-subtasks";
 import { changeTaskAssignees, type AssigneeChange } from "./assignees";
@@ -170,6 +171,8 @@ export async function updateTask(
     }
     if (patch.dueDate !== undefined && patch.dueDate !== day(task.dueAt)) {
       await recordTaskActivity(tx, ws, task.id, "task.due_changed", { from: day(task.dueAt), to: patch.dueDate });
+      // Reminders set from the due date move with it.
+      await rearmReminders(tx, ws, task.id, patch.dueDate);
     }
     if (repeatText !== undefined && JSON.stringify(set.recurrence ?? null) !== JSON.stringify(task.recurrence ?? null)) {
       await recordTaskActivity(tx, ws, task.id, "task.repeat_changed", { to: repeatText });
