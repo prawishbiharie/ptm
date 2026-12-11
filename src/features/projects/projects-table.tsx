@@ -32,12 +32,12 @@ export function ProjectsTable({ projects }: { projects: Row[] }) {
       {rows.length === 0 ? (
         <EmptyState title="No projects match" description={`Nothing found for "${query.trim()}".`} />
       ) : (
-        <table className="mt-5 w-full text-sm">
+        <table className="mt-5 w-full table-fixed text-sm">
           <thead>
             <tr className="border-b border-line text-left text-xs font-normal text-fg-3">
               <th className="pb-3 font-normal">Project</th>
               <th className="w-28 pb-3 font-normal @max-[600px]:hidden">Key</th>
-              <th className="w-36 pb-3 font-normal">Open tasks</th>
+              <th className="w-36 pb-3 font-normal @max-[600px]:w-24">Open tasks</th>
               <th className="w-12 pb-3">
                 <span className="sr-only">Favorite</span>
               </th>
@@ -46,7 +46,7 @@ export function ProjectsTable({ projects }: { projects: Row[] }) {
           <tbody>
             {rows.map((project) => (
               <tr key={project.uuid} className="h-[52px] border-b border-line hover:bg-hover">
-                <td>
+                <td className="min-w-0">
                   <Link href={`/projects/${project.uuid}`} className="touch-target flex items-center gap-3 font-medium text-fg">
                     <ProjectIcon id={project.uuid} name={project.name} size={24} />
                     <span className="min-w-0">
