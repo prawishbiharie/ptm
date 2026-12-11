@@ -1,4 +1,4 @@
-import { bigint, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { idColumn, timestamps } from "../columns";
 import { users } from "./users";
 
@@ -59,3 +59,25 @@ export const verifications = pgTable(
   (t) => [index("verifications_identifier_idx").on(t.identifier)],
 );
 
+
+/**
+ * The authenticator-app secret and recovery codes of a person who turned on two-factor authentication (Better Auth's
+ * two-factor plugin). Both are encrypted with BETTER_AUTH_SECRET, so that secret must never change. A row with
+ * `verified = false` is a setup that was started but not confirmed with a first code: it does not protect the account yet.
+ */
+export const twoFactors = pgTable(
+  "two_factors",
+  {
+    ...idColumn,
+    userId: bigint({ mode: "number" })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    secret: text().notNull(),
+    backupCodes: text().notNull(),
+    verified: boolean().notNull().default(false),
+    failedVerificationCount: integer().notNull().default(0),
+    lockedUntil: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("two_factors_user_unique").on(t.userId)],
+);

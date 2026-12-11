@@ -72,6 +72,12 @@ export async function getEmailNotifications(user: CurrentUser): Promise<boolean>
   return row?.on ?? true;
 }
 
+/** Whether sign-in asks this person for an authenticator code (two-factor authentication). */
+export async function getTwoFactorEnabled(user: CurrentUser): Promise<boolean> {
+  const [row] = await db.select({ on: users.twoFactorEnabled }).from(users).where(eq(users.id, user.id));
+  return row?.on ?? false;
+}
+
 /** Turns emails about @mentions and assignments on or off for this person, in every Workspace. In-app notifications are not affected. */
 export async function setEmailNotifications(user: CurrentUser, on: boolean): Promise<AccountResult> {
   await db.update(users).set({ emailNotifications: on, updatedAt: new Date() }).where(eq(users.id, user.id));

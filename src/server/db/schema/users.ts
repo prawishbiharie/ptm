@@ -14,6 +14,8 @@ export const users = pgTable(
     /** Whether the person is emailed about @mentions and assignments (needs email set up in the Workspace). */
     emailNotifications: boolean().notNull().default(true),
     /** When the person closed the welcome checklist (null: not yet). Accounts that existed before it was built start out closed. */
+    /** Whether sign-in asks for a code from an authenticator app (two-factor authentication; the secret lives in `two_factors`). Kept in step by Better Auth. */
+    twoFactorEnabled: boolean().notNull().default(false),
     onboardingDismissedAt: timestamp({ withTimezone: true }),
     /** IANA time zone the person's browser last reported ("Europe/Amsterdam"); null until it has. For dates computed without a browser (emails, reminders). */
     timeZone: text(),

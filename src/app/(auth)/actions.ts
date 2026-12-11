@@ -127,8 +127,10 @@ export async function signInAction(_previous: FormState, formData: FormData): Pr
     return { error: "Too many attempts. Try again in a few minutes.", values: raw };
   }
 
+  let needsSecondStep = false;
   try {
-    await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
+    const result = await auth.api.signInEmail({ body: parsed.data, headers: await headers() });
+    needsSecondStep = "twoFactorRedirect" in result && result.twoFactorRedirect === true;
   } catch (error) {
     if (error instanceof APIError) {
       // Only said after the password was right: Better Auth has just emailed a fresh link.
@@ -137,6 +139,40 @@ export async function signInAction(_previous: FormState, formData: FormData): Pr
         return { checkEmail: parsed.data.email, values: raw };
       }
       return { error: "Incorrect email or password.", values: raw };
+    }
+    throw error;
+  }
+  // The password was right and two-factor authentication is on: no session exists yet, only a short-lived signed cookie
+  // that lets the next page ask for the code.
+  if (needsSecondStep) {
+    const next = safeNext(formData.get("next"));
+    redirect(next === "/" ? "/sign-in/two-factor" : `/sign-in/two-factor?next=${encodeURIComponent(next)}`);
+  }
+  redirect(safeNext(formData.get("next")));
+}
+
+export type TwoFactorFormState = { error?: string; expired?: boolean };
+
+/**
+ * The second step of signing in: a code from the authenticator app, or one of the recovery codes (each works once).
+ * Better Auth counts wrong tries on the challenge (5, then it must start again) and locks the account for a while after
+ * repeated failures; the limit here is on top of that, per address.
+ */
+export async function verifyTwoFactorAction(_previous: TwoFactorFormState, formData: FormData): Promise<TwoFactorFormState> {
+  const useBackup = formData.get("mode") === "backup";
+  // Recovery codes contain a dash ("abcde-fghij"): keep it, drop only spaces. An app code may be typed with a space or dash in the middle.
+  const code = String(formData.get("code") ?? "").replace(useBackup ? /\s/g : /[\s-]/g, "");
+  if (!code || code.length > 64) return { error: useBackup ? "Enter one of your recovery codes." : "Enter the 6-digit code from your app." };
+  if (!rateLimit(`twofa:${await clientKey()}`, { max: 20, windowMs: 15 * 60 * 1000 })) return { error: "Too many attempts. Try again in a few minutes." };
+
+  try {
+    if (useBackup) await auth.api.verifyBackupCode({ body: { code }, headers: await headers() });
+    else await auth.api.verifyTOTP({ body: { code }, headers: await headers() });
+  } catch (error) {
+    if (error instanceof APIError) {
+      const errorCode = (error.body as { code?: string } | undefined)?.code ?? "";
+      if (/COOKIE|TOO_MANY|LOCKED|ATTEMPTS/i.test(errorCode)) return { expired: true, error: "That sign-in took too long or had too many wrong codes. Start again." };
+      return { error: useBackup ? "That recovery code is not right, or was already used." : "That code is not right. Check the time on your phone and try the newest code." };
     }
     throw error;
   }
@@ -203,6 +239,12 @@ export async function confirmEmailAction(token: string): Promise<ConfirmEmailSta
   const info = peekEmailToken(token);
   if (!info || token.length > 2000) return { error: "This link is not valid." };
   if (!rateLimit(`confirm-email:${await clientKey()}`, { max: 30, windowMs: 60 * 60 * 1000 })) return { error: "Too many attempts. Try again later." };
+  // A first confirmation also signs the person in, which would skip the code of someone who has since turned on
+  // two-factor authentication. Their address is confirmed already (they could not sign in otherwise): no link needed.
+  if (info.kind === "verify") {
+    const [owner] = await db.select({ twoFactor: users.twoFactorEnabled }).from(users).where(sql`lower(${users.email}) = ${info.email.toLowerCase()}`);
+    if (owner?.twoFactor) return { error: "This link is no longer needed. Sign in with your password and code." };
+  }
   try {
     await auth.api.verifyEmail({ query: { token }, headers: await headers() });
   } catch (error) {

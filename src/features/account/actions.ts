@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { APIError } from "better-auth/api";
+import QRCode from "qrcode";
 import { z } from "zod";
 import {
   deleteAccount,
@@ -108,4 +109,79 @@ export async function deleteAccountAction(password: string): Promise<AccountResu
   const result = await deleteAccount(user, parsed.data);
   if (!result.ok) return result;
   redirect("/sign-in");
+}
+
+const passwordOnly = z.string().min(1, "Enter your password.").max(128);
+
+/**
+ * Two-factor authentication, step 1: after checking the password, makes a secret and the one-time recovery codes. Returns the
+ * QR code (an SVG made here, so the secret never goes to a third party) and the secret as text for typing into an app by hand.
+ * Nothing protects the account until the first code is confirmed (`confirmTwoFactorAction`); starting again replaces an unfinished setup.
+ */
+export async function startTwoFactorAction(password: string): Promise<AccountResult<{ qrSvg: string; secret: string; backupCodes: string[] }>> {
+  const parsed = passwordOnly.safeParse(password);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const user = await requireUser();
+  if (!rateLimit(`twofa-setup:${user.id}`, { max: 8, windowMs: 15 * 60 * 1000 })) return TOO_MANY;
+  try {
+    const made = await auth.api.enableTwoFactor({ headers: await headers(), body: { password: parsed.data } });
+    if (!("totpURI" in made) || !made.totpURI || !made.backupCodes) return { ok: false, error: "Could not start the setup. Try again." };
+    const secret = new URL(made.totpURI).searchParams.get("secret") ?? "";
+    const qrSvg = await QRCode.toString(made.totpURI, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+    return { ok: true, qrSvg, secret, backupCodes: made.backupCodes };
+  } catch (error) {
+    if (error instanceof APIError) {
+      const code = (error.body as { code?: string } | undefined)?.code ?? "";
+      if (/ALREADY_ENABLED/i.test(code)) return { ok: false, error: "Two-factor authentication is already on." };
+      return { ok: false, error: "Your password is not right." };
+    }
+    throw error;
+  }
+}
+
+/** Step 2: the first code from the app proves it was set up properly, and turns two-factor authentication on. */
+export async function confirmTwoFactorAction(code: string): Promise<AccountResult> {
+  const parsed = z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from your app.").safeParse(String(code ?? "").replace(/\s/g, ""));
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const user = await requireUser();
+  if (!rateLimit(`twofa-confirm:${user.id}`, { max: 15, windowMs: 15 * 60 * 1000 })) return TOO_MANY;
+  try {
+    await auth.api.verifyTOTP({ headers: await headers(), body: { code: parsed.data } });
+  } catch (error) {
+    if (error instanceof APIError) return { ok: false, error: "That code is not right. Check the time on your phone and try the newest code." };
+    throw error;
+  }
+  revalidatePath("/account");
+  return { ok: true };
+}
+
+/** Turns two-factor authentication off, after checking the password. The secret and recovery codes are deleted. */
+export async function disableTwoFactorAction(password: string): Promise<AccountResult> {
+  const parsed = passwordOnly.safeParse(password);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const user = await requireUser();
+  if (!rateLimit(`twofa-disable:${user.id}`, { max: 8, windowMs: 15 * 60 * 1000 })) return TOO_MANY;
+  try {
+    await auth.api.disableTwoFactor({ headers: await headers(), body: { password: parsed.data } });
+  } catch (error) {
+    if (error instanceof APIError) return { ok: false, error: "Your password is not right." };
+    throw error;
+  }
+  revalidatePath("/account");
+  return { ok: true };
+}
+
+/** Makes a new set of recovery codes (the old ones stop working), after checking the password. */
+export async function regenerateBackupCodesAction(password: string): Promise<AccountResult<{ backupCodes: string[] }>> {
+  const parsed = passwordOnly.safeParse(password);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const user = await requireUser();
+  if (!rateLimit(`twofa-codes:${user.id}`, { max: 8, windowMs: 15 * 60 * 1000 })) return TOO_MANY;
+  try {
+    const made = await auth.api.generateBackupCodes({ headers: await headers(), body: { password: parsed.data } });
+    return { ok: true, backupCodes: made.backupCodes };
+  } catch (error) {
+    if (error instanceof APIError) return { ok: false, error: "Your password is not right." };
+    throw error;
+  }
 }
