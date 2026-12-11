@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { DeleteWorkspaceSection } from "@/features/settings/delete-workspace-section";
 import { ExportSection } from "@/features/settings/export-section";
+import { TemplatesSection } from "@/features/settings/templates-section";
 import { WorkspaceActivity } from "@/features/settings/workspace-activity";
 import { WorkspaceNameForm } from "@/features/settings/workspace-name-form";
 import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { canEditWorkspace, roleLabel } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import { listWorkspaceActivity } from "@/server/activity/log";
+import { listTemplates } from "@/server/projects/templates";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 import { getWorkspaceOverview } from "@/server/workspaces/settings";
 
@@ -20,9 +22,10 @@ export default async function Settings() {
   const workspace = await getActiveWorkspace(user);
   const canEdit = canEditWorkspace(workspace.role);
   // The history names people and invited email addresses, so only the people who manage them see it.
-  const [overview, activity] = await Promise.all([
+  const [overview, activity, templates] = await Promise.all([
     getWorkspaceOverview(workspace),
     canEdit ? listWorkspaceActivity(workspace) : null,
+    listTemplates(workspace),
   ]);
 
   return (
@@ -55,6 +58,8 @@ export default async function Settings() {
             <dd className="m-0 text-fg-2">{roleLabel[workspace.role]}</dd>
           </dl>
         </section>
+
+        <TemplatesSection templates={templates} canEdit={canEdit} />
 
         {canEdit && <ExportSection />}
 

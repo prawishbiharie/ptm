@@ -42,7 +42,7 @@ export async function insertProject(
 export type CreateProjectResult = { ok: true; uuid: string } | { ok: false; error: string };
 
 /** Whether a key is taken in a Workspace, counting old keys that stay reserved (aliases). */
-async function keyTaken(workspaceId: number, key: string) {
+export async function keyTaken(workspaceId: number, key: string) {
   const [project] = await db
     .select({ id: projects.id })
     .from(projects)
