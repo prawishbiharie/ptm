@@ -89,6 +89,7 @@ async function emptyTrash(client) {
       ["comments", `delete from comments where id in (select id from purge_comments)`],
       ["task_labels", `delete from task_labels where task_id in (select id from purge_tasks)`],
       ["task_assignees", `delete from task_assignees where task_id in (select id from purge_tasks)`],
+      ["my_day", `delete from my_day where task_id in (select id from purge_tasks)`],
       ["task_key_aliases", `delete from task_key_aliases where task_id in (select id from purge_tasks)`],
       ["activity_log", `delete from activity_log where (entity_type = 'task' and entity_id in (select id from purge_tasks))
         or (entity_type = 'project' and entity_id in (select id from purge_projects))`],
@@ -121,6 +122,8 @@ async function housekeeping(client) {
   const statements = {
     sessions: `delete from sessions where expires_at < now()`,
     verifications: `delete from verifications where expires_at < now()`,
+    // My Day plans for days long gone (the list only ever looks back a few days).
+    my_day: `delete from my_day where plan_date < current_date - 14`,
     two_factor_used_codes: `delete from two_factor_used_codes where used_at < now() - interval '1 day'`,
     invitations: `delete from invitations
       where coalesce(accepted_at, revoked_at, expires_at) < now() - interval '90 days'`,
