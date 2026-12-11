@@ -47,12 +47,13 @@ export function TwoFactor({ enabled }: { enabled: boolean }) {
         setPassword("");
         setStep({ name: "scan", qrSvg: result.qrSvg, secret: result.secret, backupCodes: result.backupCodes });
       } else if (action === "codes") {
-        const result = await safe(regenerateBackupCodesAction)(password);
+        const result = await safe(regenerateBackupCodesAction)(password, code);
         if (!result.ok) return setError(result.error);
         setPassword("");
+        setCode("");
         setStep({ name: "codes", backupCodes: result.backupCodes, justEnabled: false });
       } else {
-        const result = await safe(disableTwoFactorAction)(password);
+        const result = await safe(disableTwoFactorAction)(password, code);
         if (!result.ok) return setError(result.error);
         reset();
         router.refresh();
@@ -81,9 +82,21 @@ export function TwoFactor({ enabled }: { enabled: boolean }) {
         <p className="m-0 text-[13px] text-fg-2">
           {step.then === "disable" ? "Enter your password to turn off two-factor authentication." : "Enter your password to continue."}
         </p>
-        <TextField label="Password" type="password" autoComplete="current-password" autoFocus value={password} maxLength={128} error={error ?? undefined} onChange={(event) => { setPassword(event.target.value); setError(null); }} />
+        <TextField label="Password" type="password" autoComplete="current-password" autoFocus value={password} maxLength={128} error={error && /password/i.test(error) ? error : undefined} onChange={(event) => { setPassword(event.target.value); setError(null); }} />
+        {step.then !== "start" && (
+          <TextField
+            label="Code from your app, or a recovery code"
+            autoComplete="one-time-code"
+            spellCheck={false}
+            maxLength={24}
+            value={code}
+            hint="Keeps someone who finds your signed-in browser from changing this."
+            error={error && !/password/i.test(error) ? error : undefined}
+            onChange={(event) => { setCode(event.target.value); setError(null); }}
+          />
+        )}
         <div className="flex items-center gap-3">
-          <Button type="submit" variant={step.then === "disable" ? "danger" : "secondary"} disabled={pending || !password}>
+          <Button type="submit" variant={step.then === "disable" ? "danger" : "secondary"} disabled={pending || !password || (step.then !== "start" && !code.trim())}>
             {label}
           </Button>
           <Button type="button" variant="ghost" onClick={reset}>

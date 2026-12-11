@@ -81,3 +81,21 @@ export const twoFactors = pgTable(
   },
   (t) => [uniqueIndex("two_factors_user_unique").on(t.userId)],
 );
+
+/**
+ * Authenticator codes already used to sign in or to confirm a sensitive change. A 6-digit code is valid for about 90 seconds,
+ * so without this a code that was watched or intercepted could be used again by someone else inside that time. One row per
+ * (person, code); the daily purge job deletes old rows.
+ */
+export const twoFactorUsedCodes = pgTable(
+  "two_factor_used_codes",
+  {
+    ...idColumn,
+    userId: bigint({ mode: "number" })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    code: text().notNull(),
+    usedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("two_factor_used_codes_unique").on(t.userId, t.code), index("two_factor_used_codes_used_at_idx").on(t.usedAt)],
+);

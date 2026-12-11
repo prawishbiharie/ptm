@@ -7,7 +7,9 @@ import { APIError } from "better-auth/api";
 import QRCode from "qrcode";
 import { z } from "zod";
 import {
+  checkPassword,
   deleteAccount,
+  getTwoFactorEnabled,
   requestEmailChange,
   requestVerification,
   setEmailNotifications,
@@ -18,6 +20,7 @@ import {
   type EmailChangeStep,
 } from "@/server/account/account";
 import { auth } from "@/server/auth";
+import { checkSecondFactor, claimCode, securityNotice, signOutAllButNewest } from "@/server/auth/two-factor";
 import { rateLimit } from "@/server/auth/rate-limit";
 import { requireUser } from "@/server/auth/session";
 
@@ -101,11 +104,17 @@ export async function signOutOtherDevicesAction(): Promise<AccountResult> {
 }
 
 /** Deletes the account (see `deleteAccount`), then sends the person to the sign-in page. */
-export async function deleteAccountAction(password: string): Promise<AccountResult> {
+export async function deleteAccountAction(password: string, code?: string): Promise<AccountResult> {
   const parsed = z.string().min(1, "Enter your password.").max(128).safeParse(password);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const user = await requireUser();
   if (!rateLimit(`delete-account:${user.id}`, { max: 5, windowMs: 15 * 60 * 1000 })) return TOO_MANY;
+  // With two-factor authentication on, deleting the account needs a code too (password first, so a typo does not spend one).
+  if (await getTwoFactorEnabled(user)) {
+    if (!(await checkPassword(user.id, parsed.data))) return { ok: false, error: "That password is not right." };
+    const second = await checkSecondFactor(user, code ?? "");
+    if (!second.ok) return second;
+  }
   const result = await deleteAccount(user, parsed.data);
   if (!result.ok) return result;
   redirect("/sign-in");
@@ -151,37 +160,50 @@ export async function confirmTwoFactorAction(code: string): Promise<AccountResul
     if (error instanceof APIError) return { ok: false, error: "That code is not right. Check the time on your phone and try the newest code." };
     throw error;
   }
+  // From now on a stolen session is not enough, so end every other one: whoever had one before now needs the code too.
+  await claimCode(user.id, parsed.data);
+  await signOutAllButNewest(user.id);
+  securityNotice(user, "enabled");
   revalidatePath("/account");
   return { ok: true };
 }
 
-/** Turns two-factor authentication off, after checking the password. The secret and recovery codes are deleted. */
-export async function disableTwoFactorAction(password: string): Promise<AccountResult> {
+/** Turns two-factor authentication off. Needs the password and a current code (or a recovery code); the secret and recovery codes are deleted. */
+export async function disableTwoFactorAction(password: string, code: string): Promise<AccountResult> {
   const parsed = passwordOnly.safeParse(password);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const user = await requireUser();
   if (!rateLimit(`twofa-disable:${user.id}`, { max: 8, windowMs: 15 * 60 * 1000 })) return TOO_MANY;
+  // The password first: a wrong one must not spend a code (an app code can be used once, and the next comes in up to 30 seconds).
+  if (!(await checkPassword(user.id, parsed.data))) return { ok: false, error: "Your password is not right." };
+  const second = await checkSecondFactor(user, code);
+  if (!second.ok) return second;
   try {
     await auth.api.disableTwoFactor({ headers: await headers(), body: { password: parsed.data } });
   } catch (error) {
-    if (error instanceof APIError) return { ok: false, error: "Your password is not right." };
+    if (error instanceof APIError) return { ok: false, error: "Could not turn it off. Try again." };
     throw error;
   }
+  securityNotice(user, "disabled");
   revalidatePath("/account");
   return { ok: true };
 }
 
-/** Makes a new set of recovery codes (the old ones stop working), after checking the password. */
-export async function regenerateBackupCodesAction(password: string): Promise<AccountResult<{ backupCodes: string[] }>> {
+/** Makes a new set of recovery codes (the old ones stop working). Needs the password and a current code (or a recovery code). */
+export async function regenerateBackupCodesAction(password: string, code: string): Promise<AccountResult<{ backupCodes: string[] }>> {
   const parsed = passwordOnly.safeParse(password);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const user = await requireUser();
   if (!rateLimit(`twofa-codes:${user.id}`, { max: 8, windowMs: 15 * 60 * 1000 })) return TOO_MANY;
+  if (!(await checkPassword(user.id, parsed.data))) return { ok: false, error: "Your password is not right." };
+  const second = await checkSecondFactor(user, code);
+  if (!second.ok) return second;
   try {
     const made = await auth.api.generateBackupCodes({ headers: await headers(), body: { password: parsed.data } });
+    securityNotice(user, "codes_regenerated");
     return { ok: true, backupCodes: made.backupCodes };
   } catch (error) {
-    if (error instanceof APIError) return { ok: false, error: "Your password is not right." };
+    if (error instanceof APIError) return { ok: false, error: "Could not make new codes. Try again." };
     throw error;
   }
 }

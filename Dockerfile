@@ -27,6 +27,7 @@ RUN npm init -y > /dev/null \
       "pg@$(node -p "require('/tmp/package.json').dependencies['pg']")"
 COPY scripts/migrate.mjs ./migrate.mjs
 COPY scripts/purge.mjs ./purge.mjs
+COPY scripts/reset-two-factor.mjs ./reset-two-factor.mjs
 COPY src/server/db/migrations ./migrations
 
 # 3. What actually runs.

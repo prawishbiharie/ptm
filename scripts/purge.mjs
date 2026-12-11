@@ -121,6 +121,7 @@ async function housekeeping(client) {
   const statements = {
     sessions: `delete from sessions where expires_at < now()`,
     verifications: `delete from verifications where expires_at < now()`,
+    two_factor_used_codes: `delete from two_factor_used_codes where used_at < now() - interval '1 day'`,
     invitations: `delete from invitations
       where coalesce(accepted_at, revoked_at, expires_at) < now() - interval '90 days'`,
   };
