@@ -6,7 +6,7 @@ import { and, eq, lt, max } from "drizzle-orm";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { sessions, twoFactorUsedCodes } from "@/server/db/schema";
-import { sendAccountEmail } from "@/server/email/mailer";
+import { sendEmail } from "@/server/email/mailer";
 import { securityNoticeEmail } from "@/server/email/templates";
 
 type Person = { id: number; name: string; email: string };
@@ -80,7 +80,7 @@ const wording: Record<SecurityEvent, string> = {
 export function securityNotice(user: Person, event: SecurityEvent): void {
   console.info(JSON.stringify({ level: "info", event: `two_factor_${event}`, userId: user.id }));
   after(async () => {
-    const result = await sendAccountEmail(user.email, securityNoticeEmail({ name: user.name, what: wording[event] }));
+    const result = await sendEmail(user.email, securityNoticeEmail({ name: user.name, what: wording[event] }));
     if (!result.ok && !result.notConfigured) console.warn("[email] security notice not sent:", result.error);
   });
 }
