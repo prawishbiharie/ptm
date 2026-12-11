@@ -36,10 +36,14 @@ export function TemplatesSection({ templates, canEdit }: { templates: TemplateSu
             <li key={t.uuid} className="flex min-h-10 items-center gap-3 border-b border-line text-[13px]">
               <span className="min-w-0 flex-1 truncate text-fg">{t.name}</span>
               <span className="flex-none text-fg-3">{t.taskCount} {t.taskCount === 1 ? "task" : "tasks"}</span>
-              {canEdit && (
+              {t.builtIn ? (
+                <span className="flex-none text-fg-3">Built in</span>
+              ) : (
+                canEdit && (
                 <Button variant="ghost" disabled={pending} aria-label={`Delete template ${t.name}`} onClick={() => remove(t.uuid)}>
                   Delete
                 </Button>
+                )
               )}
             </li>
           ))}

@@ -56,7 +56,7 @@ const newProjectSchema = z.object({
   key: z.string().refine(isValidProjectKey, "Use 2 to 10 capital letters or digits, starting with a letter."),
   description: z.string().max(MAX_PROJECT_DESCRIPTION_LENGTH + 500, "Use 2000 characters or fewer.").default(""),
   /** Start the project from this saved template (its tasks' due dates count from `startDate`, the member's own today). */
-  templateUuid: z.uuid().nullable().default(null),
+  templateUuid: z.union([z.uuid(), z.string().regex(/^std:[a-z]{1,30}$/)]).nullable().default(null),
   startDate: z.iso.date().nullable().default(null),
 });
 

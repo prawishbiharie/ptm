@@ -4,11 +4,13 @@ import { db } from "@/server/db";
 import { labels, projects, projectTemplates, sections, statuses, taskLabels, tasks } from "@/server/db/schema";
 import { addDays } from "@/lib/dates";
 import { MAX_TEMPLATES, MAX_TEMPLATE_SUBTASKS, MAX_TEMPLATE_TASKS, templateSnapshotSchema, type TemplateSnapshot } from "@/lib/project-template";
+import { findStandardTemplate, standardTemplates } from "@/lib/standard-templates";
 import { keyTaken } from "./create-project";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-export type TemplateSummary = { uuid: string; name: string; taskCount: number };
+/** `uuid` is the template's id: a uuid for a saved one, `std:…` for one that ships with PTM (see `src/lib/standard-templates.ts`). */
+export type TemplateSummary = { uuid: string; name: string; taskCount: number; builtIn: boolean };
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
@@ -249,7 +251,14 @@ export async function listTemplates(ws: WorkspaceContext): Promise<TemplateSumma
     .from(projectTemplates)
     .where(eq(projectTemplates.workspaceId, ws.id))
     .orderBy(desc(projectTemplates.createdAt));
-  return rows.map((r) => ({ uuid: r.uuid, name: r.name, taskCount: Array.isArray((r.data as { tasks?: unknown[] }).tasks) ? (r.data as { tasks: unknown[] }).tasks.length : 0 }));
+  const saved = rows.map((r) => ({
+    uuid: r.uuid,
+    name: r.name,
+    taskCount: Array.isArray((r.data as { tasks?: unknown[] }).tasks) ? (r.data as { tasks: unknown[] }).tasks.length : 0,
+    builtIn: false,
+  }));
+  // The Workspace's own first, then the ones that come with PTM.
+  return [...saved, ...standardTemplates.map((t) => ({ uuid: t.id, name: t.name, taskCount: t.snapshot.tasks.length, builtIn: true }))];
 }
 
 export async function deleteTemplate(ws: WorkspaceContext, uuid: string): Promise<void> {
@@ -262,6 +271,8 @@ export async function createFromTemplate(
   templateUuid: string,
   input: { name: string; key: string; description: string | null; startDate: string },
 ): Promise<Result<{ uuid: string }>> {
+  const standard = findStandardTemplate(templateUuid);
+  if (standard) return createFromSnapshot(ws, { ...input, snapshot: standard.snapshot });
   const [row] = await db
     .select({ data: projectTemplates.data })
     .from(projectTemplates)

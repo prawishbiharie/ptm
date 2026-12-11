@@ -31,7 +31,7 @@ export function NewProjectProvider({
   workspaceUuid: string;
   takenKeys: string[];
   /** Saved project templates to start from. */
-  templates: Array<{ uuid: string; name: string; taskCount: number }>;
+  templates: Array<{ uuid: string; name: string; taskCount: number; builtIn: boolean }>;
   children: React.ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -58,7 +58,7 @@ function NewProjectForm({
 }: {
   workspaceUuid: string;
   takenKeys: string[];
-  templates: Array<{ uuid: string; name: string; taskCount: number }>;
+  templates: Array<{ uuid: string; name: string; taskCount: number; builtIn: boolean }>;
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -97,11 +97,22 @@ function NewProjectForm({
               className="h-9 rounded-control border border-line bg-s1 px-2 text-sm text-fg outline-none focus-visible:outline-2 focus-visible:outline-accent"
             >
               <option value="">Blank project</option>
-              {templates.map((t) => (
-                <option key={t.uuid} value={t.uuid}>
-                  {t.name}
-                </option>
-              ))}
+              {templates.some((t) => !t.builtIn) && (
+                <optgroup label="Your Workspace">
+                  {templates.filter((t) => !t.builtIn).map((t) => (
+                    <option key={t.uuid} value={t.uuid}>
+                      {t.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="Standard">
+                {templates.filter((t) => t.builtIn).map((t) => (
+                  <option key={t.uuid} value={t.uuid}>
+                    {t.name}
+                  </option>
+                ))}
+              </optgroup>
             </select>
             {templateUuid && <span className="text-fg-3">Statuses, sections and tasks are copied. Due dates count from today.</span>}
           </label>
