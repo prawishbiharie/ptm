@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { bigint, check, foreignKey, index, jsonb, pgTable, timestamp, unique } from "drizzle-orm/pg-core";
-import { idColumn, publicId, softDelete, timestamps } from "../columns";
+import { idColumn, publicId, softDelete, timestamps, tsvector } from "../columns";
 import { tasks } from "./tasks";
 import { workspaceIdColumn, workspaceMembers } from "./workspaces";
 
@@ -17,6 +17,8 @@ export const comments = pgTable(
     taskId: bigint({ mode: "number" }).notNull(),
     authorMemberId: bigint({ mode: "number" }).notNull(),
     body: jsonb().notNull(),
+    // Full-text document of the body text, kept by a trigger.
+    searchVector: tsvector(),
     editedAt: timestamp({ withTimezone: true }),
     ...timestamps,
     ...softDelete,
@@ -37,6 +39,7 @@ export const comments = pgTable(
     check("comments_body_object", sql`jsonb_typeof(${t.body}) = 'object'`),
     // The app allows 20,000 characters of JSON; Postgres prints jsonb with extra spaces.
     check("comments_body_size", sql`char_length(${t.body}::text) <= 30000`),
+    index("comments_search_vector_idx").using("gin", t.searchVector),
     index("comments_author_idx").on(t.authorMemberId),
     index("comments_task_idx").on(t.workspaceId, t.taskId, t.createdAt),
   ],

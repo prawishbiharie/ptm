@@ -1,4 +1,7 @@
-import { bigint, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, customType, timestamp, uuid } from "drizzle-orm/pg-core";
+
+/** Postgres full-text document. Filled by database triggers (see migration 0026), never by the app. */
+export const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
 
 /**
  * Column sets shared by every table (docs/data-model.md, "Conventions for every table").
