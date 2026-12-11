@@ -7,6 +7,7 @@ import { TaskBoard } from "@/features/tasks/task-board";
 import { AddTaskButton } from "@/features/tasks/quick-add";
 import { TaskList } from "@/features/tasks/task-list";
 import { TaskPanel } from "@/features/tasks/task-panel";
+import { TaskPanelSlot } from "@/features/tasks/task-panel-slot";
 import { ViewPrefsProvider } from "@/features/projects/view-prefs";
 import { requireUser } from "@/server/auth/session";
 import { listTaskActivity } from "@/server/activity/log";
@@ -122,6 +123,7 @@ export default async function ProjectPage({
             )}
           </div>
           {selectedTask && (
+            <TaskPanelSlot>
             <TaskPanel
               key={selectedTask.uuid}
               projectUuid={found.project.uuid}
@@ -141,6 +143,7 @@ export default async function ProjectPage({
               serverToday={today}
               closeHref={`/projects/${found.project.uuid}?view=${view}`}
             />
+            </TaskPanelSlot>
           )}
         </div>
       </ViewPrefsProvider>
