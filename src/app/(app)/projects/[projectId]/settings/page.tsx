@@ -2,12 +2,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { ProjectDangerZone } from "@/features/projects/project-danger-zone";
+import { ProjectCopySection } from "@/features/projects/project-copy";
 import { ProjectDetailsForm } from "@/features/projects/project-details-form";
 import { StatusManager } from "@/features/projects/status-manager";
 import { SidebarToggle } from "@/features/shell/sidebar-toggle";
-import { canDeleteProject, canEditProject } from "@/lib/roles";
+import { canDeleteProject, canEditProject, canEditWorkspace } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
-import { findProjectForUser } from "@/server/projects/queries";
+import { findProjectForUser, listProjectOptions } from "@/server/projects/queries";
 import { getProjectSettings } from "@/server/projects/settings";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 
@@ -31,6 +32,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
 
   const settings = await getProjectSettings(found.workspace, found.project.id);
   const archived = settings.archivedAt !== null;
+  const takenKeys = (await listProjectOptions(found.workspace)).map((p) => p.key);
 
   return (
     <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
@@ -66,6 +68,10 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         <p className="mb-3 mt-1 text-[13px] text-fg-3">The steps a task moves through here, in order. Each belongs to a category that decides what counts as open or done.</p>
         <StatusManager projectUuid={found.project.uuid} statuses={settings.statuses} canEdit />
       </section>
+
+      {!archived && (
+        <ProjectCopySection projectUuid={found.project.uuid} name={found.project.name} takenKeys={takenKeys} canSaveTemplate={canEditWorkspace(found.workspace.role)} />
+      )}
 
       <ProjectDangerZone
         projectUuid={found.project.uuid}

@@ -6,6 +6,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { TextAreaField, TextField } from "@/components/ui/input";
+import { localToday } from "@/lib/dates";
 import { normalizeProjectKey, suggestProjectKey } from "@/lib/project-key";
 import { MAX_PROJECT_DESCRIPTION_LENGTH } from "@/lib/project-settings";
 import { createProjectAction } from "./actions";
@@ -24,10 +25,13 @@ export function useNewProject() {
 export function NewProjectProvider({
   workspaceUuid,
   takenKeys,
+  templates,
   children,
 }: {
   workspaceUuid: string;
   takenKeys: string[];
+  /** Saved project templates to start from. */
+  templates: Array<{ uuid: string; name: string; taskCount: number }>;
   children: React.ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -39,19 +43,30 @@ export function NewProjectProvider({
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="max-w-md">
           {/* Mounted only while open, so every opening starts with an empty form. */}
-          <NewProjectForm workspaceUuid={workspaceUuid} takenKeys={takenKeys} onDone={() => setIsOpen(false)} />
+          <NewProjectForm workspaceUuid={workspaceUuid} takenKeys={takenKeys} templates={templates} onDone={() => setIsOpen(false)} />
         </DialogContent>
       </Dialog>
     </NewProjectContext.Provider>
   );
 }
 
-function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: string; takenKeys: string[]; onDone: () => void }) {
+function NewProjectForm({
+  workspaceUuid,
+  takenKeys,
+  templates,
+  onDone,
+}: {
+  workspaceUuid: string;
+  takenKeys: string[];
+  templates: Array<{ uuid: string; name: string; taskCount: number }>;
+  onDone: () => void;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   // Until the user types their own key, it follows the name.
   const [typedKey, setTypedKey] = useState<string | null>(null);
+  const [templateUuid, setTemplateUuid] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -61,7 +76,7 @@ function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: s
     event.preventDefault();
     if (pending) return;
     startTransition(async () => {
-      const result = await safe(createProjectAction)({ workspaceUuid, name, key, description });
+      const result = await safe(createProjectAction)({ workspaceUuid, name, key, description, templateUuid: templateUuid || null, startDate: localToday() });
       if (!result.ok) return setError(result.error);
       // The shell (and this dialog) stays mounted across pages, so it has to close itself.
       onDone();
@@ -73,6 +88,24 @@ function NewProjectForm({ workspaceUuid, takenKeys, onDone }: { workspaceUuid: s
     <form onSubmit={submit}>
       <div className="flex flex-col gap-4 px-6 pt-6">
         <DialogTitle className="text-base">New project</DialogTitle>
+        {templates.length > 0 && (
+          <label className="flex flex-col gap-1.5 text-[13px] text-fg-2">
+            Start from
+            <select
+              value={templateUuid}
+              onChange={(event) => setTemplateUuid(event.target.value)}
+              className="h-9 rounded-control border border-line bg-s1 px-2 text-sm text-fg outline-none focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <option value="">Blank project</option>
+              {templates.map((t) => (
+                <option key={t.uuid} value={t.uuid}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            {templateUuid && <span className="text-fg-3">Statuses, sections and tasks are copied. Due dates count from today.</span>}
+          </label>
+        )}
         <TextField
           label="Name"
           value={name}

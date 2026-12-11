@@ -13,3 +13,4 @@ export * from "./activity";
 export * from "./invitations";
 export * from "./notifications";
 export * from "./my-day";
+export * from "./project-templates";

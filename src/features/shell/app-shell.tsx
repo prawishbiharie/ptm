@@ -1,4 +1,5 @@
 import { UnreadProvider } from "@/features/notifications/unread";
+import { listTemplates } from "@/server/projects/templates";
 import { NewProjectProvider } from "@/features/projects/new-project";
 import { CommandPaletteProvider } from "@/features/search/command-palette";
 import { NewTaskButton, QuickAddProvider } from "@/features/tasks/quick-add";
@@ -31,13 +32,14 @@ export async function AppShell({
   workspace: WorkspaceContext;
   children: React.ReactNode;
 }) {
-  const [projects, members, sidebarProjects, unread, labels, allSections] = await Promise.all([
+  const [projects, members, sidebarProjects, unread, labels, allSections, templates] = await Promise.all([
     listProjectOptions(workspace),
     listWorkspaceMembers(workspace),
     getSidebarProjects(workspace),
     countUnread(workspace),
     listLabels(workspace),
     listWorkspaceSections(workspace),
+    workspace.role === "guest" ? [] : listTemplates(workspace),
   ]);
   const projectUuids = new Set(projects.map((p) => p.uuid));
   // The palette offers the projects the sidebar leads with: favorites first, then the rest in the member's order.
@@ -52,7 +54,7 @@ export async function AppShell({
       labels={labels}
       sections={allSections.filter((s) => projectUuids.has(s.projectUuid))}
     >
-      <NewProjectProvider workspaceUuid={workspace.uuid} takenKeys={projects.map((p) => p.key)}>
+      <NewProjectProvider workspaceUuid={workspace.uuid} takenKeys={projects.map((p) => p.key)} templates={templates}>
         <CommandPaletteProvider recentProjects={recentProjects}>
           <UnreadProvider count={unread}>
             <ShortcutsProvider>

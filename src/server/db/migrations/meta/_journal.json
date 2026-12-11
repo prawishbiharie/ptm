@@ -162,6 +162,13 @@
       "when": 1796950687673,
       "tag": "0022_my_day",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796951497889,
+      "tag": "0023_project_templates",
+      "breakpoints": true
     }
   ]
 }
