@@ -3,9 +3,10 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins";
 import { after } from "next/server";
 import { db } from "@/server/db";
-import { accounts, sessions, users, verifications } from "@/server/db/schema";
+import { accounts, sessions, twoFactors, users, verifications } from "@/server/db/schema";
 import { RESET_VALID_SECONDS, sendPasswordResetEmail } from "@/server/email/password-reset";
 import { checkSignUp, signUpRefusal } from "./signup-policy";
 import { sendChangeConfirmationLink, sendVerificationLink } from "@/server/email/verification";
@@ -23,7 +24,7 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, {
     provider: "pg",
-    schema: { user: users, session: sessions, account: accounts, verification: verifications },
+    schema: { user: users, session: sessions, account: accounts, verification: verifications, twoFactor: twoFactors },
   }),
   user: {
     fields: { image: "avatarUrl" },
@@ -75,5 +76,10 @@ export const auth = betterAuth({
   },
   session: { expiresIn: 60 * 60 * 24 * 30 },
   advanced: { database: { generateId: "serial" } },
-  plugins: [nextCookies()],
+  plugins: [
+    // Two-factor authentication with an authenticator app (TOTP) and one-time recovery codes. No emailed or texted codes
+    // (otpOptions is left out) and no "trust this device": every sign-in with it turned on asks for a code.
+    twoFactor({ issuer: "PTM", twoFactorCookieMaxAge: 600 }),
+    nextCookies(),
+  ],
 });
