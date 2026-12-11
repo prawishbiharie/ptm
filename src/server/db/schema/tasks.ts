@@ -14,7 +14,7 @@ import {
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
-import { archivable, idColumn, publicId, softDelete, timestamps } from "../columns";
+import { archivable, idColumn, publicId, softDelete, timestamps, tsvector } from "../columns";
 import { taskPriorityEnum } from "./enums";
 import { projects } from "./projects";
 import { sections } from "./sections";
@@ -50,6 +50,8 @@ export const tasks = pgTable(
     dueHasTime: boolean().notNull().default(false),
     // How the task repeats (see src/lib/recurrence.ts), or null. Completing a repeating task moves its due date on instead of closing it.
     recurrence: jsonb(),
+    // Full-text document of the title (weight A) and the description text (B), kept by a trigger. Searched by src/server/search/full-search.ts.
+    searchVector: tsvector(),
     // Fractional position for manual ordering within a section or list.
     position: doublePrecision().notNull(),
     createdByMemberId: bigint({ mode: "number" }).notNull(),
@@ -99,6 +101,7 @@ export const tasks = pgTable(
     check("tasks_description_size", sql`${t.description} is null or char_length(${t.description}::text) <= 300000`),
     check("tasks_title_length", sql`char_length(btrim(${t.title})) between 1 and 500`),
     // Trigram index: the command palette searches titles with ILIKE '%text%'.
+    index("tasks_search_vector_idx").using("gin", t.searchVector),
     index("tasks_title_trgm_idx").using("gin", sql`${t.title} gin_trgm_ops`),
     check("tasks_number_positive", sql`${t.number} >= 1`),
     check("tasks_not_own_parent", sql`${t.parentTaskId} is null or ${t.parentTaskId} <> ${t.id}`),

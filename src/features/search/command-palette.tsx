@@ -200,6 +200,14 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
     }));
     const projectEntries = (results?.projects ?? []).map((p) => projectEntry(p, "Projects"));
     const matchingActions = [...actions, ...moreActions].filter((a) => a.label.toLowerCase().includes(text.toLowerCase()));
+    const seeAll: Entry = {
+      id: "action-search-all",
+      group: "Search",
+      label: `Search everywhere for “${text}”`,
+      icon: <Search size={16} strokeWidth={1.75} aria-hidden="true" />,
+      hint: <span className="text-xs text-fg-3">titles, descriptions, comments</span>,
+      run: go(`/search?q=${encodeURIComponent(text)}`),
+    };
     const list = [...taskEntries, ...projectEntries, ...matchingActions];
 
     // Only claim there is nothing once the server has answered for exactly this text.
@@ -216,12 +224,13 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
             quickAdd.open({ text });
           },
         },
+        seeAll,
       ];
     }
-    return list;
+    return [...list, seeAll];
   }, [text, found, recentProjects, close, router, quickAdd, newProject]);
 
-  const nothingFound = !!text && found?.text === text && entries.length === 1 && entries[0].id === "action-create-from-text";
+  const nothingFound = !!text && found?.text === text && entries[0]?.id === "action-create-from-text";
   const active = Math.min(activeIndex, Math.max(entries.length - 1, 0));
   const activeId = entries[active] ? `palette-option-${entries[active].id}` : undefined;
 
@@ -272,7 +281,7 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       </div>
 
       <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[50vh] overflow-y-auto px-2 pb-2 pt-1">
-        {nothingFound && <p className="px-2.5 pb-1 pt-3 text-[13px] text-fg-3">Nothing matches “{text}”.</p>}
+        {nothingFound && <p className="px-2.5 pb-1 pt-3 text-[13px] text-fg-3">No titles or names match “{text}”.</p>}
         {entries.map((entry, index) => (
           <div key={entry.id}>
             {entry.group && entry.group !== entries[index - 1]?.group && (

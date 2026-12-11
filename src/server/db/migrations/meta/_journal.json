@@ -183,6 +183,13 @@
       "when": 1796952421447,
       "tag": "0025_task_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796952886859,
+      "tag": "0026_full_text_search",
+      "breakpoints": true
     }
   ]
 }
