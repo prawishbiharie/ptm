@@ -8,9 +8,10 @@ import { deleteAccountAction } from "./actions";
 import { safe } from "@/lib/safe-action";
 
 /** The "Delete account" section: explains what goes, and asks for the password. */
-export function DeleteAccount({ blockers, deletedWithYou }: { blockers: string[]; deletedWithYou: string[] }) {
+export function DeleteAccount({ blockers, deletedWithYou, twoFactor = false }: { blockers: string[]; deletedWithYou: string[]; twoFactor?: boolean }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const blocked = blockers.length > 0;
@@ -19,7 +20,7 @@ export function DeleteAccount({ blockers, deletedWithYou }: { blockers: string[]
     setError(null);
     startTransition(async () => {
       // On success the action redirects to the sign-in page; only a failure comes back here.
-      const result = await safe(deleteAccountAction)(password);
+      const result = await safe(deleteAccountAction)(password, code);
       if (result && !result.ok) setError(result.error);
     });
   }
@@ -50,6 +51,7 @@ export function DeleteAccount({ blockers, deletedWithYou }: { blockers: string[]
           disabled={blocked}
           onClick={() => {
             setPassword("");
+            setCode("");
             setError(null);
             setOpen(true);
           }}
@@ -61,7 +63,7 @@ export function DeleteAccount({ blockers, deletedWithYou }: { blockers: string[]
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-sm p-5">
           <DialogTitle>Delete your account?</DialogTitle>
-          <DialogDescription className="mt-1.5">This cannot be undone. Enter your password to confirm.</DialogDescription>
+          <DialogDescription className="mt-1.5">This cannot be undone. {twoFactor ? "Enter your password and a code to confirm." : "Enter your password to confirm."}</DialogDescription>
           <form
             className="mt-3"
             onSubmit={(event) => {
@@ -69,10 +71,13 @@ export function DeleteAccount({ blockers, deletedWithYou }: { blockers: string[]
               if (password) remove();
             }}
           >
-            <TextField label="Password" type="password" autoComplete="current-password" value={password} maxLength={128} error={error ?? undefined} onChange={(event) => setPassword(event.target.value)} />
+            <TextField label="Password" type="password" autoComplete="current-password" value={password} maxLength={128} error={error && !(twoFactor && !/password/i.test(error)) ? error : undefined} onChange={(event) => setPassword(event.target.value)} />
+            {twoFactor && (
+              <TextField className="mt-3" label="Code from your app, or a recovery code" autoComplete="one-time-code" spellCheck={false} maxLength={24} value={code} error={error && twoFactor && !/password/i.test(error) ? error : undefined} onChange={(event) => { setCode(event.target.value); setError(null); }} />
+            )}
             <div className="mt-4 flex justify-end gap-2">
               <DialogClose render={<Button variant="secondary" type="button" />}>Cancel</DialogClose>
-              <Button variant="danger" type="submit" disabled={pending || !password}>
+              <Button variant="danger" type="submit" disabled={pending || !password || (twoFactor && !code.trim())}>
                 Delete account
               </Button>
             </div>

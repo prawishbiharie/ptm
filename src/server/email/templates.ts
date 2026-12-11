@@ -39,6 +39,16 @@ export function passwordResetEmail(input: { name: string; url: string; validMinu
   return { subject: "Reset your PTM password", text, html };
 }
 
+/** Sent when something about two-factor authentication changed, or a recovery code was used, so a stranger's change is noticed. */
+export function securityNoticeEmail(input: { name: string; what: string }): EmailContent {
+  const { html, text } = layout({
+    heading: "A security setting on your account changed",
+    paragraphs: [`Hi ${input.name}, ${input.what}.`],
+    note: "If this was you, nothing more is needed. If it was not, change your password now in Account settings and sign out of the devices you do not recognize.",
+  });
+  return { subject: "PTM security notice", text, html };
+}
+
 export function testEmail(input: { workspaceName: string }): EmailContent {
   const { html, text } = layout({
     heading: "Your email settings work",

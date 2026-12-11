@@ -62,7 +62,7 @@ export default async function AccountSettings() {
         <Devices devices={devices} />
       </section>
 
-      <DeleteAccount blockers={blockers.map((b) => b.workspace)} deletedWithYou={deletedWithYou} />
+      <DeleteAccount blockers={blockers.map((b) => b.workspace)} deletedWithYou={deletedWithYou} twoFactor={twoFactorEnabled} />
 
       <p className="mt-8 flex max-w-xl gap-4 border-t border-line pt-5 text-[13px] text-fg-3">
         <Link href="/terms" className="hover:text-fg hover:underline">

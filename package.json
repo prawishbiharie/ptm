@@ -14,7 +14,8 @@
     "db:studio": "drizzle-kit studio",
     "db:backup": "bash scripts/db-backup.sh",
     "db:restore": "bash scripts/db-restore.sh",
-    "db:purge": "node --env-file=.env.local scripts/purge.mjs"
+    "db:purge": "node --env-file=.env.local scripts/purge.mjs",
+    "db:reset-2fa": "node --env-file=.env.local scripts/reset-two-factor.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

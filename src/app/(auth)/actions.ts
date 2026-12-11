@@ -9,8 +9,9 @@ import { safeNext } from "@/lib/safe-next";
 import { auth } from "@/server/auth";
 import { clientIp as clientKey, rateLimit } from "@/server/auth/rate-limit";
 import { checkSignUp, signUpRefusal } from "@/server/auth/signup-policy";
+import { claimCode, securityNotice, unreadable } from "@/server/auth/two-factor";
 import { db, systemDb } from "@/server/db";
-import { users, workspaceMembers } from "@/server/db/schema";
+import { sessions, users, workspaceMembers } from "@/server/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { emailVerificationRequired } from "@/server/email/platform";
 import { createWorkspace } from "@/server/workspaces/create-workspace";
@@ -166,15 +167,27 @@ export async function verifyTwoFactorAction(_previous: TwoFactorFormState, formD
   if (!rateLimit(`twofa:${await clientKey()}`, { max: 20, windowMs: 15 * 60 * 1000 })) return { error: "Too many attempts. Try again in a few minutes." };
 
   try {
-    if (useBackup) await auth.api.verifyBackupCode({ body: { code }, headers: await headers() });
-    else await auth.api.verifyTOTP({ body: { code }, headers: await headers() });
+    if (useBackup) {
+      const result = await auth.api.verifyBackupCode({ body: { code }, headers: await headers() });
+      securityNotice({ id: Number(result.user.id), name: result.user.name, email: result.user.email }, "recovery_code_used");
+    } else {
+      const result = await auth.api.verifyTOTP({ body: { code }, headers: await headers() });
+      // An app code works once. A second sign-in with the same code (watched over a shoulder, or intercepted) must fail,
+      // and the session that was just made for it is ended again before anything is sent to the browser.
+      if (!(await claimCode(Number(result.user.id), code))) {
+        await db.delete(sessions).where(eq(sessions.token, result.token));
+        const jar = await cookies();
+        for (const cookie of jar.getAll()) if (/session_(token|data)$/.test(cookie.name)) jar.delete(cookie.name);
+        return { expired: true, error: "That code was already used. Sign in again and use the next code your app shows." };
+      }
+    }
   } catch (error) {
     if (error instanceof APIError) {
       const errorCode = (error.body as { code?: string } | undefined)?.code ?? "";
       if (/COOKIE|TOO_MANY|LOCKED|ATTEMPTS/i.test(errorCode)) return { expired: true, error: "That sign-in took too long or had too many wrong codes. Start again." };
       return { error: useBackup ? "That recovery code is not right, or was already used." : "That code is not right. Check the time on your phone and try the newest code." };
     }
-    throw error;
+    return { error: unreadable(error).error };
   }
   redirect(safeNext(formData.get("next")));
 }
