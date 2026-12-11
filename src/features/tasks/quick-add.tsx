@@ -1,5 +1,6 @@
 "use client";
 
+import { describeRecurrence } from "@/lib/recurrence";
 import { createContext, useContext, useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useToast } from "@/features/shell/toast";
@@ -207,6 +208,7 @@ function QuickAddDialog({
         title: parsed.title,
         priority: parsed.priority ?? "none",
         dueDate: parsed.dueDate,
+        recurrence: parsed.recurrence,
         assigneeUuids: assignees.map((p) => p.uuid),
         labelUuids: parsed.labels.map((l) => l.uuid),
         statusUuid: status?.uuid ?? null,
@@ -281,6 +283,7 @@ function QuickAddDialog({
                 </Chip>
               )}
               {parsed.dueDate && <DueChip date={parsed.dueDate} today={today} className="h-7 px-2 text-[13px]" />}
+              {parsed.recurrence && <Chip>{describeRecurrence(parsed.recurrence, parsed.dueDate)}</Chip>}
               {assignees.map((person) => (
                 <Chip key={person.uuid}>
                   <Avatar name={person.name} id={person.uuid} size={16} />

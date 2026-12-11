@@ -15,6 +15,7 @@ import { moveTask } from "@/server/tasks/move-task";
 import { OpenSubtasksError } from "@/server/tasks/open-subtasks";
 import { setTaskDone } from "@/server/tasks/set-task-done";
 import { DescriptionConflictError, deleteTask, updateTask, type TaskPatch } from "@/server/tasks/update-task";
+import { recurrenceSchema } from "@/lib/recurrence";
 import { MAX_RICH_TEXT_LENGTH, type RichText } from "@/lib/rich-text";
 import { MAX_ASSIGNEES, priorities } from "@/lib/task-fields";
 
@@ -23,6 +24,7 @@ const newTaskSchema = z.object({
   title: z.string().trim().min(1).max(500),
   priority: z.enum(priorities).default("none"),
   dueDate: z.iso.date().nullable().default(null),
+  recurrence: recurrenceSchema.nullable().default(null),
   assigneeUuids: z.array(z.uuid()).max(MAX_ASSIGNEES).default([]),
   statusUuid: z.uuid().nullable().default(null),
   labelUuids: z.array(z.uuid()).max(20).default([]),
@@ -35,7 +37,7 @@ export type CreateTaskResult = { ok: true; key: string; uuid: string } | { ok: f
 export async function createTaskAction(input: z.input<typeof newTaskSchema>): Promise<CreateTaskResult> {
   const parsed = newTaskSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Enter a task title." };
-  const { projectUuid, title, priority, dueDate, assigneeUuids, statusUuid, labelUuids, sectionUuid } = parsed.data;
+  const { projectUuid, title, priority, dueDate, recurrence, assigneeUuids, statusUuid, labelUuids, sectionUuid } = parsed.data;
 
   const user = await requireUser();
   const found = await findProjectForUser(user, projectUuid);
@@ -65,7 +67,7 @@ export async function createTaskAction(input: z.input<typeof newTaskSchema>): Pr
     sectionId = section.id;
   }
 
-  const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, assigneeMemberIds, statusId, sectionId });
+  const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, recurrence: dueDate ? recurrence : null, assigneeMemberIds, statusId, sectionId });
   // A label that was removed a moment ago is simply not attached; the task is made either way.
   if (labelUuids.length > 0 && found.workspace.role !== "guest") await setTaskLabels(found.workspace, found.project.id, task.uuid, labelUuids);
   revalidatePath("/", "layout");
@@ -150,6 +152,8 @@ const patchSchema = z.object({
   priority: z.enum(priorities).optional(),
   dueDate: z.iso.date().nullable().optional(),
   statusUuid: z.uuid().optional(),
+  /** How the task repeats, or null to stop. Needs a due date (the one in this patch, else the stored one). */
+  recurrence: recurrenceSchema.nullable().optional(),
   /** People to put on the task and take off it (member ids). */
   assignees: z.object({ add: z.array(z.uuid()).max(MAX_ASSIGNEES).default([]), remove: z.array(z.uuid()).max(200).default([]) }).optional(),
   place: z.object({ beforeTaskUuid: z.uuid().nullable(), afterTaskUuid: z.uuid().nullable() }).optional(),
@@ -191,6 +195,7 @@ export async function updateTaskAction(
     descriptionBase: fields.data.descriptionBase,
     priority: fields.data.priority,
     dueDate: fields.data.dueDate,
+    recurrence: fields.data.recurrence,
     place: fields.data.place,
   };
 

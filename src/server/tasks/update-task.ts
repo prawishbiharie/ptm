@@ -4,9 +4,11 @@ import { db } from "@/server/db";
 import { statuses, tasks } from "@/server/db/schema";
 import { queueNotificationEmails } from "@/server/notifications/email";
 import { recordDescriptionEdit, recordStatusChange, recordTaskActivity } from "@/server/activity/log";
+import { recurOnComplete, repeats } from "./recur";
 import { assertCanComplete } from "./open-subtasks";
 import { changeTaskAssignees, type AssigneeChange } from "./assignees";
 import { positionAt } from "./position";
+import { describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
@@ -24,6 +26,8 @@ export type TaskPatch = {
   priority?: Priority;
   /** Calendar day ("YYYY-MM-DD") or null. Stored as UTC midnight with no time part. */
   dueDate?: string | null;
+  /** How the task repeats, or null to stop. Ignored when the task would have no due date. */
+  recurrence?: Recurrence | null;
   /** Internal ids: the caller has already resolved public ids inside this Workspace and project. */
   statusId?: number;
   /** People to put on the task and take off it (internal ids of active members). */
@@ -65,6 +69,8 @@ export async function updateTask(
         title: tasks.title,
         priority: tasks.priority,
         dueAt: tasks.dueAt,
+        recurrence: tasks.recurrence,
+        projectId: tasks.projectId,
         statusId: tasks.statusId,
         parentTaskId: tasks.parentTaskId,
         description: tasks.description,
@@ -77,6 +83,7 @@ export async function updateTask(
     if (!task) return false;
 
     const set: Partial<typeof tasks.$inferInsert> = {};
+    let recurring = false;
     if (patch.title !== undefined) set.title = patch.title;
     let descriptionVersion: number | null = null;
     if (patch.description !== undefined) {
@@ -92,6 +99,16 @@ export async function updateTask(
       set.dueAt = patch.dueDate ? new Date(`${patch.dueDate}T00:00:00Z`) : null;
       set.dueHasTime = false;
     }
+    // Repeating needs a due date: clearing the date stops the repetition, and a rule without a date is not stored.
+    const dueAfter = patch.dueDate !== undefined ? patch.dueDate : task.dueAt ? task.dueAt.toISOString().slice(0, 10) : null;
+    let repeatText: string | null | undefined;
+    if (patch.recurrence !== undefined && (patch.recurrence === null || dueAfter)) {
+      set.recurrence = patch.recurrence;
+      repeatText = patch.recurrence ? describeRecurrence(patch.recurrence, dueAfter) : null;
+    } else if (patch.dueDate === null && task.recurrence) {
+      set.recurrence = null;
+      repeatText = null;
+    }
     if (patch.statusId !== undefined) {
       const [status] = await tx
         .select({ category: statuses.category })
@@ -99,8 +116,13 @@ export async function updateTask(
         .where(and(eq(statuses.id, patch.statusId), eq(statuses.workspaceId, ws.id), eq(statuses.projectId, projectId)));
       if (!status) return false;
       await assertCanComplete(tx, ws, { id: task.id, statusId: task.statusId }, status.category, confirmOpenSubtasks);
-      set.statusId = patch.statusId;
-      set.completedAt = status.category === "done" ? (task.completedAt ?? new Date()) : null;
+      if (status.category === "done" && !task.completedAt && repeats(task)) {
+        // A repeating task starts its next round (below) instead of closing.
+        recurring = true;
+      } else {
+        set.statusId = patch.statusId;
+        set.completedAt = status.category === "done" ? (task.completedAt ?? new Date()) : null;
+      }
     }
 
     if (patch.place && (patch.place.beforeTaskUuid || patch.place.afterTaskUuid)) {
@@ -128,13 +150,18 @@ export async function updateTask(
     }
 
     if (Object.keys(set).length > 0) await tx.update(tasks).set(set).where(eq(tasks.id, task.id));
+    if (recurring && !(await recurOnComplete(tx, ws, task))) {
+      // The repetition has ended: this is the last time, so the task closes like any other.
+      await tx.update(tasks).set({ statusId: patch.statusId, completedAt: new Date() }).where(eq(tasks.id, task.id));
+      recurring = false;
+    }
 
     // History: one entry for each field that really changed.
     const day = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
     if (patch.title !== undefined && patch.title !== task.title) {
       await recordTaskActivity(tx, ws, task.id, "task.title_changed", { from: task.title, to: patch.title });
     }
-    if (patch.statusId !== undefined) await recordStatusChange(tx, ws, task.id, task.statusId, patch.statusId);
+    if (patch.statusId !== undefined && !recurring) await recordStatusChange(tx, ws, task.id, task.statusId, patch.statusId);
     let assigned = false;
     if (patch.assignees) {
       assigned = await changeTaskAssignees(tx, ws, { id: task.id, projectId }, patch.assignees);
@@ -143,6 +170,9 @@ export async function updateTask(
     }
     if (patch.dueDate !== undefined && patch.dueDate !== day(task.dueAt)) {
       await recordTaskActivity(tx, ws, task.id, "task.due_changed", { from: day(task.dueAt), to: patch.dueDate });
+    }
+    if (repeatText !== undefined && JSON.stringify(set.recurrence ?? null) !== JSON.stringify(task.recurrence ?? null)) {
+      await recordTaskActivity(tx, ws, task.id, "task.repeat_changed", { to: repeatText });
     }
     if (patch.priority !== undefined && patch.priority !== task.priority) {
       await recordTaskActivity(tx, ws, task.id, "task.priority_changed", { from: task.priority, to: patch.priority });

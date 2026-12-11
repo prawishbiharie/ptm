@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { AssigneeAvatars } from "./assignee-avatars";
+import { RepeatMark } from "./repeat-mark";
 import { DueChip } from "@/components/ui/due-chip";
 import { LabelChips } from "@/components/ui/label-chip";
 import { PriorityFlag } from "@/components/ui/priority-flag";
@@ -86,6 +87,7 @@ export function TaskRow({
         </button>
       )}
       <PriorityFlag priority={task.priority} />
+      {!closed && <RepeatMark rule={task.recurrence} due={task.dueDate} />}
       {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
       </div>
       </div>
@@ -136,6 +138,7 @@ export function SubtaskRow({
       >
         {task.title}
       </Link>
+      {!closed && <RepeatMark rule={task.recurrence} due={task.dueDate} />}
       {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
       <AssigneeAvatars people={task.assignees} size={24} />
     </SwipeRow>
