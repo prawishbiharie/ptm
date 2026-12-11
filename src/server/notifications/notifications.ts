@@ -109,8 +109,8 @@ export async function notifyAssignment(
 /** One notification as the inbox shows it. Public ids only. */
 export type NotificationItem = {
   uuid: string;
-  /** `mention`: someone @mentioned you in a comment. `assignment`: someone assigned you a task. */
-  type: "mention" | "assignment";
+  /** `mention`: someone @mentioned you in a comment. `assignment`: someone assigned you a task. `reminder`: your own reminder came due. */
+  type: "mention" | "assignment" | "reminder";
   actorName: string;
   actorUuid: string;
   projectUuid: string;
@@ -195,7 +195,7 @@ export async function listNotificationsPage(
     .limit(limit + 1);
   const items = rows.slice(0, limit).map((r) => ({
     uuid: r.uuid,
-    type: r.type === "assignment" ? ("assignment" as const) : ("mention" as const),
+    type: r.type === "assignment" || r.type === "reminder" ? (r.type as "assignment" | "reminder") : ("mention" as const),
     actorName: r.actorName,
     actorUuid: r.actorUuid,
     projectUuid: r.projectUuid,

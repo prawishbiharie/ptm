@@ -23,9 +23,10 @@ import { ActivitySection } from "./activity-section";
 import { CommentsSection } from "./comments-section";
 import { DescriptionField, type DescriptionSaveResult } from "./description-field";
 import { addToMyDayAction, removeFromMyDayAction } from "./my-day-actions";
+import { clearReminderAction, setReminderAction } from "./reminder-actions";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { SubtasksSection } from "./subtasks-section";
-import { AssigneePicker, DuePicker, LabelPicker, MyDayPill, PriorityPicker, RepeatPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
+import { AssigneePicker, DuePicker, LabelPicker, MyDayPill, PriorityPicker, ReminderPicker, RepeatPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
 import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
 import { isCallFailure, safe } from "@/lib/safe-action";
@@ -56,6 +57,7 @@ export function TaskPanel({
   sections,
   serverToday,
   myDayDate,
+  reminder,
   closeHref,
 }: {
   projectUuid: string;
@@ -82,6 +84,8 @@ export function TaskPanel({
   serverToday: string;
   /** The day this task is planned for on the member's private My Day list, or null. */
   myDayDate: string | null;
+  /** The signed-in member's own reminder on this task, or null. */
+  reminder: { kind: "at_due" | "day_before" | "custom"; remindAt: string; fired: boolean } | null;
   closeHref: string;
 }) {
   const router = useRouter();
@@ -96,6 +100,9 @@ export function TaskPanel({
   const [confirmDoneStatus, setConfirmDoneStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [planned, setPlanned] = useState(myDayDate === today);
+  // Cleared here at once; a new one shows when the refreshed page brings it.
+  const [reminderCleared, setReminderCleared] = useState(false);
+  const shownReminder = reminderCleared ? null : reminder;
   // Labels made in this panel show in the picker at once, before the page has fetched them.
   const [madeLabels, setMadeLabels] = useState<LabelSummary[]>([]);
   const allLabels = [...labels, ...madeLabels.filter((m) => !labels.some((l) => l.uuid === m.uuid))].sort((a, b) =>
@@ -323,6 +330,24 @@ export function TaskPanel({
                 }}
               />
             )}
+            <ReminderPicker
+              value={shownReminder}
+              hasDue={!!shown.dueDate}
+              onSet={async (input) => {
+                const result = await safe(setReminderAction)(task.uuid, input);
+                if (!result.ok) return isCallFailure(result.error) ? "Something went wrong. Try again." : result.error;
+                setReminderCleared(false);
+                router.refresh();
+                return null;
+              }}
+              onClear={() => {
+                setReminderCleared(true);
+                startTransition(async () => {
+                  const result = await safe(clearReminderAction)(task.uuid);
+                  if (!result.ok && !isCallFailure(result.error)) setError(result.error);
+                });
+              }}
+            />
             <LabelPicker labels={allLabels} value={shown.labels} onChange={changeLabels} onCreate={makeLabel} />
           </div>
 

@@ -1,5 +1,13 @@
 import type { Instrumentation } from "next";
 
+/** Starts the background check for reminders that have come due (only in the running server, never while building). */
+export async function register() {
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
+    const { startReminderScheduler } = await import("@/server/reminders/scheduler");
+    startReminderScheduler();
+  }
+}
+
 /** The same error is sent to the webhook at most once in this long, and at most this many messages an hour. */
 const REPEAT_AFTER_MS = 10 * 60 * 1000;
 const MAX_PER_HOUR = 20;

@@ -10,7 +10,13 @@ export function NotificationContent({ item }: { item: NotificationItem }) {
       <Avatar name={item.actorName} id={item.actorUuid} size={24} className="mt-0.5" />
       <span className="min-w-0 flex-1">
         <span className={cn("block text-[13px] leading-snug", item.read ? "text-fg-2" : "text-fg")}>
-          <span className="font-medium">{item.actorName}</span> {item.type === "assignment" ? "assigned you" : "mentioned you in"}{" "}
+          {item.type === "reminder" ? (
+            <span className="font-medium">Reminder:</span>
+          ) : (
+            <>
+              <span className="font-medium">{item.actorName}</span> {item.type === "assignment" ? "assigned you" : "mentioned you in"}
+            </>
+          )}{" "}
           <span className="whitespace-nowrap text-fg-3">{item.taskKey}</span> {item.taskTitle}
         </span>
         {item.snippet && <span className="mt-0.5 block truncate text-xs text-fg-3">{item.snippet}</span>}

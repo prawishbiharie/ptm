@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Calendar, Check, Folder, Plus, Repeat, Sun, Tag } from "lucide-react";
+import { Bell, Calendar, Check, Folder, Plus, Repeat, Sun, Tag } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { LabelChip, LabelChips } from "@/components/ui/label-chip";
@@ -557,5 +557,93 @@ function CustomRepeat({ initial, base, from, onCancel, onSave }: { initial: Recu
         <Button type="submit" variant="primary">Save</Button>
       </div>
     </form>
+  );
+}
+
+/** "Dec 12, 9:00 AM" in the browser's own time zone (so it differs between server and browser: callers suppress the hydration warning). */
+function momentLabel(iso: string) {
+  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/** A date and time as the value of a `datetime-local` input (local time, to the minute). */
+function localInputValue(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * The member's own reminder on this task: at 9:00 on the due date, at 9:00 the day before, or at a moment they pick.
+ * Only they see it. The date-based ones follow the due date when it changes. `onSet` and `onClear` do the saving;
+ * `onSet` returns an error text to show, or null.
+ */
+export function ReminderPicker({
+  value,
+  hasDue,
+  onSet,
+  onClear,
+}: {
+  value: { kind: "at_due" | "day_before" | "custom"; remindAt: string; fired: boolean } | null;
+  hasDue: boolean;
+  onSet: (input: { kind: "at_due" | "day_before" } | { kind: "custom"; at: string }) => Promise<string | null>;
+  onClear: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [custom, setCustom] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const run = async (input: Parameters<typeof onSet>[0]) => {
+    const message = await onSet(input);
+    setError(message);
+    if (!message) setOpen(false);
+  };
+  const item = "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-fg-2 hover:bg-hover hover:text-fg disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
+  return (
+    <Popover open={open} onOpenChange={(next) => { setOpen(next); if (next) { setError(null); setCustom(""); } }}>
+      <PopoverTrigger className={cn(pillClass, value && !value.fired && "text-accent")} aria-label={value ? `Reminder: ${value.fired ? "sent" : momentLabel(value.remindAt)}` : "Reminder: none"}>
+        <Bell size={14} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
+        <span className="truncate" suppressHydrationWarning>
+          {value ? (value.fired ? "Reminded" : momentLabel(value.remindAt)) : "Remind me"}
+        </span>
+      </PopoverTrigger>
+      <PopoverContent className="w-64">
+        <div className="flex flex-col">
+          <button type="button" disabled={!hasDue} onClick={() => run({ kind: "at_due" })} className={item}>
+            On the due date, 9:00
+            {value?.kind === "at_due" && <Check size={14} strokeWidth={2} className="ml-auto text-accent" aria-hidden="true" />}
+          </button>
+          <button type="button" disabled={!hasDue} onClick={() => run({ kind: "day_before" })} className={item}>
+            The day before, 9:00
+            {value?.kind === "day_before" && <Check size={14} strokeWidth={2} className="ml-auto text-accent" aria-hidden="true" />}
+          </button>
+          {!hasDue && <p className="m-0 px-2.5 pb-1 text-xs text-fg-3">Set a due date to remind relative to it.</p>}
+        </div>
+        <form
+          className="mt-1.5 border-t border-line px-1 pt-2.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (custom) void run({ kind: "custom", at: new Date(custom).toISOString() });
+          }}
+        >
+          <label className="flex flex-col gap-1 text-xs text-fg-3">
+            Pick a date and time
+            <input
+              type="datetime-local"
+              value={custom}
+              min={localInputValue(new Date())}
+              onChange={(event) => setCustom(event.target.value)}
+              className="h-9 rounded-control border border-line-strong bg-transparent px-2 text-sm text-fg outline-none focus:border-accent"
+            />
+          </label>
+          <Button type="submit" variant="secondary" className="mt-2" disabled={!custom}>
+            Remind me then
+          </Button>
+        </form>
+        <p role="status" className="min-h-4 px-1 pt-1.5 text-xs text-danger-text">{error}</p>
+        {value && (
+          <button type="button" onClick={() => { onClear(); setOpen(false); }} className="mb-1 mt-1 px-1.5 text-[13px] text-fg-2 underline-offset-2 hover:text-fg hover:underline">
+            Remove reminder
+          </button>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

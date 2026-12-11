@@ -14,6 +14,7 @@ import { findTaskProjectUuid, listMyTasks } from "@/server/tasks/my-tasks";
 import { getTaskDescription, listProjectStatuses, listProjectSubtasks, listProjectTasks } from "@/server/tasks/queries";
 import { getToday } from "@/server/time/today";
 import { getMyDayDate } from "@/server/my-day/my-day";
+import { getReminder } from "@/server/reminders/reminders";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 
 export const metadata = { title: "My Tasks · PTM" };
@@ -70,6 +71,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
           sections={sections}
           serverToday={serverToday}
           myDayDate={await getMyDayDate(workspace, selected.uuid)}
+          reminder={await getReminder(workspace, selected.uuid)}
           closeHref="/my-tasks"
         />
         </TaskPanelSlot>

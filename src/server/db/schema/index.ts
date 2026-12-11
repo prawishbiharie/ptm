@@ -12,5 +12,6 @@ export * from "./comments";
 export * from "./activity";
 export * from "./invitations";
 export * from "./notifications";
+export * from "./reminders";
 export * from "./my-day";
 export * from "./project-templates";
