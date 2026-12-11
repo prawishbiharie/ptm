@@ -73,10 +73,15 @@ function dropFor(event: DragMoveEvent | DragEndEvent): Drop | null {
   const previous = rows[nextIndex === -1 ? rows.length - 1 : nextIndex - 1];
   return {
     groupKey: String(event.over.id),
-    beforeUuid: rows[nextIndex]?.dataset.taskUuid ?? null,
+    // Below the last row shown: before the first row still hidden by "Show more" (if any), else the end of the group.
+    beforeUuid: rows[nextIndex]?.dataset.taskUuid ?? group.dataset.firstHidden ?? null,
     afterUuid: previous?.dataset.taskUuid ?? null,
   };
 }
+
+/** Rows a group shows at first, and how many more each "Show more" adds. */
+const GROUP_PAGE = 100;
+const GROUP_MORE = 200;
 
 /** One heading of the List and the tasks under it. */
 type Group = { key: string; label: string; tasks: Task[]; /** Set on a real section: it gets a menu and stays visible while empty. */ section?: SectionSummary };
@@ -130,6 +135,8 @@ export function TaskList({
   // Tasks whose subtasks were flipped by hand; "Expand subtasks" in Display sets the starting point.
   const [flipped, setFlipped] = useState<Set<string>>(() => new Set());
   const [prompt, setPrompt] = useState<Task | null>(null);
+  // How many rows each group shows (see GROUP_PAGE); "Show more" raises it. Thousands of rows at once make the page heavy.
+  const [limits, setLimits] = useState<Record<string, number>>({});
   const showToast = useToast();
   // A drop into a Done status that waits for the answer about open subtasks.
   const [pendingMove, setPendingMove] = useState<{ task: Task; target: Drop; from: string } | null>(null);
@@ -388,8 +395,13 @@ export function TaskList({
         if (group.tasks.length === 0 && !group.section && !(activeUuid && canDropInEmpty(group.key))) return null;
         const isCollapsed = prefs.group !== "none" && collapsed.has(group.key);
         const Chevron = isCollapsed ? ChevronRight : ChevronDown;
+        const limit = limits[group.key] ?? GROUP_PAGE;
+        const rendered = group.tasks.length > limit ? group.tasks.slice(0, limit) : group.tasks;
+        const hiddenCount = group.tasks.length - rendered.length;
+        const firstHidden = hiddenCount > 0 ? group.tasks.slice(limit).find((t) => t.uuid !== activeUuid)?.uuid : undefined;
+        const lastRow = rendered.filter((t) => t.uuid !== activeUuid).at(-1)?.uuid;
         return (
-          <GroupDrop key={group.key} id={group.key}>
+          <GroupDrop key={group.key} id={group.key} firstHidden={firstHidden}>
             {prefs.group !== "none" && (
               <div className="flex items-center gap-1">
                 <h2 className="m-0 min-w-0 flex-1">
@@ -430,13 +442,13 @@ export function TaskList({
             )}
             {!isCollapsed && (
               <ul className="m-0 list-none p-0">
-                {group.tasks.map((parent) => {
+                {rendered.map((parent) => {
                   const task = withProgress(parent);
                   const isExpanded = prefs.expandSubtasks !== flipped.has(task.uuid) || selectedParentUuid === task.uuid;
                   // The drop line sits above the row the dragged one goes before, or under the last row of the group.
                   const landing = drop?.groupKey === group.key ? drop : null;
-                  const lastRow = group.tasks.filter((t) => t.uuid !== activeUuid).at(-1)?.uuid;
-                  const line = landing?.beforeUuid === task.uuid ? "above" : landing && landing.beforeUuid === null && lastRow === task.uuid ? "below" : null;
+                  const atEnd = landing && (landing.beforeUuid === null || landing.beforeUuid === firstHidden);
+                  const line = landing?.beforeUuid === task.uuid ? "above" : atEnd && lastRow === task.uuid ? "below" : null;
                   const children = (subtasksOf.get(task.uuid) ?? []).filter(
                     (t) => prefs.showClosed || !isClosed(categoryOf.get(t.statusUuid)),
                   );
@@ -471,6 +483,15 @@ export function TaskList({
                 })}
               </ul>
             )}
+            {!isCollapsed && hiddenCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setLimits((current) => ({ ...current, [group.key]: limit + GROUP_MORE }))}
+                className="ml-9 mt-1 rounded-control px-2 py-1.5 text-[13px] text-fg-2 hover:bg-hover hover:text-fg"
+              >
+                Show {Math.min(GROUP_MORE, hiddenCount)} more ({hiddenCount} not shown)
+              </button>
+            )}
           </GroupDrop>
         );
       })}
@@ -503,10 +524,10 @@ export function TaskList({
 }
 
 /** A group of the List that tasks can be dropped on: it lights up under the pointer. */
-function GroupDrop({ id, children }: { id: string; children: React.ReactNode }) {
+function GroupDrop({ id, firstHidden, children }: { id: string; firstHidden?: string; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
-    <section ref={setNodeRef} data-group-key={id} className={cn("mb-4 rounded-card transition-shadow", isOver && "ring-2 ring-accent")}>
+    <section ref={setNodeRef} data-group-key={id} data-first-hidden={firstHidden} className={cn("mb-4 rounded-card transition-shadow", isOver && "ring-2 ring-accent")}>
       {children}
     </section>
   );
