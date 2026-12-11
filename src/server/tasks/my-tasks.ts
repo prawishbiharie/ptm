@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
-import { projects, statuses, taskAssignees, tasks } from "@/server/db/schema";
+import { myDay, projects, statuses, taskAssignees, tasks } from "@/server/db/schema";
 import { addDays } from "@/lib/dates";
 import type { Priority } from "@/lib/task-fields";
 import { visibleProjects } from "@/server/projects/queries";
@@ -24,6 +24,10 @@ export type MyTask = {
   parent: { key: string; title: string } | null;
   /** Subtasks of this task that are still open; completing the task asks first when above zero. */
   subtaskOpen: number;
+  /** The day this task is planned for in My Day ("YYYY-MM-DD"), or null when it is not on the member's list. */
+  planDate: string | null;
+  /** Order inside the planned day. */
+  planPosition: number;
 };
 
 const parentTask = alias(tasks, "parent_task");
@@ -52,15 +56,19 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
       projectKey: projects.key,
       parentNumber: parentTask.number,
       parentTitle: parentTask.title,
+      planDate: myDay.planDate,
+      planPosition: myDay.position,
     })
     .from(tasks)
     .innerJoin(statuses, and(eq(statuses.id, tasks.statusId), eq(statuses.projectId, tasks.projectId)))
     .innerJoin(projects, and(eq(projects.id, tasks.projectId), visibleProjects(ws)))
     .leftJoin(parentTask, eq(parentTask.id, tasks.parentTaskId))
+    .leftJoin(myDay, and(eq(myDay.taskId, tasks.id), eq(myDay.workspaceId, ws.id), eq(myDay.memberId, ws.memberId)))
     .where(
       and(
         eq(tasks.workspaceId, ws.id),
-        assignedToMe(ws),
+        // Assigned to the member, or put on their My Day by hand.
+        or(assignedToMe(ws), isNotNull(myDay.id)),
         isNull(tasks.deletedAt),
         isNull(tasks.archivedAt),
         ne(statuses.category, "canceled"),
@@ -84,6 +92,8 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
     project: { uuid: r.projectUuid, name: r.projectName },
     parent: r.parentNumber && r.parentTitle ? { key: `${r.projectKey}-${r.parentNumber}`, title: r.parentTitle } : null,
     subtaskOpen: subtaskCounts.get(r.id)?.open ?? 0,
+    planDate: r.planDate,
+    planPosition: r.planPosition ?? 0,
   }));
 }
 

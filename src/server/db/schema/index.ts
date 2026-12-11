@@ -12,3 +12,4 @@ export * from "./comments";
 export * from "./activity";
 export * from "./invitations";
 export * from "./notifications";
+export * from "./my-day";

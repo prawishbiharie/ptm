@@ -155,6 +155,13 @@
       "when": 1796949854820,
       "tag": "0021_drop_workspace_email_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796950687673,
+      "tag": "0022_my_day",
+      "breakpoints": true
     }
   ]
 }

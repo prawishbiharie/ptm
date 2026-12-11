@@ -22,9 +22,10 @@ import { deleteTaskAction, setTaskDoneAction, updateTaskAction } from "./actions
 import { ActivitySection } from "./activity-section";
 import { CommentsSection } from "./comments-section";
 import { DescriptionField, type DescriptionSaveResult } from "./description-field";
+import { addToMyDayAction, removeFromMyDayAction } from "./my-day-actions";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { SubtasksSection } from "./subtasks-section";
-import { AssigneePicker, DuePicker, LabelPicker, PriorityPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
+import { AssigneePicker, DuePicker, LabelPicker, MyDayPill, PriorityPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
 import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
 import { isCallFailure, safe } from "@/lib/safe-action";
@@ -54,6 +55,7 @@ export function TaskPanel({
   labels,
   sections,
   serverToday,
+  myDayDate,
   closeHref,
 }: {
   projectUuid: string;
@@ -78,6 +80,8 @@ export function TaskPanel({
   /** The project's sections, for the section picker (hidden when there are none). */
   sections: SectionSummary[];
   serverToday: string;
+  /** The day this task is planned for on the member's private My Day list, or null. */
+  myDayDate: string | null;
   closeHref: string;
 }) {
   const router = useRouter();
@@ -91,6 +95,7 @@ export function TaskPanel({
   // A status change to Done that waits for the answer about open subtasks.
   const [confirmDoneStatus, setConfirmDoneStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [planned, setPlanned] = useState(myDayDate === today);
   // Labels made in this panel show in the picker at once, before the page has fetched them.
   const [madeLabels, setMadeLabels] = useState<LabelSummary[]>([]);
   const allLabels = [...labels, ...madeLabels.filter((m) => !labels.some((l) => l.uuid === m.uuid))].sort((a, b) =>
@@ -288,6 +293,21 @@ export function TaskPanel({
             <DuePicker value={shown.dueDate} today={today} onChange={(dueDate) => change({ dueDate }, { dueDate })} />
             <PriorityPicker value={shown.priority} onChange={(priority: Priority) => change({ priority }, { priority })} />
             {!parent && sections.length > 0 && <SectionPicker sections={sections} value={shown.sectionUuid} onChange={changeSection} />}
+            {(
+              <MyDayPill
+                planned={planned}
+                onChange={(next) => {
+                  setPlanned(next);
+                  startTransition(async () => {
+                    const result = next ? await safe(addToMyDayAction)(task.uuid, today) : await safe(removeFromMyDayAction)(task.uuid);
+                    if (!result.ok) {
+                      setPlanned(!next);
+                      if (!isCallFailure(result.error)) setError(result.error);
+                    }
+                  });
+                }}
+              />
+            )}
             <LabelPicker labels={allLabels} value={shown.labels} onChange={changeLabels} onCreate={makeLabel} />
           </div>
 

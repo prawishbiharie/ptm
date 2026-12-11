@@ -15,6 +15,7 @@ import { listTaskComments } from "@/server/comments/queries";
 import { listLabels } from "@/server/labels/labels";
 import { listSections } from "@/server/sections/sections";
 import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
+import { getMyDayDate } from "@/server/my-day/my-day";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 import { getToday } from "@/server/time/today";
 import { getTaskDescription, listProjectStatuses, listProjectSubtasks, listProjectTasks } from "@/server/tasks/queries";
@@ -141,6 +142,7 @@ export default async function ProjectPage({
               labels={labels}
               sections={sections}
               serverToday={today}
+              myDayDate={await getMyDayDate(found.workspace, selectedTask.uuid)}
               closeHref={`/projects/${found.project.uuid}?view=${view}`}
             />
             </TaskPanelSlot>

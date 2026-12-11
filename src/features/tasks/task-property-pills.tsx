@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Calendar, Check, Folder, Plus, Tag } from "lucide-react";
+import { Calendar, Check, Folder, Plus, Sun, Tag } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { LabelChip, LabelChips } from "@/components/ui/label-chip";
 import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
@@ -381,5 +381,21 @@ export function SectionPicker({
         </MenuRadioGroup>
       </MenuContent>
     </Menu>
+  );
+}
+
+/** Puts the task on, or takes it off, the member's private My Day list for today. Looks pressed while it is on the list. */
+export function MyDayPill({ planned, onChange }: { planned: boolean; onChange: (planned: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      className={cn(pillClass, planned && "text-accent")}
+      aria-pressed={planned}
+      aria-label={planned ? "Remove from My Day" : "Add to My Day"}
+      onClick={() => onChange(!planned)}
+    >
+      <Sun size={14} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
+      <span className="truncate">My Day</span>
+    </button>
   );
 }

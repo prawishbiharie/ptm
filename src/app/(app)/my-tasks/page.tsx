@@ -13,6 +13,7 @@ import { listSections } from "@/server/sections/sections";
 import { findTaskProjectUuid, listMyTasks } from "@/server/tasks/my-tasks";
 import { getTaskDescription, listProjectStatuses, listProjectSubtasks, listProjectTasks } from "@/server/tasks/queries";
 import { getToday } from "@/server/time/today";
+import { getMyDayDate } from "@/server/my-day/my-day";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 
 export const metadata = { title: "My Tasks · PTM" };
@@ -21,8 +22,8 @@ export const metadata = { title: "My Tasks · PTM" };
  * My Tasks. `?task=<uuid>` opens that task in the side panel right here, on this page (not on its project's page),
  * with the same panel the project pages use.
  */
-export default async function MyTasksPage({ searchParams }: { searchParams: Promise<{ task?: string }> }) {
-  const { task: taskParam } = await searchParams;
+export default async function MyTasksPage({ searchParams }: { searchParams: Promise<{ task?: string; plan?: string }> }) {
+  const { task: taskParam, plan } = await searchParams;
   const user = await requireUser();
   const workspace = await getActiveWorkspace(user);
   const tasks = await listMyTasks(workspace);
@@ -68,6 +69,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
           labels={labels}
           sections={sections}
           serverToday={serverToday}
+          myDayDate={await getMyDayDate(workspace, selected.uuid)}
           closeHref="/my-tasks"
         />
         </TaskPanelSlot>
@@ -83,7 +85,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
           <SquareCheckBig size={20} strokeWidth={1.75} className="text-fg-2" aria-hidden="true" />
           <h1 className="text-xl font-medium text-fg">My Tasks</h1>
         </header>
-        <MyTasks tasks={tasks} serverToday={serverToday} selectedTaskUuid={panel && openTaskUuid.success ? openTaskUuid.data : null} />
+        <MyTasks tasks={tasks} startPlanning={plan === "1"} serverToday={serverToday} selectedTaskUuid={panel && openTaskUuid.success ? openTaskUuid.data : null} />
       </div>
       {panel}
     </div>
