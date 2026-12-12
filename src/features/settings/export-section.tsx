@@ -41,7 +41,7 @@ export function ExportSection() {
   }
 
   return (
-    <section aria-labelledby="workspace-export" className="mt-8 max-w-xl border-t border-line pt-5">
+    <section aria-labelledby="workspace-export" className="max-w-xl">
       <h2 id="workspace-export" className="m-0 text-[13px] font-medium text-fg">
         Export your data
       </h2>

@@ -27,7 +27,7 @@ export function DeleteWorkspaceSection({ name, memberCount }: { name: string; me
   }
 
   return (
-    <section aria-labelledby="workspace-delete" className="mt-8 max-w-xl border-t border-line pt-5">
+    <section aria-labelledby="workspace-delete" className="max-w-xl">
       <h2 id="workspace-delete" className="m-0 text-[13px] font-medium text-fg">
         Delete Workspace
       </h2>

@@ -14,7 +14,7 @@ export function WorkspaceActivity({ activity }: { activity: WorkspaceActivityRow
   const shown = all ? activity : activity.slice(0, FIRST);
 
   return (
-    <section aria-labelledby="workspace-activity" className="mt-8 max-w-xl border-t border-line pt-5">
+    <section aria-labelledby="workspace-activity" className="max-w-xl">
       <h2 id="workspace-activity" className="m-0 text-[13px] font-medium text-fg">
         Activity
       </h2>

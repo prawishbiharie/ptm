@@ -23,7 +23,7 @@ export function TemplatesSection({ templates, canEdit }: { templates: TemplateSu
   }
 
   return (
-    <section aria-labelledby="project-templates" className="mt-8 max-w-xl border-t border-line pt-5">
+    <section aria-labelledby="project-templates" className="max-w-xl">
       <h2 id="project-templates" className="m-0 text-[13px] font-medium text-fg">
         Project templates
       </h2>
