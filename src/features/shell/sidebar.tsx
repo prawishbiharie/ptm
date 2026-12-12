@@ -57,7 +57,7 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
 
       <div className="mt-3">{newTask}</div>
 
-      <nav aria-label="Projects" className="mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+      <nav aria-label="Projects" className="mt-4 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto [&>*]:shrink-0">
         <NavLink href="/my-tasks">
           <SquareCheckBig size={16} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
           <span className="flex-1">My Tasks</span>
