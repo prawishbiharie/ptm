@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/server/db";
 import { projectKeyAliases, projects, statuses } from "@/server/db/schema";
+import { recordProjectActivity } from "@/server/activity/log";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -59,7 +60,11 @@ export async function keyTaken(workspaceId: number, key: string) {
 export async function createProject(ws: WorkspaceContext, input: { name: string; key: string; description?: string | null }): Promise<CreateProjectResult> {
   if (await keyTaken(ws.id, input.key)) return { ok: false, error: `The key ${input.key} is already used in this Workspace.` };
   try {
-    const project = await db.transaction((tx) => insertProject(tx, { workspaceId: ws.id, memberId: ws.memberId, ...input }));
+    const project = await db.transaction(async (tx) => {
+      const created = await insertProject(tx, { workspaceId: ws.id, memberId: ws.memberId, ...input });
+      await recordProjectActivity(tx, ws, created.id, "project.created", { project: input.name });
+      return created;
+    });
     return { ok: true, uuid: project.uuid };
   } catch (error) {
     // Two people picking the same key at once: the unique constraint decides.

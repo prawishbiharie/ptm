@@ -7,7 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { StatusGlyph, statusCategoryLabel } from "@/components/ui/status-glyph";
 import { MAX_STATUS_NAME_LENGTH, type SettingsResult } from "@/lib/project-settings";
-import { statusCategories, type StatusCategory } from "@/lib/task-fields";
+import { statusCategories, statusProgress, type StatusCategory } from "@/lib/task-fields";
 import type { SettingsStatus } from "@/server/projects/settings";
 import { addStatusAction, deleteStatusAction, moveStatusAction, renameStatusAction, setDefaultStatusAction } from "./settings-actions";
 import { safe } from "@/lib/safe-action";
@@ -122,7 +122,7 @@ function StatusRow({
   return (
     <li className="border-b border-line px-1 py-2.5 last:border-b-0">
       <div className="flex items-center gap-3">
-        <StatusGlyph category={status.category} size={16} />
+        <StatusGlyph category={status.category} progress={statusProgress(all, status.uuid)} size={16} />
         <span className="min-w-0 truncate text-sm text-fg">{status.name}</span>
         {status.isDefault && (
           <span className="rounded-full border border-line px-2 py-0.5 text-[11px] text-fg-2" title="New tasks start here">

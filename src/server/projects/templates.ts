@@ -5,6 +5,7 @@ import { labels, projects, projectTemplates, sections, statuses, taskLabels, tas
 import { addDays } from "@/lib/dates";
 import { MAX_TEMPLATES, MAX_TEMPLATE_SUBTASKS, MAX_TEMPLATE_TASKS, templateSnapshotSchema, type TemplateSnapshot } from "@/lib/project-template";
 import { findStandardTemplate, standardTemplates } from "@/lib/standard-templates";
+import { recordProjectActivity, recordWorkspaceActivity } from "@/server/activity/log";
 import { keyTaken } from "./create-project";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -205,10 +206,16 @@ async function insertFromSnapshot(
 async function createFromSnapshot(
   ws: WorkspaceContext,
   input: { name: string; key: string; description: string | null; startDate: string; snapshot: TemplateSnapshot },
+  /** What to write in the Activity about the new project: "project.duplicated" (with `from`) or "project.created_from_template" (with `template`). */
+  activity: { action: string; extra: Record<string, string> },
 ): Promise<Result<{ uuid: string }>> {
   if (await keyTaken(ws.id, input.key)) return { ok: false, error: `The key ${input.key} is already used in this Workspace.` };
   try {
-    const project = await db.transaction((tx) => insertFromSnapshot(tx, ws, input));
+    const project = await db.transaction(async (tx) => {
+      const created = await insertFromSnapshot(tx, ws, input);
+      await recordProjectActivity(tx, ws, created.id, activity.action, { project: input.name, ...activity.extra });
+      return created;
+    });
     return { ok: true, uuid: project.uuid };
   } catch (error) {
     if ((error as { cause?: { code?: string } }).cause?.code === "23505") return { ok: false, error: `The key ${input.key} is already used in this Workspace.` };
@@ -224,8 +231,13 @@ export async function duplicateProject(
 ): Promise<Result<{ uuid: string }>> {
   const snap = await snapshotProject(ws, sourceProjectId, input.includeTasks);
   if (!snap.ok) return snap;
+  const [source] = await db.select({ name: projects.name }).from(projects).where(and(eq(projects.workspaceId, ws.id), eq(projects.id, sourceProjectId)));
   // A copy keeps its tasks' due dates as they are.
-  return createFromSnapshot(ws, { name: input.name, key: input.key, description: input.description, startDate: snap.firstDue ?? dayOf(new Date()), snapshot: snap.snapshot });
+  return createFromSnapshot(
+    ws,
+    { name: input.name, key: input.key, description: input.description, startDate: snap.firstDue ?? dayOf(new Date()), snapshot: snap.snapshot },
+    { action: "project.duplicated", extra: { from: source?.name ?? "a project" } },
+  );
 }
 
 /** Saves a project's setup as a template (Owners and Admins; the caller has checked). */
@@ -237,7 +249,11 @@ export async function saveTemplate(ws: WorkspaceContext, projectId: number, name
   const valid = templateSnapshotSchema.safeParse(snap.snapshot);
   if (!valid.success) return { ok: false, error: "This project has too many statuses or sections for a template." };
   try {
-    await db.insert(projectTemplates).values({ workspaceId: ws.id, name, data: snap.snapshot, createdByMemberId: ws.memberId });
+    await db.transaction(async (tx) => {
+      await tx.insert(projectTemplates).values({ workspaceId: ws.id, name, data: snap.snapshot, createdByMemberId: ws.memberId });
+      const [source] = await tx.select({ name: projects.name }).from(projects).where(and(eq(projects.workspaceId, ws.id), eq(projects.id, projectId)));
+      await recordWorkspaceActivity(tx, ws, "template.saved", { template: name, project: source?.name ?? "a project" });
+    });
   } catch (error) {
     if ((error as { cause?: { code?: string } }).cause?.code === "23505") return { ok: false, error: "A template with that name already exists." };
     throw error;
@@ -262,7 +278,13 @@ export async function listTemplates(ws: WorkspaceContext): Promise<TemplateSumma
 }
 
 export async function deleteTemplate(ws: WorkspaceContext, uuid: string): Promise<void> {
-  await db.delete(projectTemplates).where(and(eq(projectTemplates.workspaceId, ws.id), eq(projectTemplates.uuid, uuid)));
+  await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(projectTemplates)
+      .where(and(eq(projectTemplates.workspaceId, ws.id), eq(projectTemplates.uuid, uuid)))
+      .returning({ name: projectTemplates.name });
+    if (deleted) await recordWorkspaceActivity(tx, ws, "template.deleted", { template: deleted.name });
+  });
 }
 
 /** A new project from a saved template. */
@@ -272,13 +294,13 @@ export async function createFromTemplate(
   input: { name: string; key: string; description: string | null; startDate: string },
 ): Promise<Result<{ uuid: string }>> {
   const standard = findStandardTemplate(templateUuid);
-  if (standard) return createFromSnapshot(ws, { ...input, snapshot: standard.snapshot });
+  if (standard) return createFromSnapshot(ws, { ...input, snapshot: standard.snapshot }, { action: "project.created_from_template", extra: { template: standard.name } });
   const [row] = await db
-    .select({ data: projectTemplates.data })
+    .select({ data: projectTemplates.data, name: projectTemplates.name })
     .from(projectTemplates)
     .where(and(eq(projectTemplates.workspaceId, ws.id), eq(projectTemplates.uuid, templateUuid)));
   if (!row) return { ok: false, error: "That template no longer exists." };
   const parsed = templateSnapshotSchema.safeParse(row.data);
   if (!parsed.success) return { ok: false, error: "That template is damaged. Save it again." };
-  return createFromSnapshot(ws, { ...input, snapshot: parsed.data });
+  return createFromSnapshot(ws, { ...input, snapshot: parsed.data }, { action: "project.created_from_template", extra: { template: row.name } });
 }

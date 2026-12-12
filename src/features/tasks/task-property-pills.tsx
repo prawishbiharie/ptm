@@ -15,7 +15,7 @@ import { parseDateText } from "@/lib/quick-add";
 import { describeRecurrence, ordinal, type Recurrence } from "@/lib/recurrence";
 import { MAX_LABEL_NAME_LENGTH, cleanLabelName, type LabelSummary } from "@/lib/labels";
 import type { SectionSummary } from "@/lib/sections";
-import { MAX_ASSIGNEES, priorityLabel, type Priority } from "@/lib/task-fields";
+import { MAX_ASSIGNEES, priorityLabel, statusProgress, type Priority } from "@/lib/task-fields";
 import type { StatusSummary } from "@/server/tasks/queries";
 import { AssigneeAvatars } from "./assignee-avatars";
 
@@ -38,7 +38,7 @@ export function StatusPicker({
   return (
     <Menu>
       <MenuTrigger className={pillClass} aria-label={`Status: ${current?.name ?? "none"}`}>
-        {current && <StatusGlyph category={current.category} size={14} />}
+        {current && <StatusGlyph category={current.category} progress={statusProgress(statuses, current.uuid)} size={14} />}
         {current?.name ?? "Status"}
       </MenuTrigger>
       <MenuContent>
@@ -46,7 +46,7 @@ export function StatusPicker({
         <MenuRadioGroup value={value} onValueChange={onChange}>
           {statuses.map((status) => (
             <MenuRadioItem key={status.uuid} value={status.uuid}>
-              <StatusGlyph category={status.category} size={14} />
+              <StatusGlyph category={status.category} progress={statusProgress(statuses, status.uuid)} size={14} />
               {status.name}
             </MenuRadioItem>
           ))}

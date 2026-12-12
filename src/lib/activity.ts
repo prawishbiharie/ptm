@@ -111,6 +111,16 @@ export function describeWorkspaceActivity(action: string, changes: Record<string
       return `removed ${text(c.member)} from the Workspace`;
     case "member.left":
       return "left the Workspace";
+    case "project.created":
+      return `created the project ${quote(text(c.project))}`;
+    case "project.duplicated":
+      return `duplicated the project ${quote(text(c.from))} as ${quote(text(c.project))}`;
+    case "project.created_from_template":
+      return `created the project ${quote(text(c.project))} from the template ${quote(text(c.template))}`;
+    case "template.saved":
+      return `saved the project ${quote(text(c.project))} as the template ${quote(text(c.template))}`;
+    case "template.deleted":
+      return `deleted the template ${quote(text(c.template))}`;
     case "project.renamed":
       return `renamed the project ${quote(text(c.from))} to ${quote(text(c.to))}`;
     case "project.description_changed":
