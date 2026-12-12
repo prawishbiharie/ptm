@@ -32,7 +32,7 @@ export type QuickAddTarget = {
 };
 
 /** What to open the box with: a column's project and status, and/or some text already typed. */
-export type QuickAddOptions = { target?: QuickAddTarget; text?: string };
+export type QuickAddOptions = { target?: QuickAddTarget; text?: string; dueDate?: string };
 
 const QuickAddContext = createContext<{ open: (options?: QuickAddOptions) => void } | null>(null);
 
@@ -80,6 +80,7 @@ export function QuickAddProvider({
   const [today, setToday] = useState("");
   const [target, setTarget] = useState<QuickAddTarget | null>(null);
   const [initialText, setInitialText] = useState("");
+  const [presetDue, setPresetDue] = useState<string | null>(null);
   // Each opening gets a fresh dialog, so the text it starts with is simply its initial state.
   const [session, setSession] = useState(0);
 
@@ -89,6 +90,7 @@ export function QuickAddProvider({
         setToday(localToday());
         setTarget(options?.target ?? null);
         setInitialText(options?.text ?? "");
+        setPresetDue(options?.dueDate ?? null);
         setSession((n) => n + 1);
         setIsOpen(true);
       },
@@ -114,6 +116,7 @@ export function QuickAddProvider({
       <QuickAddDialog
         key={session}
         initialText={initialText}
+        presetDue={presetDue}
         isOpen={isOpen}
         onOpenChange={setIsOpen}
         projects={projects}
@@ -155,6 +158,7 @@ export function NewTaskButton() {
 
 function QuickAddDialog({
   initialText,
+  presetDue,
   isOpen,
   onOpenChange,
   projects,
@@ -169,6 +173,8 @@ function QuickAddDialog({
   target,
 }: {
   initialText: string;
+  /** A due date the box was opened for (a Calendar day); a date typed in the line wins over it. */
+  presetDue: string | null;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   projects: QuickAddProject[];
@@ -206,6 +212,8 @@ function QuickAddDialog({
   // Likewise a `^phase` typed in the line wins over the phase the box was opened for.
   const phase = parsed.phase ?? (sameProject?.phaseUuid ? { uuid: sameProject.phaseUuid, name: sameProject.phaseName ?? "" } : null);
 
+  const dueDate = parsed.dueDate ?? presetDue;
+
   function submit(keepOpen: boolean) {
     if (pending) return;
     if (!project) return setMessage({ kind: "error", text: "There is no project to add this task to." });
@@ -216,7 +224,7 @@ function QuickAddDialog({
         projectUuid: project.uuid,
         title: parsed.title,
         priority: parsed.priority ?? "none",
-        dueDate: parsed.dueDate,
+        dueDate,
         recurrence: parsed.recurrence,
         assigneeUuids: assignees.map((p) => p.uuid),
         labelUuids: parsed.labels.map((l) => l.uuid),
@@ -293,8 +301,8 @@ function QuickAddDialog({
                   {priorityLabel[parsed.priority]}
                 </Chip>
               )}
-              {parsed.dueDate && <DueChip date={parsed.dueDate} today={today} className="h-7 px-2 text-[13px]" />}
-              {parsed.recurrence && <Chip>{describeRecurrence(parsed.recurrence, parsed.dueDate)}</Chip>}
+              {dueDate && <DueChip date={dueDate} today={today} className="h-7 px-2 text-[13px]" />}
+              {parsed.recurrence && <Chip>{describeRecurrence(parsed.recurrence, dueDate)}</Chip>}
               {assignees.map((person) => (
                 <Chip key={person.uuid}>
                   <Avatar name={person.name} id={person.uuid} size={16} />
@@ -304,7 +312,7 @@ function QuickAddDialog({
               {parsed.labels.map((label) => (
                 <LabelChip key={label.uuid} label={label} className="h-7 px-2 text-[13px]" />
               ))}
-              {!parsed.dueDate && assignees.length === 0 && !parsed.priority && parsed.labels.length === 0 && !section && !phase && (
+              {!dueDate && assignees.length === 0 && !parsed.priority && parsed.labels.length === 0 && !section && !phase && (
                 <span className="flex items-center gap-1.5 text-xs text-fg-3">
                   <Calendar size={12} strokeWidth={1.75} aria-hidden="true" />
                   <User size={12} strokeWidth={1.75} aria-hidden="true" />

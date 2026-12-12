@@ -215,7 +215,7 @@ export function Calendar({
                 selectedTaskUuid={selectedTaskUuid}
                 openHref={(uuid) => calendarHref({ view, date: anchor, all, task: uuid })}
                 moreHref={calendarHref({ view: "week", date: day, all })}
-                onAdd={() => openQuickAdd({ text: `${day} ` })}
+                onAdd={() => openQuickAdd({ dueDate: day })}
               />
             ))}
           </div>
