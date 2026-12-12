@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/server/auth/session";
-import { restoreProject, restoreTask, type RestoreResult } from "@/server/trash/trash";
+import { deleteProjectForever, deleteTaskForever, emptyTrash, restoreProject, restoreTask, type PurgeResult, type RestoreResult } from "@/server/trash/trash";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 
 const uuid = z.uuid();
@@ -24,6 +24,32 @@ export async function restoreProjectAction(projectUuid: string): Promise<Restore
   if (!uuid.safeParse(projectUuid).success) return BAD_INPUT;
   const workspace = await getActiveWorkspace(await requireUser());
   const result = await restoreProject(workspace, projectUuid);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+/** Erases a deleted task for good. */
+export async function deleteTaskForeverAction(taskUuid: string): Promise<PurgeResult> {
+  if (!uuid.safeParse(taskUuid).success) return BAD_INPUT;
+  const workspace = await getActiveWorkspace(await requireUser());
+  const result = await deleteTaskForever(workspace, taskUuid);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+/** Erases a deleted project, and everything in it, for good (Owner and Admin). */
+export async function deleteProjectForeverAction(projectUuid: string): Promise<PurgeResult> {
+  if (!uuid.safeParse(projectUuid).success) return BAD_INPUT;
+  const workspace = await getActiveWorkspace(await requireUser());
+  const result = await deleteProjectForever(workspace, projectUuid);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+/** Erases everything in the Trash that the member can see, for good. */
+export async function emptyTrashAction(): Promise<PurgeResult> {
+  const workspace = await getActiveWorkspace(await requireUser());
+  const result = await emptyTrash(workspace);
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

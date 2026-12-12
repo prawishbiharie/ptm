@@ -101,6 +101,14 @@ export function describeWorkspaceActivity(action: string, changes: Record<string
       return c.enabled === false ? "turned off sending email" : `updated the email (SMTP) settings${text(c.host) ? ` for ${text(c.host)}` : ""}`;
     case "workspace.exported":
       return `exported the Workspace data${text(c.format) ? ` (${text(c.format).toUpperCase()})` : ""}`;
+    case "trash.item_deleted":
+      return `deleted the ${text(c.kind) === "project" ? "project" : "task"} ${quote(text(c.name))} for good`;
+    case "trash.emptied": {
+      const tasksCount = typeof c.tasks === "number" ? c.tasks : 0;
+      const projectsCount = typeof c.projects === "number" ? c.projects : 0;
+      const parts = [projectsCount > 0 && `${projectsCount} ${projectsCount === 1 ? "project" : "projects"}`, `${tasksCount} ${tasksCount === 1 ? "task" : "tasks"}`].filter(Boolean);
+      return `emptied the Trash (${parts.join(" and ")} deleted for good)`;
+    }
     case "workspace.deleted":
       return "deleted the Workspace";
     case "workspace.restored":
