@@ -5,6 +5,8 @@ import { ProjectDangerZone } from "@/features/projects/project-danger-zone";
 import { ProjectCopySection } from "@/features/projects/project-copy";
 import { ProjectDetailsForm } from "@/features/projects/project-details-form";
 import { StatusManager } from "@/features/projects/status-manager";
+import { SectionsManager } from "@/features/sections/sections-manager";
+import { listSections } from "@/server/sections/sections";
 import { canDeleteProject, canEditProject, canEditWorkspace } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import { findProjectForUser, listProjectOptions } from "@/server/projects/queries";
@@ -31,7 +33,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
     redirect(`/workspace/switch?to=${found.workspace.uuid}&next=${encodeURIComponent(`/projects/${found.project.uuid}/settings`)}`);
   }
 
-  const settings = await getProjectSettings(found.workspace, found.project.id);
+  const [settings, sections] = await Promise.all([getProjectSettings(found.workspace, found.project.id), listSections(found.workspace, found.project.id)]);
   const archived = settings.archivedAt !== null;
   const takenKeys = (await listProjectOptions(found.workspace)).map((p) => p.key);
 
@@ -69,6 +71,16 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         <p className="mb-3 mt-1 text-[13px] text-fg-3">The steps a task moves through here, in order. Each belongs to a category that decides what counts as open or done.</p>
         <StatusManager projectUuid={found.project.uuid} statuses={settings.statuses} canEdit />
       </section>
+
+      {!archived && (
+        <section aria-labelledby="project-sections" className="mt-8 max-w-2xl border-t border-line pt-5">
+          <h2 id="project-sections" className="m-0 text-[13px] font-medium text-fg">
+            Sections
+          </h2>
+          <p className="mb-3 mt-1 text-[13px] text-fg-3">Named parts of the project, such as Design or Launch. Tasks are grouped by them when Group by is set to Section.</p>
+          <SectionsManager projectUuid={found.project.uuid} sections={sections} />
+        </section>
+      )}
 
       {!archived && (
         <ProjectCopySection projectUuid={found.project.uuid} name={found.project.name} takenKeys={takenKeys} canSaveTemplate={canEditWorkspace(found.workspace.role)} />

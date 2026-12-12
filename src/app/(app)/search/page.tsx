@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { FILTER_HINTS } from "@/lib/search-query";
 import { requireUser } from "@/server/auth/session";
-import { fullSearch, type Highlighted } from "@/server/search/full-search";
+import { MAX_SEARCH_LIMIT, SEARCH_PAGE, fullSearch, type Highlighted } from "@/server/search/full-search";
 import { getToday } from "@/server/time/today";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 import { PageTitle } from "@/features/shell/page-title";
@@ -28,12 +28,14 @@ function Marked({ parts }: { parts: Highlighted }) {
 }
 
 /** Search across tasks (title, description, comments) with filters: `?q=login assignee:me is:open`. */
-export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
-  const { q: rawQ } = await searchParams;
+export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; n?: string | string[] }> }) {
+  const { q: rawQ, n: rawN } = await searchParams;
+  // "Show more" asks for 40 more each time.
+  const limit = Number.parseInt((Array.isArray(rawN) ? rawN[0] : rawN) ?? "", 10) || SEARCH_PAGE;
   const q = (Array.isArray(rawQ) ? rawQ[0] : rawQ)?.slice(0, 300) ?? "";
   const user = await requireUser();
   const workspace = await getActiveWorkspace(user);
-  const results = q.trim() ? await fullSearch(workspace, q, await getToday()) : null;
+  const results = q.trim() ? await fullSearch(workspace, q, await getToday(), limit) : null;
 
   return (
     <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
@@ -112,6 +114,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   </li>
                 ))}
               </ul>
+              {results.truncated && (
+                <p className="mt-3 px-2 text-[13px] text-fg-3">
+                  {results.tasks.length >= MAX_SEARCH_LIMIT ? (
+                    "That is the most a search shows. Add words or filters to narrow it down."
+                  ) : (
+                    <Link href={`/search?q=${encodeURIComponent(q)}&n=${results.tasks.length + SEARCH_PAGE}`} className="text-accent-text hover:underline">
+                      Show {SEARCH_PAGE} more
+                    </Link>
+                  )}
+                </p>
+              )}
             </>
           )}
         </section>

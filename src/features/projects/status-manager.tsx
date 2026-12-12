@@ -17,7 +17,7 @@ const inputClass =
 
 const categoryHint: Record<StatusCategory, string> = {
   not_started: "Work that has not begun. The default status is one of these.",
-  active: "Work in progress.",
+  active: "Work that is underway.",
   done: "Finished. Tasks here count as done.",
   canceled: "Dropped. Tasks here count as closed, not done.",
 };
@@ -118,6 +118,7 @@ function StatusRow({
       ? `A project needs at least one ${statusCategoryLabel[status.category]} status, so this one cannot be deleted. Add another first.`
       : null;
   const count = `${status.taskCount} ${status.taskCount === 1 ? "task" : "tasks"}`;
+  const subtasks = status.subtaskCount > 0 ? ` and ${status.subtaskCount} ${status.subtaskCount === 1 ? "subtask" : "subtasks"}` : "";
 
   return (
     <li className="border-b border-line px-1 py-2.5 last:border-b-0">
@@ -130,7 +131,10 @@ function StatusRow({
           </span>
         )}
         <span className="ml-auto flex-none text-[13px] text-fg-3 @max-[600px]:hidden">{statusCategoryLabel[status.category]}</span>
-        <span className="w-16 flex-none text-right text-[13px] text-fg-2">{count}</span>
+        <span className="flex-none text-right text-[13px] text-fg-2" title={subtasks ? `${count}${subtasks}` : undefined}>
+          {count}
+          {status.subtaskCount > 0 && <span className="text-fg-3"> + {status.subtaskCount} sub</span>}
+        </span>
         {canEdit && (
           <Menu>
             <MenuTrigger render={<IconButton label={`Actions for status ${status.name}`} />}>
@@ -208,8 +212,8 @@ function StatusRow({
           <DialogTitle>{blocked ? "Cannot delete this status" : `Delete “${status.name}”?`}</DialogTitle>
           <DialogDescription className="mt-1.5">
             {blocked ??
-              (status.taskCount > 0
-                ? `${count} in this status will move to the status you pick, and stay ${status.category === "done" ? "done" : status.category === "canceled" ? "canceled" : "open"}.`
+              (status.taskCount + status.subtaskCount > 0
+                ? `${count}${subtasks} in this status will move to the status you pick, and stay ${status.category === "done" ? "done" : status.category === "canceled" ? "canceled" : "open"}.`
                 : "No tasks are in this status. Any finished or removed tasks still using it move to the status you pick.")}
           </DialogDescription>
           {!blocked && (

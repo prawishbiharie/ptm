@@ -20,6 +20,25 @@ import { priorityLabel } from "@/lib/task-fields";
 import { createTaskAction } from "./actions";
 import { safe } from "@/lib/safe-action";
 
+const LAST_PROJECT_KEY = "ptm.quickAdd.lastProject";
+
+/** The project the last task was added to from this browser, if any (the box is only mounted in the browser). */
+function readLastProject(): string | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage.getItem(LAST_PROJECT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberLastProject(uuid: string) {
+  try {
+    window.localStorage.setItem(LAST_PROJECT_KEY, uuid);
+  } catch {
+    // Storage can be blocked; the default order still applies.
+  }
+}
+
 /** Where a task opened from a Board column or a List section should land: that project, in that status and/or section. */
 export type QuickAddTarget = {
   projectUuid: string;
@@ -195,7 +214,14 @@ function QuickAddDialog({
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const fallback = projects.find((p) => p.uuid === target?.projectUuid) ?? projects.find((p) => p.uuid === defaultProjectUuid) ?? projects.find((p) => p.key === "GEN") ?? projects[0];
+  // Away from a project's page the task goes to the project you last added one to, then to General, then to the first project.
+  const lastUsedUuid = readLastProject();
+  const fallback =
+    projects.find((p) => p.uuid === target?.projectUuid) ??
+    projects.find((p) => p.uuid === defaultProjectUuid) ??
+    projects.find((p) => p.uuid === lastUsedUuid) ??
+    projects.find((p) => p.key === "GEN") ??
+    projects[0];
   const parsed = useMemo(
     () => parseQuickAdd(text, { projects, people, meUuid, labels, sections, phases, defaultProjectUuid: fallback?.uuid ?? null, today: today || "1970-01-01" }),
     [text, projects, people, meUuid, labels, sections, phases, fallback?.uuid, today],
@@ -233,6 +259,7 @@ function QuickAddDialog({
         phaseUuid: phase?.uuid ?? null,
       });
       if (!result.ok) return setMessage({ kind: "error", text: result.error });
+      rememberLastProject(project.uuid);
       setText("");
       // Off the project's own page the new task is out of sight, so say where it went and offer to open it.
       if (project.uuid !== defaultProjectUuid) {

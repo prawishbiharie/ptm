@@ -35,8 +35,10 @@ export type SettingsStatus = {
   name: string;
   category: StatusCategory;
   isDefault: boolean;
-  /** Every task in this status, including subtasks. */
+  /** Top-level tasks in this status: the number the List and Board show. */
   taskCount: number;
+  /** Subtasks in this status (they move with the status when it is deleted, but the List and Board do not count them). */
+  subtaskCount: number;
 };
 
 export type ProjectSettings = {
@@ -55,7 +57,8 @@ export async function getProjectSettings(ws: WorkspaceContext, projectId: number
         name: statuses.name,
         category: statuses.category,
         isDefault: statuses.isDefault,
-        taskCount: count(tasks.id),
+        taskCount: sql<number>`count(${tasks.id}) filter (where ${tasks.parentTaskId} is null)`.mapWith(Number),
+        subtaskCount: sql<number>`count(${tasks.id}) filter (where ${tasks.parentTaskId} is not null)`.mapWith(Number),
       })
       .from(statuses)
       .leftJoin(tasks, and(eq(tasks.statusId, statuses.id), eq(tasks.workspaceId, statuses.workspaceId), isNull(tasks.deletedAt)))
