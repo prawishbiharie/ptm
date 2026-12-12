@@ -7,7 +7,7 @@ import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
 import { findProjectForUser } from "@/server/projects/queries";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 import { createLabel, deleteLabel, setTaskLabels, updateLabel } from "@/server/labels/labels";
-import { MAX_LABEL_NAME_LENGTH, cleanLabelName, labelColors, type LabelSummary } from "@/lib/labels";
+import { MAX_LABEL_NAME_LENGTH, cleanLabelName, isHexColor, parseLabelColor, toneColors, type LabelSummary } from "@/lib/labels";
 
 export type CreateLabelResult = { ok: true; label: LabelSummary } | { ok: false; error: string };
 export type SetLabelsResult = { ok: true } | { ok: false; error: string };
@@ -52,7 +52,7 @@ export async function setTaskLabelsAction(projectUuid: string, taskUuid: string,
 
 export type LabelChangeResult = { ok: true } | { ok: false; error: string };
 
-const colorSchema = z.enum(labelColors as [string, ...string[]]);
+const colorSchema = z.string().refine((c) => (toneColors as string[]).includes(c) || isHexColor(c), "Choose a color.");
 
 /** Makes a label from the Labels page (optionally with a color), or returns the one that already has that name. */
 export async function addLabelAction(name: string, color: string | null): Promise<CreateLabelResult> {
@@ -64,7 +64,7 @@ export async function addLabelAction(name: string, color: string | null): Promis
   if (workspace.role === "guest") return { ok: false, error: "You cannot add labels here." };
   if (!(await withinContentLimit("label"))) return { ok: false, error: TOO_FAST };
 
-  const label = await createLabel(workspace, parsed.data.name, parsed.data.color ? (parsed.data.color as LabelSummary["color"]) : undefined);
+  const label = await createLabel(workspace, parsed.data.name, parsed.data.color ? parseLabelColor(parsed.data.color) : undefined);
   revalidatePath("/", "layout");
   return { ok: true, label };
 }
@@ -78,7 +78,7 @@ export async function updateLabelAction(labelUuid: string, name: string, color: 
   const workspace = await getActiveWorkspace(user);
   if (workspace.role === "guest") return { ok: false, error: "You cannot change labels here." };
 
-  const result = await updateLabel(workspace, parsed.data.labelUuid, { name: parsed.data.name, color: parsed.data.color as LabelSummary["color"] });
+  const result = await updateLabel(workspace, parsed.data.labelUuid, { name: parsed.data.name, color: parseLabelColor(parsed.data.color) });
   if (result === "missing") return { ok: false, error: "That label no longer exists." };
   if (result === "taken") return { ok: false, error: "A label with that name already exists." };
   revalidatePath("/", "layout");

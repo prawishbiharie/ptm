@@ -1,12 +1,17 @@
 import { cn } from "@/lib/cn";
-import type { LabelSummary } from "@/lib/labels";
+import { isHexColor, type LabelSummary } from "@/lib/labels";
 import { toneClass } from "./tone";
 
 /** A label as a small tinted pill. The name is always written out, so color is never the only signal. */
-export function LabelChip({ label, className }: { label: Pick<LabelSummary, "name" | "color">; className?: string }) {
+export function LabelChip({ label, className, children }: { label: Pick<LabelSummary, "name" | "color">; className?: string; children?: React.ReactNode }) {
+  const hex = isHexColor(label.color);
   return (
-    <span className={cn("inline-flex h-5 max-w-[9rem] flex-none items-center rounded-full px-2 text-xs", toneClass[label.color], className)}>
-      <span className="truncate">{label.name}</span>
+    <span
+      className={cn("inline-flex h-5 max-w-[9rem] flex-none items-center rounded-full px-2 text-xs", !hex && toneClass[label.color as keyof typeof toneClass], className)}
+      // A hex color is a tint of itself with the text pulled toward the theme's text color: readable in light and dark.
+      style={hex ? { backgroundColor: `color-mix(in srgb, ${label.color} 20%, transparent)`, color: `color-mix(in srgb, ${label.color} 62%, var(--fg))` } : undefined}
+    >
+      {children ?? <span className="truncate">{label.name}</span>}
     </span>
   );
 }
