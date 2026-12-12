@@ -88,7 +88,7 @@ Where to find them: **Group by** and **Filter** in the project header work on al
 | Auth | [Better Auth](https://www.better-auth.com) (email and password) |
 | Real-time | PostgreSQL `LISTEN`/`NOTIFY` streamed to browsers over Server-Sent Events |
 | Email | [Nodemailer](https://nodemailer.com) with one installation-wide SMTP server |
-| Hosting | A single container (`Dockerfile`), suitable for Coolify or any Docker host |
+| Hosting | A single container (`Dockerfile`), suitable for any Docker host |
 
 ## Getting started
 
@@ -158,7 +158,7 @@ docker run -p 3000:3000 \
   ptm
 ```
 
-- **Platform:** any Docker host works. On [Coolify](https://coolify.io), create the app with the **Dockerfile** build pack, add a separate PostgreSQL service, set the variables above and expose port `3000`.
+- **Platform:** any Docker host works. Build the image from the `Dockerfile`, run it next to a separate PostgreSQL database, set the variables above, expose port `3000` and put a reverse proxy with HTTPS in front.
 - **Instances:** run one. Rate limits are kept in memory and each process holds one `LISTEN` connection.
 - **Proxy:** it must pass Server-Sent Events through unbuffered (`/api/events`) for real-time updates.
 - **Health check:** `GET /api/health` returns `200` when the database answers and `503` when it does not.
