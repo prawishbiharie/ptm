@@ -3,6 +3,7 @@ import { listTemplates } from "@/server/projects/templates";
 import { NewProjectProvider } from "@/features/projects/new-project";
 import { CommandPaletteProvider } from "@/features/search/command-palette";
 import { NewTaskButton, QuickAddProvider } from "@/features/tasks/quick-add";
+import { canEditWorkspace } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/session";
 import { listLabels } from "@/server/labels/labels";
 import { listWorkspacePhases } from "@/server/phases/phases";
@@ -60,7 +61,7 @@ export async function AppShell({
       phases={allPhases.filter((s) => projectUuids.has(s.projectUuid))}
     >
       <NewProjectProvider workspaceUuid={workspace.uuid} takenKeys={projects.map((p) => p.key)} templates={templates}>
-        <CommandPaletteProvider recentProjects={recentProjects}>
+        <CommandPaletteProvider recentProjects={recentProjects} canEditWorkspace={canEditWorkspace(workspace.role)}>
           <UnreadProvider count={unread}>
             <ShortcutsProvider>
             <div className="flex h-dvh w-screen flex-col overflow-hidden bg-s1 text-fg">

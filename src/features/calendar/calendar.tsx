@@ -17,9 +17,9 @@ import { useQuickAdd } from "@/features/tasks/quick-add";
 import { useToday } from "@/features/tasks/use-today";
 import type { CalendarTask } from "@/server/tasks/calendar";
 
-const navButton = "inline-flex size-8 items-center justify-center rounded-control text-fg-2 hover:bg-hover hover:text-fg";
+const navButton = "touch-target inline-flex size-8 items-center justify-center rounded-control text-fg-2 hover:bg-hover hover:text-fg";
 const segmentClass = (active: boolean) =>
-  cn("inline-flex h-7 items-center rounded-[5px] px-2.5 text-[13px]", active ? "bg-s1 text-fg shadow-sm" : "text-fg-2 hover:text-fg");
+  cn("touch-target inline-flex h-7 items-center rounded-[5px] px-2.5 text-[13px]", active ? "bg-s1 text-fg shadow-sm" : "text-fg-2 hover:text-fg");
 
 /** At most this many tasks show in a month cell on a wide screen; the rest are behind "+N more" (the week lists them all). */
 const MONTH_CELL_LIMIT = 3;
@@ -139,7 +139,7 @@ export function Calendar({
         <Link
           href={todayHref}
           title="Today (T)"
-          className="inline-flex h-8 items-center rounded-control border border-line px-3 text-[13px] text-fg-2 hover:border-line-strong hover:text-fg"
+          className="touch-target inline-flex h-8 items-center rounded-control border border-line px-3 text-[13px] text-fg-2 hover:border-line-strong hover:text-fg"
         >
           Today
         </Link>
@@ -291,7 +291,7 @@ function DayCell({
           onClick={onAdd}
           aria-label={`Add a task due ${label}`}
           title="Add a task"
-          className="ml-auto flex size-6 flex-none items-center justify-center rounded-control text-fg-3 hover:bg-hover hover:text-fg focus-visible:opacity-100 @min-[760px]:opacity-0 @min-[760px]:group-hover/day:opacity-100"
+          className="touch-target ml-auto flex size-6 flex-none items-center justify-center rounded-control text-fg-3 hover:bg-hover hover:text-fg focus-visible:opacity-100 @min-[760px]:opacity-0 @min-[760px]:group-hover/day:opacity-100"
         >
           <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>

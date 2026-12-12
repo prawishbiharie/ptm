@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { StatusGlyph } from "@/components/ui/status-glyph";
-import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { FILTER_HINTS } from "@/lib/search-query";
 import { requireUser } from "@/server/auth/session";
 import { fullSearch, type Highlighted } from "@/server/search/full-search";
 import { getToday } from "@/server/time/today";
 import { getActiveWorkspace } from "@/server/workspaces/context";
+import { PageTitle } from "@/features/shell/page-title";
 
 export const metadata = { title: "Search · PTM" };
 
@@ -37,10 +37,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
-      <div className="mb-5 flex items-center gap-3">
-        <SidebarToggle className="-ml-2" />
-        <h1 className="text-xl font-medium text-fg">Search</h1>
-      </div>
+      <PageTitle icon={Search}>Search</PageTitle>
       <form action="/search" role="search" className="relative">
         <Search size={16} strokeWidth={1.75} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-3" />
         <input

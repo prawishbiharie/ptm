@@ -61,7 +61,7 @@ export function SidebarToggle({ className }: { className?: string }) {
   );
 }
 
-/** Global shortcuts for the shell: `[` and Ctrl or Cmd+B toggle the sidebar, `M` opens My Tasks, `L` the Calendar (single keys never while typing or with a dialog open). */
+/** Global shortcuts for the shell: `[` and Ctrl or Cmd+B toggle the sidebar, `M` opens My Tasks, `L` the Calendar, `I` the Inbox, `P` All projects, `/` Search (single keys never while typing or with a dialog open). */
 export function ShellShortcuts() {
   const router = useRouter();
   useEffect(() => {
@@ -76,9 +76,13 @@ export function ShellShortcuts() {
       } else if (event.key.toLowerCase() === "m" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
         if (document.querySelector('[role="dialog"], [role="menu"]')) return;
         router.push("/my-tasks");
-      } else if (event.key.toLowerCase() === "l" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+      } else if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey && !(event.shiftKey && event.key !== "/")) {
+        const destination = ({ l: "/calendar", i: "/inbox", p: "/projects", "/": "/search" } as Record<string, string>)[event.key.toLowerCase()];
+        if (!destination) return;
         if (document.querySelector('[role="dialog"], [role="menu"]')) return;
-        router.push("/calendar");
+        // "/" is a character in some layouts and a browser quick-find in Firefox; it is ours here.
+        if (event.key === "/") event.preventDefault();
+        router.push(destination);
       }
     }
     window.addEventListener("keydown", onKeyDown);

@@ -5,12 +5,13 @@ import { ProjectDangerZone } from "@/features/projects/project-danger-zone";
 import { ProjectCopySection } from "@/features/projects/project-copy";
 import { ProjectDetailsForm } from "@/features/projects/project-details-form";
 import { StatusManager } from "@/features/projects/status-manager";
-import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { canDeleteProject, canEditProject, canEditWorkspace } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import { findProjectForUser, listProjectOptions } from "@/server/projects/queries";
 import { getProjectSettings } from "@/server/projects/settings";
 import { getActiveWorkspace } from "@/server/workspaces/context";
+import { PageTitle } from "@/features/shell/page-title";
+import { Settings } from "lucide-react";
 
 export const metadata = { title: "Project settings · PTM" };
 
@@ -36,16 +37,16 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
 
   return (
     <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
-      <div className="mb-6 flex items-center gap-3">
-        <SidebarToggle className="-ml-2" />
-        <h1 className="min-w-0 truncate text-xl font-medium text-fg">{found.project.name} settings</h1>
-        <Link
-          href={archived ? "/projects" : `/projects/${found.project.uuid}`}
-          className="touch-target ml-auto flex-none text-[13px] text-accent-text hover:underline"
-        >
-          {archived ? "All projects" : "Back to project"}
-        </Link>
-      </div>
+      <PageTitle
+        icon={Settings}
+        actions={
+          <Link href={archived ? "/projects" : `/projects/${found.project.uuid}`} className="touch-target text-[13px] text-accent-text hover:underline">
+            {archived ? "All projects" : "Back to project"}
+          </Link>
+        }
+      >
+        {found.project.name} settings
+      </PageTitle>
       {archived && (
         <p role="status" className="mb-6 max-w-xl rounded-card border border-line bg-s1 px-4 py-3 text-[13px] text-fg-2">
           This project is archived. It is out of the sidebar, lists, My Tasks and search until you restore it (at the bottom of this page).
