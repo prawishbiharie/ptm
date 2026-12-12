@@ -251,6 +251,11 @@ export function ViewControls({
           <MenuCheckboxItem checked={prefs.showClosed} onCheckedChange={(showClosed) => update({ showClosed })}>
             Show Done and Canceled
           </MenuCheckboxItem>
+          {view === "list" && (
+            <MenuCheckboxItem checked={prefs.expandSubtasks} onCheckedChange={(expandSubtasks) => update({ expandSubtasks })}>
+              Expand subtasks
+            </MenuCheckboxItem>
+          )}
           <MenuSeparator />
           <MenuLabel>Sort by</MenuLabel>
           <MenuRadioGroup value={prefs.sort} onValueChange={(sort) => update({ sort })}>
@@ -260,11 +265,6 @@ export function ViewControls({
               </MenuRadioItem>
             ))}
           </MenuRadioGroup>
-          {view === "list" && (
-            <MenuCheckboxItem checked={prefs.expandSubtasks} onCheckedChange={(expandSubtasks) => update({ expandSubtasks })}>
-              Expand subtasks
-            </MenuCheckboxItem>
-          )}
         </MenuContent>
       </Menu>
     </div>
