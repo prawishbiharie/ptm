@@ -1,5 +1,6 @@
 "use client";
 
+import { markPanelPending } from "@/features/tasks/panel-pending";
 import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { AssigneeAvatars } from "./assignee-avatars";
@@ -65,6 +66,7 @@ export function TaskRow({
         <Link
           href={href}
           scroll={false}
+          onClick={selected ? undefined : markPanelPending}
           aria-current={selected ? "true" : undefined}
           className={cn(
             "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent max-md:max-w-full max-md:flex-none max-md:text-[15px]",
@@ -135,6 +137,7 @@ export function SubtaskRow({
       <Link
         href={href}
         scroll={false}
+        onClick={selected ? undefined : markPanelPending}
         aria-current={selected ? "true" : undefined}
         className={cn(
           "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent",

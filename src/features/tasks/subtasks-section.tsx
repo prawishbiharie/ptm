@@ -1,5 +1,6 @@
 "use client";
 
+import { markPanelPending } from "@/features/tasks/panel-pending";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -91,6 +92,7 @@ export function SubtasksSection({
               <Link
                 href={`${taskHrefBase}${subtask.uuid}`}
                 scroll={false}
+                onClick={markPanelPending}
                 className={cn(
                   "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent",
                   closed && "text-fg-3 line-through",

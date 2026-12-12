@@ -1,5 +1,6 @@
 "use client";
 
+import { markPanelPending } from "@/features/tasks/panel-pending";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -433,10 +434,16 @@ function DraggableCard({
       data-task-uuid={task.uuid}
       {...attributes}
       {...listeners}
-      onClick={() => router.push(href, { scroll: false })}
+      onClick={() => {
+        if (!selected) markPanelPending();
+        router.push(href, { scroll: false });
+      }}
       onKeyDown={(event) => {
         listeners?.onKeyDown?.(event);
-        if (event.key === "Enter") router.push(href, { scroll: false });
+        if (event.key === "Enter") {
+          if (!selected) markPanelPending();
+          router.push(href, { scroll: false });
+        }
       }}
       className={cn(
         "relative cursor-grab touch-manipulation rounded-card outline-none focus-visible:ring-2 focus-visible:ring-accent",

@@ -1,5 +1,6 @@
 "use client";
 
+import { markPanelPending } from "@/features/tasks/panel-pending";
 import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import Link from "next/link";
@@ -214,7 +215,7 @@ export function Calendar({
                 selectedTaskUuid={selectedTaskUuid}
                 openHref={(uuid) => calendarHref({ view, date: anchor, all, task: uuid })}
                 moreHref={calendarHref({ view: "week", date: day, all })}
-                onAdd={() => openQuickAdd({ text: `${day} ` })}
+                onAdd={() => openQuickAdd({ dueDate: day })}
               />
             ))}
           </div>
@@ -349,7 +350,7 @@ function Chip({ task, view, href, selected = false, overlay = false }: { task: C
     </>
   );
   return href ? (
-    <Link href={href} scroll={false} draggable={false} title={`${task.key} · ${task.project.name}`} className={className}>
+    <Link href={href} scroll={false} draggable={false} onClick={selected ? undefined : markPanelPending} title={`${task.key} · ${task.project.name}`} className={className}>
       {content}
     </Link>
   ) : (
