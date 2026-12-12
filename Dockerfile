@@ -1,4 +1,4 @@
-# Production image for PTM (built by Coolify, or `docker build -t ptm .`).
+# Production image for PTM (build it with `docker build -t ptm .`).
 # Needed at run time: DATABASE_URL, BETTER_AUTH_URL (https), BETTER_AUTH_SECRET (see docker-entrypoint.sh).
 
 FROM node:24-slim AS base

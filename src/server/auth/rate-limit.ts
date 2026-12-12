@@ -38,8 +38,8 @@ export function rateLimit(key: string, { max, windowMs }: { max: number; windowM
 /**
  * The address the request came from, for rate limits. Behind a proxy the `X-Forwarded-For` list ends with the
  * address the proxy itself saw; everything before it was written by the client and can be made up, so the entry
- * to trust is counted from the end: `TRUSTED_PROXY_HOPS` proxies in front of the app (default 1, as with Coolify's
- * Traefik; 2 with Cloudflare in front of it). Without the header (local development) every request is "local".
+ * to trust is counted from the end: `TRUSTED_PROXY_HOPS` proxies in front of the app (default 1, for one reverse
+ * proxy; 2 with a CDN such as Cloudflare in front of it). Without the header (local development) every request is "local".
  */
 export async function clientIp() {
   const forwarded = (await headers()).get("x-forwarded-for");
