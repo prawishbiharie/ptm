@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from "@tiptap/react";
+import { Bold, Code, Heading2, Italic, List, ListChecks, ListOrdered, Quote, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/cn";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
@@ -146,8 +148,9 @@ export function DescriptionField({
           window.open(link.href, "_blank", "noopener,noreferrer");
         }
       }}
-      className="-mx-2 mt-5 rounded-control px-2 py-1.5 text-[14px] leading-relaxed text-fg-2 hover:bg-hover focus-within:bg-transparent focus-within:ring-2 focus-within:ring-accent-tint"
+      className="group/desc -mx-2 mt-5 rounded-control px-2 py-1.5 text-[14px] leading-relaxed text-fg-2 hover:bg-hover focus-within:bg-transparent focus-within:ring-2 focus-within:ring-accent-tint"
     >
+      {editor && <FormatBar editor={editor} />}
       <EditorContent editor={editor} />
       {conflict && (
         <div role="alert" className="mt-2 rounded-lg bg-warning-tint px-3 py-2 text-[13px] text-fg">
@@ -160,6 +163,47 @@ export function DescriptionField({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+const FORMATS: { label: string; icon: LucideIcon; key: "bold" | "italic" | "heading" | "bulletList" | "orderedList" | "taskList" | "blockquote" | "code"; run: (editor: Editor) => void }[] = [
+  { label: "Bold", icon: Bold, key: "bold", run: (e) => e.chain().focus().toggleBold().run() },
+  { label: "Italic", icon: Italic, key: "italic", run: (e) => e.chain().focus().toggleItalic().run() },
+  { label: "Heading", icon: Heading2, key: "heading", run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run() },
+  { label: "Bulleted list", icon: List, key: "bulletList", run: (e) => e.chain().focus().toggleBulletList().run() },
+  { label: "Numbered list", icon: ListOrdered, key: "orderedList", run: (e) => e.chain().focus().toggleOrderedList().run() },
+  { label: "Checklist", icon: ListChecks, key: "taskList", run: (e) => e.chain().focus().toggleTaskList().run() },
+  { label: "Quote", icon: Quote, key: "blockquote", run: (e) => e.chain().focus().toggleBlockquote().run() },
+  { label: "Code", icon: Code, key: "code", run: (e) => e.chain().focus().toggleCode().run() },
+];
+
+/**
+ * A row of formatting buttons that shows while the description has the focus (it stays out of the way otherwise), so the
+ * Markdown shortcuts are not the only way to format. The buttons do not take the focus from the text.
+ */
+function FormatBar({ editor }: { editor: Editor }) {
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: current }) => Object.fromEntries(FORMATS.map((f) => [f.key, current.isActive(f.key)])) as Record<(typeof FORMATS)[number]["key"], boolean>,
+  });
+  return (
+    <div role="toolbar" aria-label="Formatting" className="-mx-1 mb-1.5 hidden flex-wrap items-center gap-0.5 group-focus-within/desc:flex">
+      {FORMATS.map(({ label, icon: Icon, key, run }) => (
+        <button
+          key={key}
+          type="button"
+          aria-label={label}
+          aria-pressed={active[key]}
+          title={label}
+          // Keep the text selected and focused while a button is pressed.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => run(editor)}
+          className={cn("inline-flex size-7 items-center justify-center rounded-md text-fg-2 hover:bg-hover hover:text-fg", active[key] && "bg-accent-tint text-accent-text")}
+        >
+          <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      ))}
     </div>
   );
 }
