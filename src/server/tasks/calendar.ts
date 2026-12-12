@@ -18,6 +18,8 @@ export type CalendarTask = {
   /** Calendar day ("YYYY-MM-DD"). */
   dueDate: string;
   done: boolean;
+  /** A subtask of another task (its parent may be due on another day). */
+  isSubtask: boolean;
   project: { uuid: string; name: string };
 };
 
@@ -36,6 +38,7 @@ export async function listCalendarTasks(ws: WorkspaceContext, from: string, to: 
       title: tasks.title,
       priority: tasks.priority,
       dueAt: tasks.dueAt,
+      parentTaskId: tasks.parentTaskId,
       category: statuses.category,
       projectUuid: projects.uuid,
       projectName: projects.name,
@@ -68,6 +71,7 @@ export async function listCalendarTasks(ws: WorkspaceContext, from: string, to: 
       priority: r.priority,
       dueDate: r.dueAt!.toISOString().slice(0, 10),
       done: r.category === "done",
+      isSubtask: r.parentTaskId !== null,
       project: { uuid: r.projectUuid, name: r.projectName },
     })),
   };

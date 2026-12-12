@@ -54,6 +54,14 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    title: "Calendar",
+    rows: [
+      { label: "Previous or next month or week", ways: [["←"], ["→"]] },
+      { label: "Back to today", ways: [["T"]] },
+      { label: "Add a task on a day", ways: [["Double-click"]] },
+    ],
+  },
+  {
     title: "Board",
     rows: [
       { label: "Open a card", ways: [["Enter"]] },
