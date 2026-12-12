@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { Check, Columns3, List, ListFilter, Rows3, SlidersHorizontal, X } from "lucide-react";
-import { Menu, MenuContent, MenuLabel, MenuCheckboxItem, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@/components/ui/menu";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { Avatar } from "@/components/ui/avatar";
 import { PriorityFlag } from "@/components/ui/priority-flag";
@@ -64,33 +63,14 @@ export function ViewTabs({ projectUuid, view }: { projectUuid: string; view: Vie
   );
 }
 
-/** A toggle in the Filter panel: on or off, and the panel stays open so several can be set in a row. */
-function FilterChip({ on, onToggle, children }: { on: boolean; onToggle: () => void; children: React.ReactNode }) {
+/** Filter, Group by (List only) and Display, on the right of the header's view tabs. */
+/** One filter: a row in the Filter menu that opens its choices to the side, with how many are on. */
+function FilterGroup({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onToggle}
-      className={cn(
-        "touch-target inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2.5 text-[13px] transition-colors",
-        on ? "border-accent bg-accent-tint text-accent-text" : "border-line text-fg-2 hover:border-line-strong hover:bg-hover hover:text-fg",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** One filter in the Filter panel: its name (with how many choices are on) and its choices side by side. */
-function FilterSection({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
-  return (
-    <section aria-label={title} className="border-b border-line px-3 py-2.5 last:border-b-0">
-      <h3 className="m-0 mb-1.5 flex items-center gap-1.5 text-xs font-medium text-fg-3">
-        {title}
-        {count > 0 && <span className="rounded-full bg-accent-tint px-1.5 text-accent-text">{count}</span>}
-      </h3>
-      <div className="flex flex-wrap gap-1.5">{children}</div>
-    </section>
+    <MenuSub>
+      <MenuSubTrigger detail={count > 0 ? count : undefined}>{title}</MenuSubTrigger>
+      <MenuSubContent>{children}</MenuSubContent>
+    </MenuSub>
   );
 }
 
@@ -114,102 +94,136 @@ export function ViewControls({
 
   return (
     <div className="flex items-center gap-0.5 pb-1">
-      <Popover>
-        <PopoverTrigger className={triggerClass} aria-label={count > 0 ? `Filter, ${count} active` : "Filter"}>
+      <Menu>
+        <MenuTrigger className={triggerClass} aria-label={count > 0 ? `Filter, ${count} active` : "Filter"}>
           <ListFilter size={15} strokeWidth={1.75} aria-hidden="true" />
           <span className="@max-[600px]:hidden">Filter</span>
           {count > 0 && <span className="rounded-full bg-accent-tint px-1.5 text-xs text-accent-text">{count}</span>}
-        </PopoverTrigger>
-        <PopoverContent align="end" className="max-h-[min(85vh,var(--available-height,85vh))] w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-y-auto p-0">
-          {/* Every filter is in view at once and the panel stays open, so setting several takes one click each. */}
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-inherit px-3 py-2">
-            <span className="text-[13px] font-medium text-fg">Filter</span>
-            <button
-              type="button"
-              onClick={() => update(clearedFilters)}
-              disabled={count === 0}
-              className="touch-target inline-flex items-center gap-1 rounded-control px-1.5 py-0.5 text-xs text-fg-2 hover:bg-hover hover:text-fg disabled:pointer-events-none disabled:opacity-40"
+        </MenuTrigger>
+        <MenuContent align="end" className="max-h-[min(85vh,var(--available-height,85vh))] w-64 overflow-y-auto">
+          {/* Clearing comes first, so it never needs scrolling to find. */}
+          {count > 0 && (
+            <>
+              <MenuItem onClick={() => update(clearedFilters)}>
+                <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                Clear all filters
+              </MenuItem>
+              <MenuSeparator />
+            </>
+          )}
+          <FilterGroup title="Assignee" count={prefs.assignees.length}>
+            <MenuCheckboxItem
+              checked={prefs.assignees.includes(UNASSIGNED)}
+              onCheckedChange={() => update({ assignees: toggled(prefs.assignees, UNASSIGNED) })}
             >
-              <X size={12} strokeWidth={1.75} aria-hidden="true" />
-              Clear all
-            </button>
-          </div>
-          <FilterSection title="Assignee" count={prefs.assignees.length}>
-            <FilterChip on={prefs.assignees.includes(UNASSIGNED)} onToggle={() => update({ assignees: toggled(prefs.assignees, UNASSIGNED) })}>
               Unassigned
-            </FilterChip>
+            </MenuCheckboxItem>
             {people.map((person) => (
-              <FilterChip key={person.id} on={prefs.assignees.includes(person.id)} onToggle={() => update({ assignees: toggled(prefs.assignees, person.id) })}>
+              <MenuCheckboxItem
+                key={person.id}
+                checked={prefs.assignees.includes(person.id)}
+                onCheckedChange={() => update({ assignees: toggled(prefs.assignees, person.id) })}
+              >
                 <span aria-hidden="true" className="inline-flex">
                   <Avatar name={person.name} id={person.id} size={16} />
                 </span>
                 <span className="truncate">{person.name}</span>
-              </FilterChip>
+              </MenuCheckboxItem>
             ))}
-          </FilterSection>
-          <FilterSection title="Status" count={prefs.statuses.length}>
+          </FilterGroup>
+          <FilterGroup title="Status" count={prefs.statuses.length}>
             {statuses.map((status) => (
-              <FilterChip key={status.uuid} on={prefs.statuses.includes(status.uuid)} onToggle={() => update({ statuses: toggled(prefs.statuses, status.uuid) })}>
+              <MenuCheckboxItem
+                key={status.uuid}
+                checked={prefs.statuses.includes(status.uuid)}
+                onCheckedChange={() => update({ statuses: toggled(prefs.statuses, status.uuid) })}
+              >
                 <StatusGlyph category={status.category} progress={statusProgress(statuses, status.uuid)} size={14} />
                 <span className="truncate">{status.name}</span>
-              </FilterChip>
+              </MenuCheckboxItem>
             ))}
-          </FilterSection>
-          <FilterSection title="Priority" count={prefs.priorities.length}>
+          </FilterGroup>
+          <FilterGroup title="Priority" count={prefs.priorities.length}>
             {priorityOrder.map((priority) => (
-              <FilterChip key={priority} on={prefs.priorities.includes(priority)} onToggle={() => update({ priorities: toggled(prefs.priorities, priority) })}>
+              <MenuCheckboxItem
+                key={priority}
+                checked={prefs.priorities.includes(priority)}
+                onCheckedChange={() => update({ priorities: toggled(prefs.priorities, priority) })}
+              >
                 <span aria-hidden="true" className="inline-flex w-3.5">
                   <PriorityFlag priority={priority} variant="full" />
                 </span>
                 {priorityLabel[priority]}
-              </FilterChip>
+              </MenuCheckboxItem>
             ))}
-          </FilterSection>
-          <FilterSection title="Due date" count={prefs.due.length}>
-            {dueBuckets.map((bucket) => (
-              <FilterChip key={bucket} on={prefs.due.includes(bucket)} onToggle={() => update({ due: toggled(prefs.due, bucket) })}>
-                {dueBucketLabel[bucket]}
-              </FilterChip>
-            ))}
-          </FilterSection>
+          </FilterGroup>
           {sections.length > 0 && (
-            <FilterSection title="Section" count={prefs.sections.length}>
-              <FilterChip on={prefs.sections.includes(NO_SECTION)} onToggle={() => update({ sections: toggled(prefs.sections, NO_SECTION) })}>
+            <FilterGroup title="Section" count={prefs.sections.length}>
+              <MenuCheckboxItem
+                checked={prefs.sections.includes(NO_SECTION)}
+                onCheckedChange={() => update({ sections: toggled(prefs.sections, NO_SECTION) })}
+              >
                 No section
-              </FilterChip>
+              </MenuCheckboxItem>
               {sections.map((section) => (
-                <FilterChip key={section.uuid} on={prefs.sections.includes(section.uuid)} onToggle={() => update({ sections: toggled(prefs.sections, section.uuid) })}>
+                <MenuCheckboxItem
+                  key={section.uuid}
+                  checked={prefs.sections.includes(section.uuid)}
+                  onCheckedChange={() => update({ sections: toggled(prefs.sections, section.uuid) })}
+                >
                   <span className="truncate">{section.name}</span>
-                </FilterChip>
+                </MenuCheckboxItem>
               ))}
-            </FilterSection>
+            </FilterGroup>
           )}
           {phases.length > 0 && (
-            <FilterSection title="Phase" count={prefs.phases.length}>
-              <FilterChip on={prefs.phases.includes(NO_PHASE)} onToggle={() => update({ phases: toggled(prefs.phases, NO_PHASE) })}>
+            <FilterGroup title="Phase" count={prefs.phases.length}>
+              <MenuCheckboxItem checked={prefs.phases.includes(NO_PHASE)} onCheckedChange={() => update({ phases: toggled(prefs.phases, NO_PHASE) })}>
                 No phase
-              </FilterChip>
+              </MenuCheckboxItem>
               {phases.map((phase) => (
-                <FilterChip key={phase.uuid} on={prefs.phases.includes(phase.uuid)} onToggle={() => update({ phases: toggled(prefs.phases, phase.uuid) })}>
+                <MenuCheckboxItem
+                  key={phase.uuid}
+                  checked={prefs.phases.includes(phase.uuid)}
+                  onCheckedChange={() => update({ phases: toggled(prefs.phases, phase.uuid) })}
+                >
                   <span className="truncate">{phase.name}</span>
-                </FilterChip>
+                </MenuCheckboxItem>
               ))}
-            </FilterSection>
+            </FilterGroup>
           )}
           {labels.length > 0 && (
-            <FilterSection title="Label" count={prefs.labels.length}>
-              <FilterChip on={prefs.labels.includes(NO_LABEL)} onToggle={() => update({ labels: toggled(prefs.labels, NO_LABEL) })}>
+            <FilterGroup title="Label" count={prefs.labels.length}>
+              <MenuCheckboxItem
+                checked={prefs.labels.includes(NO_LABEL)}
+                onCheckedChange={() => update({ labels: toggled(prefs.labels, NO_LABEL) })}
+              >
                 No label
-              </FilterChip>
+              </MenuCheckboxItem>
               {labels.map((label) => (
-                <FilterChip key={label.uuid} on={prefs.labels.includes(label.uuid)} onToggle={() => update({ labels: toggled(prefs.labels, label.uuid) })}>
-                  <LabelChip label={label} className="max-w-[10rem]" />
-                </FilterChip>
+                <MenuCheckboxItem
+                  key={label.uuid}
+                  checked={prefs.labels.includes(label.uuid)}
+                  onCheckedChange={() => update({ labels: toggled(prefs.labels, label.uuid) })}
+                >
+                  <LabelChip label={label} className="max-w-[11rem]" />
+                </MenuCheckboxItem>
               ))}
-            </FilterSection>
+            </FilterGroup>
           )}
-        </PopoverContent>
-      </Popover>
+          <FilterGroup title="Due date" count={prefs.due.length}>
+            {dueBuckets.map((bucket) => (
+              <MenuCheckboxItem
+                key={bucket}
+                checked={prefs.due.includes(bucket)}
+                onCheckedChange={() => update({ due: toggled(prefs.due, bucket) })}
+              >
+                {dueBucketLabel[bucket]}
+              </MenuCheckboxItem>
+            ))}
+          </FilterGroup>
+        </MenuContent>
+      </Menu>
 
       {view === "list" && (
         <Menu>
