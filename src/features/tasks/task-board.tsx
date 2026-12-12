@@ -379,7 +379,7 @@ function Column({
       data-status-uuid={status.uuid}
       data-first-hidden={firstHidden}
       aria-label={`${status.name}, ${count} ${count === 1 ? "task" : "tasks"}`}
-      className={cn("flex w-[272px] flex-none snap-start flex-col gap-2 rounded-card bg-s0 p-3 transition-shadow max-md:w-[300px]", isOver && "ring-2 ring-accent")}
+      className={cn("flex w-[300px] flex-none snap-start flex-col gap-2 rounded-card bg-s0 p-3 transition-shadow max-md:w-[300px]", isOver && "ring-2 ring-accent")}
     >
       <h2 className="m-0 flex min-h-8 items-center gap-2 px-1 pb-1 text-xs font-normal text-fg-3 max-md:min-h-11">
         <StatusPill category={status.category} name={status.name} progress={progress} />

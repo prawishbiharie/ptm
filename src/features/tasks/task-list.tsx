@@ -391,7 +391,7 @@ export function TaskList({
       }}
       accessibility={{ announcements }}
     >
-    <div className="w-full max-w-[1000px] px-8 pt-4 pb-16 @max-[600px]:px-3">
+    <div className="@container/list w-full max-w-[1000px] px-8 pt-4 pb-16 @max-[600px]:px-3">
       <p role="status" className="px-2 pb-2 text-xs text-danger-text empty:hidden">
         {dragError}
       </p>
