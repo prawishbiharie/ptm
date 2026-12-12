@@ -1,5 +1,6 @@
 "use client";
 
+import { TaskContextMenu } from "./task-context-menu";
 import { Fragment, useOptimistic, useState, useTransition } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import {
@@ -549,6 +550,7 @@ export function TaskList({
         </div>
       )}
     </DragOverlay>
+      <TaskContextMenu projectUuid={projectUuid} tasks={[...tasks, ...subtasks]} today={today} hrefBase={`/projects/${projectUuid}?view=list&task=`} />
     </DndContext>
   );
 }
