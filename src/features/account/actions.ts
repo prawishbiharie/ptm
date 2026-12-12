@@ -50,7 +50,7 @@ export async function changeEmailAction(newEmail: string, password: string): Pro
 export async function setEmailNotificationsAction(on: boolean): Promise<AccountResult> {
   if (typeof on !== "boolean") return { ok: false, error: "That setting is not valid." };
   const result = await setEmailNotifications(await requireUser(), on);
-  if (result.ok) revalidatePath("/account");
+  if (result.ok) revalidatePath("/account", "layout");
   return result;
 }
 
@@ -83,7 +83,7 @@ export async function changePasswordAction(input: z.input<typeof passwordSchema>
     if (error instanceof APIError) return { ok: false, error: "Your current password is not right." };
     throw error;
   }
-  revalidatePath("/account");
+  revalidatePath("/account", "layout");
   return { ok: true };
 }
 
@@ -92,14 +92,14 @@ export async function signOutDeviceAction(handle: string): Promise<AccountResult
   const parsed = z.string().regex(/^[0-9a-f]{24}$/).safeParse(handle);
   if (!parsed.success) return { ok: false, error: "That device is not valid." };
   const result = await signOutDevice(await requireUser(), parsed.data);
-  revalidatePath("/account");
+  revalidatePath("/account", "layout");
   return result;
 }
 
 /** Signs out everywhere except this device. */
 export async function signOutOtherDevicesAction(): Promise<AccountResult> {
   const result = await signOutOtherDevices(await requireUser());
-  revalidatePath("/account");
+  revalidatePath("/account", "layout");
   return result;
 }
 
@@ -164,7 +164,7 @@ export async function confirmTwoFactorAction(code: string): Promise<AccountResul
   await claimCode(user.id, parsed.data);
   await signOutAllButNewest(user.id);
   securityNotice(user, "enabled");
-  revalidatePath("/account");
+  revalidatePath("/account", "layout");
   return { ok: true };
 }
 
@@ -185,7 +185,7 @@ export async function disableTwoFactorAction(password: string, code: string): Pr
     throw error;
   }
   securityNotice(user, "disabled");
-  revalidatePath("/account");
+  revalidatePath("/account", "layout");
   return { ok: true };
 }
 

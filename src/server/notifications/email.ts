@@ -106,7 +106,7 @@ export async function sendPendingNotificationEmails(workspaceId: number, base: s
         projectName: row.projectName,
         snippet: row.body ? plainText(row.body as RichText, SNIPPET_LENGTH) : "",
         url: `${base}/projects/${row.projectUuid}?task=${row.taskUuid}`,
-        accountUrl: `${base}/account`,
+        accountUrl: `${base}/account/notifications`,
       }),
     );
     if (!result.ok) {

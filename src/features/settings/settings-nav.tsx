@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 
-/** The Workspace settings sections. Which ones are listed depends on the person's role (the layout decides). */
-export function SettingsNav({ items }: { items: { href: string; label: string; danger?: boolean }[] }) {
+/** The sections of a settings area (Workspace or Account). Which ones are listed can depend on the person's role (the layout decides). */
+export function SettingsNav({ items, label = "Workspace settings" }: { items: { href: string; label: string; danger?: boolean }[]; label?: string }) {
   const pathname = usePathname();
   return (
     <nav
-      aria-label="Workspace settings"
+      aria-label={label}
       className="flex w-44 flex-none flex-col gap-0.5 @max-[760px]:w-auto @max-[760px]:flex-row @max-[760px]:gap-1 @max-[760px]:overflow-x-auto @max-[760px]:border-b @max-[760px]:border-line @max-[760px]:pb-2"
     >
       {items.map((item) => {
