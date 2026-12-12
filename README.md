@@ -10,12 +10,13 @@
 
 **Organise work**
 - **Workspaces** as the top-level unit. Solo use is simply a Workspace of one. Roles: Owner, Admin and Member.
-- **Projects** with **Sections**, readable task keys (`WEB-12`), favorites, archive and restore.
-- **Tasks** with rich-text descriptions, status, priority, assignee, due date, labels and one level of subtasks.
+- **Projects** with **Sections** and **Phases** (stages with optional dates and progress), readable task keys (`WEB-12`), favorites, archive and restore, plus **project templates** and duplicating a project.
+- **Tasks** with rich-text descriptions, status, priority, assignee, due date, labels, repeating (recurring) schedules and one level of subtasks.
 - **Comments** with `@mentions`, and a full **activity history** for every task.
 
 **Move quickly**
-- **List**, **Board** (drag between columns, reorder cards) and **My Tasks** (Today, Upcoming, Overdue) views, with filtering, grouping and display options remembered per project.
+- **List** (compact one-line rows), **Board** (equal-height cards, drag between columns, reorder), **Calendar** (month and week of due dates, drag to reschedule) and **My Tasks** (My Day, Today, Upcoming, Overdue) views, with filtering, grouping and display options remembered per project.
+- **Search** across titles, descriptions and comments, and private **reminders**.
 - **Quick-add** that understands `#project`, `+person`, `@label`, `/section`, priorities (`p1`–`p4`) and plain dates such as "tomorrow".
 - **Command palette** (`Ctrl/Cmd + K`) and keyboard shortcuts throughout.
 - **Real-time updates**: changes made by teammates appear without reloading.
@@ -23,16 +24,17 @@
 **Collaborate**
 - **Invitations** by link or email, role management, ownership transfer.
 - **Notifications** in an in-app inbox, plus optional email for mentions and assignments.
-- Email is sent through an SMTP server that a Workspace Owner or Admin configures in the app.
+- Email (invitations, password reset, verification, mentions and assignments) is sent through one SMTP server set in the host environment.
 
 **Built for every screen**
 - Responsive layouts for phone, tablet and desktop, with touch gestures (swipe to complete, long-press to drag) and a phone-first bottom bar.
 - Light and dark themes.
 
 **Run it yourself**
-- Email and password accounts with optional email verification and password reset.
+- Email and password accounts with email verification, password reset and optional **two-factor authentication** (authenticator app plus recovery codes).
+- **Workspace settings** and **Account settings**, each split into one page per section.
 - **Sign-up control**: open, restricted to chosen email domains, or invitation only.
-- Trash with restore, Workspace deletion with a 30-day restore window, JSON and CSV **data export**, and database **backup** and **restore** scripts.
+- Trash with restore, Workspace deletion with a 30-day restore window, a **data export** (a zip with one folder per project, or JSON and CSV) with an **import** of it back as new projects, and database **backup** and **restore** scripts.
 - Terms of Use and Privacy Policy pages, branded error pages, JSON error logs and a health endpoint.
 
 ## Tech stack
@@ -44,7 +46,7 @@
 | Data | PostgreSQL with [Drizzle ORM](https://orm.drizzle.team) and SQL migrations |
 | Auth | [Better Auth](https://www.better-auth.com) (email and password) |
 | Real-time | PostgreSQL `LISTEN`/`NOTIFY` streamed to browsers over Server-Sent Events |
-| Email | [Nodemailer](https://nodemailer.com) with per-Workspace SMTP settings |
+| Email | [Nodemailer](https://nodemailer.com) with one installation-wide SMTP server |
 | Hosting | A single container (`Dockerfile`), suitable for Coolify or any Docker host |
 
 ## Getting started
@@ -88,16 +90,19 @@ Settings are read from the environment (`.env.local` in development, the host's 
 
 | Variable | Required | Description |
 |---|---|---|
-| `DATABASE_URL` | yes | PostgreSQL connection string. Use a direct connection, not a pooler (real-time updates rely on `LISTEN`). |
+| `DATABASE_URL` | yes | PostgreSQL connection string for the app's restricted login (`ptm_app`). Use a direct connection, not a pooler (real-time updates rely on `LISTEN`). |
+| `DATABASE_ADMIN_URL` | yes | The database owner's connection string, used for migrations and a few Workspace-crossing jobs. Must differ from `DATABASE_URL`. |
+| `APP_DB_PASSWORD` | first run | Password the migration sets on the `ptm_app` login. |
 | `BETTER_AUTH_URL` | yes | The public address of the app, for example `https://tasks.example.com` (must be `https` in production). |
-| `BETTER_AUTH_SECRET` | yes | At least 32 random characters. Never change it after launch; stored SMTP passwords are encrypted with a key derived from it. |
+| `BETTER_AUTH_SECRET` | yes | At least 32 random characters. Never change it after launch; sessions and two-factor secrets depend on it. |
 | `SIGNUP_MODE` | no | `open` (default) lets anyone sign up; `invite` allows only invited email addresses. The first account on an empty installation is always allowed. |
 | `SIGNUP_ALLOWED_DOMAINS` | no | In `open` mode, comma-separated email domains that may sign up without an invitation. |
+| `SMTP_HOST`, `SMTP_FROM` | with open sign-up | The installation's mail server and sender address. While set, new accounts must confirm their email. Optional: `SMTP_PORT`, `SMTP_SECURITY` (`starttls`, `tls`, `none`), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_NAME`. |
 | `LEGAL_OPERATOR_NAME` | no | Who runs this installation, shown on the Terms and Privacy pages. |
 | `LEGAL_CONTACT_EMAIL` | no | Contact address for privacy requests, shown on the same pages. |
 | `PTM_BACKUP_URL`, `BACKUP_KEEP`, `BACKUP_DIR` | no | Options for `pnpm db:backup`. |
 
-Email is not configured through the environment: an Owner or Admin enters the SMTP server under **Workspace settings** and can send a test message from there.
+Email is configured only through the `SMTP_*` variables; there is no email setting inside the app. Without it, invitations are shared as a link and notices stay in the app's inbox.
 
 ## Deployment
 
