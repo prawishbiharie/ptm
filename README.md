@@ -37,6 +37,47 @@
 - Trash with restore, Workspace deletion with a 30-day restore window, a **data export** (a zip with one folder per project, or JSON and CSV) with an **import** of it back as new projects, and database **backup** and **restore** scripts.
 - Terms of Use and Privacy Policy pages, branded error pages, JSON error logs and a health endpoint.
 
+## How work is organised
+
+```
+Workspace
+  └─ Project            (key such as WEB, so tasks read WEB-12)
+       ├─ Section       optional named group inside a project
+       ├─ Phase         optional stage with dates and progress
+       └─ Task
+            └─ Subtask  one level only
+```
+
+- **Workspace:** the top-level unit: its own people, projects, labels and settings. Solo use is a Workspace of one. Roles: Owner, Admin and Member.
+- **Project:** a body of work with its own tasks, statuses, sections and phases. Projects can be private, archived, duplicated or made from a template.
+- **Task:** the unit of work. It has a title, rich-text description, status, priority, assignees, due date, labels, an optional repeat schedule and comments. A task belongs to exactly one project.
+- **Subtask:** a checklist-style step under a task. Subtasks go one level deep and carry the same fields as tasks.
+
+Labels cut across everything: a label is shared by the whole Workspace and can be put on tasks in any project.
+
+### Status, Section or Phase?
+
+Each answers a different question about a task, and one task can have all three.
+
+| | Answers | Changes | Example values |
+|---|---|---|---|
+| **Status** | Where is this task in its life? | Constantly, as work moves | To do, In progress, In review, Done |
+| **Section** | What part or topic of the project is it? | Rarely | Design, Backend, Marketing, Admin |
+| **Phase** | When or in which stage is it planned? | Occasionally, when the plan shifts | Q3 2026, Beta, Launch week |
+
+- **Status** tracks progress. Every task has one, the Board columns are statuses, and Done and Canceled mean finished.
+- **Section** organises by area. It is optional, has no order of work and no dates. Use it when a project has distinct parts, such as a renovation split into Kitchen, Bathroom and Garden.
+- **Phase** plans over time. It is optional, can have start and end dates, and shows progress as its tasks finish. Use it for stages such as Discovery, Build, Launch, or Q1, Q2, Q3.
+
+For example, "Write launch post" could be *In progress* (status), under *Marketing* (section), in the *Launch week* phase.
+
+Rules of thumb:
+- A small or solo project needs only statuses; skip sections and phases.
+- Many tasks in distinct areas: add sections.
+- A timeline or milestones: add phases. Do not use a section for "Q3": it gives no dates or progress.
+
+Where to find them: **Group by** and **Filter** in the project header work on all three. A task's panel has a pill for each, and quick-add understands `/section` and `^phase`. Statuses are managed in project settings, sections from their headings in the List (grouped by Section), and phases on the project's Phases page.
+
 ## Tech stack
 
 | Layer | Choice |
