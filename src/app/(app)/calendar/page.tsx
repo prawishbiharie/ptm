@@ -6,6 +6,7 @@ import { TaskPanelSlot } from "@/features/tasks/task-panel-slot";
 import { calendarHref, calendarViews, parseDay, visibleDays, type CalendarView } from "@/lib/calendar";
 import { requireUser } from "@/server/auth/session";
 import { listCalendarTasks } from "@/server/tasks/calendar";
+import { isSoloWorkspace } from "@/server/tasks/my-tasks";
 import { getToday } from "@/server/time/today";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 
@@ -24,7 +25,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   const view: CalendarView = calendarViews.find((v) => v === viewParam) ?? "month";
   const anchor = parseDay(dateParam) ?? serverToday;
-  const all = who === "all";
+  // Alone in the Workspace, "Mine" and "Everyone" are the same, so the choice is not offered.
+  const solo = await isSoloWorkspace(workspace);
+  const all = who === "all" && !solo;
   const days = visibleDays(view, anchor);
   const { tasks, truncated } = await listCalendarTasks(workspace, days[0], days[days.length - 1], !all);
 
@@ -46,7 +49,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <CalendarDays size={20} strokeWidth={1.75} className="text-fg-2" aria-hidden="true" />
           <h1 className="text-xl font-medium text-fg">Calendar</h1>
         </header>
-        <Calendar tasks={tasks} view={view} anchor={anchor} all={all} truncated={truncated} serverToday={serverToday} selectedTaskUuid={taskUuid} />
+        <Calendar tasks={tasks} view={view} anchor={anchor} all={all} solo={solo} truncated={truncated} serverToday={serverToday} selectedTaskUuid={taskUuid} />
       </div>
       <TaskPanelSlot>{panel}</TaskPanelSlot>
     </div>

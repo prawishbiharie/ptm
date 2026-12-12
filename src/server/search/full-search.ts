@@ -24,7 +24,9 @@ export type FullSearchTask = {
 
 export type FullSearchResults = { query: ParsedQuery; tasks: FullSearchTask[]; truncated: boolean; unknown: string[] };
 
-const LIMIT = 40;
+/** Results per page; "Show more" asks for a multiple of it, up to MAX_LIMIT. */
+export const SEARCH_PAGE = 40;
+export const MAX_SEARCH_LIMIT = 400;
 const START = "‹";
 const STOP = "›";
 const TITLE_HEADLINE = `StartSel=${START}, StopSel=${STOP}, HighlightAll=true`;
@@ -44,7 +46,8 @@ const PRIORITIES: Record<string, "urgent" | "high" | "medium" | "low" | "none"> 
  * ones as word starts), narrowed by filters (see src/lib/search-query.ts). Uses the full-text indexes. Words only:
  * newest first when there are no words. Returns what each hit matched, with the matched words marked.
  */
-export async function fullSearch(ws: WorkspaceContext, input: string, today: string): Promise<FullSearchResults> {
+export async function fullSearch(ws: WorkspaceContext, input: string, today: string, limit = SEARCH_PAGE): Promise<FullSearchResults> {
+  const LIMIT = Math.min(Math.max(limit, SEARCH_PAGE), MAX_SEARCH_LIMIT);
   const query = parseSearchQuery(input);
   const tsq = toTsQuery(query.words);
   const unknown: string[] = [];

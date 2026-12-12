@@ -1,6 +1,6 @@
 import "server-only";
 import { after } from "next/server";
-import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
 import { runInScope } from "@/server/db/scope";
@@ -88,6 +88,8 @@ export async function sendPendingNotificationEmails(workspaceId: number, base: s
         isNull(notifications.readAt),
         isNull(recipientMember.removedAt),
         eq(recipient.emailNotifications, true),
+        // The per-kind switch for this kind of notice.
+        sql`case ${notifications.type} when 'assignment' then ${recipient.emailAssignments} when 'reminder' then ${recipient.emailReminders} else ${recipient.emailMentions} end`,
         isNull(tasks.deletedAt),
         isNull(comments.deletedAt),
         isNull(projects.deletedAt),

@@ -43,6 +43,7 @@ export function Calendar({
   view,
   anchor,
   all,
+  solo = false,
   truncated,
   serverToday,
   selectedTaskUuid,
@@ -51,6 +52,8 @@ export function Calendar({
   view: CalendarView;
   /** A day inside the month or week shown. */
   anchor: string;
+  /** The Workspace has one member: no Mine/Everyone choice. */
+  solo?: boolean;
   /** Everyone's tasks instead of only the member's own. */
   all: boolean;
   /** The page holds more tasks than the Calendar loads. */
@@ -148,6 +151,7 @@ export function Calendar({
           {truncated ? " or more" : ""}
         </span>
         <div className="ml-auto flex items-center gap-2">
+          {!solo && (
           <nav aria-label="Whose tasks" className="flex rounded-control bg-neutral-tint p-0.5">
             <Link href={link({ all: false })} aria-current={!all ? "true" : undefined} title="Tasks assigned to you" className={segmentClass(!all)}>
               Mine
@@ -156,6 +160,7 @@ export function Calendar({
               Everyone
             </Link>
           </nav>
+          )}
           <nav aria-label="Calendar view" className="flex rounded-control bg-neutral-tint p-0.5">
             <Link href={link({ view: "month" })} aria-current={view === "month" ? "true" : undefined} className={segmentClass(view === "month")}>
               Month
@@ -175,8 +180,8 @@ export function Calendar({
       {shown.length === 0 && (
         <p className="m-0 flex-none px-8 pb-2 text-[13px] text-fg-3 @max-[600px]:px-5">
           Nothing is due {period}
-          {all ? "." : " for you. "}
-          {!all && (
+          {all || solo ? "." : " for you. "}
+          {!all && !solo && (
             <Link href={link({ all: true })} className="text-accent-text hover:underline">
               Show everyone&apos;s tasks
             </Link>

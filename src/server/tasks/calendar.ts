@@ -55,7 +55,7 @@ export async function listCalendarTasks(ws: WorkspaceContext, from: string, to: 
         ne(statuses.category, "canceled"),
         gte(tasks.dueAt, new Date(`${from}T00:00:00Z`)),
         lt(tasks.dueAt, new Date(`${addDays(to, 1)}T00:00:00Z`)),
-        mine ? assignedToMe(ws) : undefined,
+        mine ? await assignedToMe(ws) : undefined,
       ),
     )
     .orderBy(asc(tasks.dueAt), asc(tasks.position), asc(tasks.id))

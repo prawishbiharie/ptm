@@ -13,6 +13,13 @@ export const users = pgTable(
     avatarUrl: text(),
     /** Whether the person is emailed about @mentions and assignments (needs email set up in the Workspace). */
     emailNotifications: boolean().notNull().default(true),
+    /** Per kind, on top of `emailNotifications` (the master switch): emails for @mentions, assignments and own reminders. */
+    emailMentions: boolean().notNull().default(true),
+    emailAssignments: boolean().notNull().default(true),
+    emailReminders: boolean().notNull().default(true),
+    /** Whether an @mention or an assignment puts a notice in the person's inbox at all (reminders always do). */
+    inAppMentions: boolean().notNull().default(true),
+    inAppAssignments: boolean().notNull().default(true),
     /** When the person closed the welcome checklist (null: not yet). Accounts that existed before it was built start out closed. */
     /** Whether sign-in asks for a code from an authenticator app (two-factor authentication; the secret lives in `two_factors`). Kept in step by Better Auth. */
     twoFactorEnabled: boolean().notNull().default(false),
