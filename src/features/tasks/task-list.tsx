@@ -287,7 +287,12 @@ export function TaskList({
     onDragCancel: ({ active }) => `Cancelled. ${shown.find((t) => t.uuid === taskOfDrag(active.id))?.title ?? "Task"} was not moved.`,
   };
 
-  const visible = sortTasks(visibleTasks(shown, prefs, today, categoryOf), prefs.sort);
+  const sorted = sortTasks(visibleTasks(shown, prefs, today, categoryOf), prefs.sort);
+  // Outside Group by Status, finished tasks sink below open ones inside every group (the order within each part is kept).
+  const visible =
+    prefs.group === "status"
+      ? sorted
+      : [...sorted.filter((t) => !isClosed(categoryOf.get(t.statusUuid))), ...sorted.filter((t) => isClosed(categoryOf.get(t.statusUuid)))];
   const groups = buildGroups();
 
   function buildGroups(): Group[] {

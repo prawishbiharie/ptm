@@ -105,7 +105,7 @@ export function ProjectDangerZone({
         <DialogContent className="max-w-sm p-5">
           <DialogTitle>Delete “{name}”?</DialogTitle>
           <DialogDescription className="mt-1.5">
-            The project and all its tasks disappear for everyone. There is no way to undo this from the app. To confirm, type the project key{" "}
+            The project and all its tasks disappear for everyone. They stay in the Trash for 30 days, where an Owner or Admin can restore them; after that they are erased for good. To confirm, type the project key{" "}
             <span className="font-mono text-fg">{projectKey}</span>.
           </DialogDescription>
           <form
