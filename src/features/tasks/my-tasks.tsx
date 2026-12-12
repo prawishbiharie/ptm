@@ -140,12 +140,12 @@ export function MyTasks({ tasks, serverToday, selectedTaskUuid, startPlanning = 
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" onClick={() => setPlanning(true)}>
             <CalendarCheck size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span className="@max-[600px]:sr-only">Plan my day</span>
+            <span className="@max-[760px]:sr-only">Plan my day</span>
           </Button>
           <Menu>
             <MenuTrigger render={<Button variant="ghost" />} aria-label="Display options">
               <SlidersHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span className="@max-[600px]:sr-only">Display</span>
+              <span className="@max-[760px]:sr-only">Display</span>
             </MenuTrigger>
             <MenuContent align="end">
               <MenuCheckboxItem checked={showCompleted} onCheckedChange={setShowCompleted}>

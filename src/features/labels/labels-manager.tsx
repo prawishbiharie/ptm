@@ -43,7 +43,7 @@ function ColorChoice({ value, onChange, name }: { value: Tone; onChange: (color:
   );
 }
 
-function AddLabel({ nextColor, canEdit }: { nextColor: Tone; canEdit: boolean }) {
+function AddLabel({ nextColor, canEdit, existingNames }: { nextColor: Tone; canEdit: boolean; existingNames: string[] }) {
   const [name, setName] = useState("");
   const [color, setColor] = useState<Tone | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +51,12 @@ function AddLabel({ nextColor, canEdit }: { nextColor: Tone; canEdit: boolean })
   if (!canEdit) return null;
 
   function submit() {
+    // Names are unique ignoring case, and adding one that exists would only hand that label back. Say so instead of clearing the box.
+    const taken = existingNames.find((existing) => existing.toLowerCase() === name.trim().toLowerCase());
+    if (taken) {
+      setError(`A label named “${taken}” already exists.`);
+      return;
+    }
     startTransition(async () => {
       const result = await safe(addLabelAction)(name, color);
       if (result.ok) {
@@ -79,7 +85,10 @@ function AddLabel({ nextColor, canEdit }: { nextColor: Tone; canEdit: boolean })
           id="new-label"
           value={name}
           maxLength={MAX_LABEL_NAME_LENGTH}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            setError(null);
+          }}
           placeholder="Bug, Design, Customer…"
           className={inputClass}
         />
@@ -209,7 +218,7 @@ function LabelRow({ label, canEdit }: { label: LabelWithUsage; canEdit: boolean 
 export function LabelsManager({ labels, canEdit }: { labels: LabelWithUsage[]; canEdit: boolean }) {
   return (
     <div className="max-w-2xl">
-      <AddLabel nextColor={labelColors[labels.length % labelColors.length]} canEdit={canEdit} />
+      <AddLabel nextColor={labelColors[labels.length % labelColors.length]} canEdit={canEdit} existingNames={labels.map((l) => l.name)} />
       {labels.length === 0 ? (
         <EmptyState icon={<Tag size={20} strokeWidth={1.75} aria-hidden="true" />} title="No labels yet" description="Labels group tasks across every project. Add one above, or type @name when you add a task." />
       ) : (

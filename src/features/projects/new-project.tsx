@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { TextAreaField, TextField } from "@/components/ui/input";
 import { localToday } from "@/lib/dates";
+import { useCloseWhenArrived } from "@/lib/use-close-when-arrived";
 import { normalizeProjectKey, suggestProjectKey } from "@/lib/project-key";
 import { MAX_PROJECT_DESCRIPTION_LENGTH } from "@/lib/project-settings";
 import { createProjectAction } from "./actions";
@@ -69,18 +70,18 @@ function NewProjectForm({
   const [templateUuid, setTemplateUuid] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const arrival = useCloseWhenArrived(onDone);
 
   const key = typedKey ?? suggestProjectKey(name, takenKeys);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || arrival.arriving) return;
     startTransition(async () => {
       const result = await safe(createProjectAction)({ workspaceUuid, name, key, description, templateUuid: templateUuid || null, startDate: localToday() });
       if (!result.ok) return setError(result.error);
-      // The shell (and this dialog) stays mounted across pages, so it has to close itself.
-      onDone();
-      router.push(`/projects/${result.uuid}`);
+      // The shell (and this dialog) stays mounted across pages, so it has to close itself, once the new page is showing.
+      arrival.go(`/projects/${result.uuid}`, router.push);
     });
   }
 
@@ -162,8 +163,8 @@ function NewProjectForm({
       </div>
       <div className="mt-2 flex justify-end gap-2 border-t border-line px-6 py-4">
         <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
-        <Button type="submit" variant="primary" disabled={pending || !name.trim() || key.length < 2}>
-          Create project
+        <Button type="submit" variant="primary" disabled={pending || arrival.arriving || !name.trim() || key.length < 2}>
+          {pending || arrival.arriving ? "Creating…" : "Create project"}
         </Button>
       </div>
     </form>

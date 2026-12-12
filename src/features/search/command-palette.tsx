@@ -245,7 +245,9 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       if (entries.length === 0) return;
       const step = event.key === "ArrowDown" ? 1 : -1;
       setArmed(true);
-      setActiveIndex((active + step + entries.length) % entries.length);
+      // While nothing is highlighted yet (nothing found), the first press chooses the first row (the last going up), not the next one.
+      if (nothingFound && !armed) setActiveIndex(step === 1 ? 0 : entries.length - 1);
+      else setActiveIndex((active + step + entries.length) % entries.length);
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (nothingFound && !armed) return;
