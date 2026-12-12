@@ -17,12 +17,14 @@ export function daysBetween(from: string, to: string) {
 /**
  * Label and tone for a due date, relative to `today` ("YYYY-MM-DD").
  * `today` is passed in so this stays pure; callers compute it at the display edge.
- * Overdue dates show the calendar date ("Dec 3") because a weekday would be ambiguous.
+ * Overdue dates show the calendar date ("Dec 3") because a weekday would be ambiguous. A date in another year than
+ * `today` carries its year ("Jan 5, 2027"), so a next-year date never reads as a past one.
  */
 export function formatDue(date: string, today: string): { label: string; tone: DueTone } {
   const diff = daysBetween(today, date);
   const day = parseDay(date);
-  const short = `${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}`;
+  const otherYear = day.getUTCFullYear() !== parseDay(today).getUTCFullYear();
+  const short = `${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}${otherYear ? `, ${day.getUTCFullYear()}` : ""}`;
 
   if (diff === 0) return { label: "Today", tone: "today" };
   if (diff === 1) return { label: "Tomorrow", tone: "neutral" };
@@ -30,6 +32,11 @@ export function formatDue(date: string, today: string): { label: string; tone: D
   if (diff < 0) return { label: short, tone: "overdue" };
   if (diff < 7) return { label: WEEKDAYS[day.getUTCDay()], tone: "neutral" };
   return { label: short, tone: "neutral" };
+}
+
+/** A calendar date in full, for a tooltip or screen reader: "Thursday, December 17, 2026". */
+export function formatFullDate(date: string) {
+  return new Intl.DateTimeFormat("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(parseDay(date));
 }
 
 /** Adds days to a calendar date ("YYYY-MM-DD"), ignoring time zones and DST. */

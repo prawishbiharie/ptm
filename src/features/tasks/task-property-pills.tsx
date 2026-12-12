@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { cn } from "@/lib/cn";
-import { addDays, formatDayHeading, formatDue, formatShortDate, weekdayOf } from "@/lib/dates";
+import { addDays, formatDayHeading, formatDue, formatFullDate, formatShortDate, weekdayOf } from "@/lib/dates";
 import { parseDateText } from "@/lib/quick-add";
 import { describeRecurrence, ordinal, type Recurrence } from "@/lib/recurrence";
 import { MAX_LABEL_NAME_LENGTH, cleanLabelName, type LabelSummary } from "@/lib/labels";
@@ -187,7 +187,7 @@ export function DuePicker({ value, today, onChange }: { value: string | null; to
         if (next) setTyped("");
       }}
     >
-      <PopoverTrigger className={cn(pillClass, due && toneText[due.tone])} aria-label={`Due date: ${due?.label ?? "none"}`}>
+      <PopoverTrigger className={cn(pillClass, due && toneText[due.tone])} aria-label={`Due date: ${value ? formatFullDate(value) : "none"}`} title={value ? formatFullDate(value) : undefined}>
         <Calendar size={14} strokeWidth={1.75} aria-hidden="true" />
         {due?.label ?? "Due date"}
       </PopoverTrigger>
