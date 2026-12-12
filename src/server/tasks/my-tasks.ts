@@ -1,8 +1,9 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, count, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
-import { myDay, projects, statuses, taskAssignees, tasks } from "@/server/db/schema";
+import { myDay, projects, statuses, taskAssignees, tasks, workspaceMembers } from "@/server/db/schema";
 import { addDays } from "@/lib/dates";
 import type { Priority } from "@/lib/task-fields";
 import { visibleProjects } from "@/server/projects/queries";
@@ -72,7 +73,7 @@ export async function listMyTasks(ws: WorkspaceContext): Promise<MyTask[]> {
       and(
         eq(tasks.workspaceId, ws.id),
         // Assigned to the member, or put on their My Day by hand.
-        or(assignedToMe(ws), isNotNull(myDay.id)),
+        or(await assignedToMe(ws), isNotNull(myDay.id)),
         isNull(tasks.deletedAt),
         isNull(tasks.archivedAt),
         ne(statuses.category, "canceled"),
@@ -122,7 +123,7 @@ export async function listMyTaskDueCounts(ws: WorkspaceContext, today: string): 
     .where(
       and(
         eq(tasks.workspaceId, ws.id),
-        assignedToMe(ws),
+        await assignedToMe(ws),
         isNull(tasks.deletedAt),
         isNull(tasks.archivedAt),
         inArray(statuses.category, ["not_started", "active"]),
@@ -133,9 +134,23 @@ export async function listMyTaskDueCounts(ws: WorkspaceContext, today: string): 
     .groupBy(day);
 }
 
-/** The task has the signed-in member among its assignees. */
-export function assignedToMe(ws: WorkspaceContext) {
-  return sql`exists (select 1 from ${taskAssignees} where ${taskAssignees.taskId} = ${tasks.id} and ${taskAssignees.workspaceId} = ${ws.id} and ${taskAssignees.memberId} = ${ws.memberId})`;
+/** The Workspace has exactly one active member: solo use. */
+export const isSoloWorkspace = cache(async (ws: WorkspaceContext): Promise<boolean> => {
+  const [row] = await db
+    .select({ n: count() })
+    .from(workspaceMembers)
+    .where(and(eq(workspaceMembers.workspaceId, ws.id), isNull(workspaceMembers.removedAt)));
+  return (row?.n ?? 0) <= 1;
+});
+
+/**
+ * The task has the signed-in member among its assignees. In a Workspace of one, a task nobody is assigned to is
+ * yours too: there is no one else it could be for, and My Tasks and the Calendar would otherwise stay empty.
+ */
+export async function assignedToMe(ws: WorkspaceContext) {
+  const mine = sql`exists (select 1 from ${taskAssignees} where ${taskAssignees.taskId} = ${tasks.id} and ${taskAssignees.workspaceId} = ${ws.id} and ${taskAssignees.memberId} = ${ws.memberId})`;
+  if (!(await isSoloWorkspace(ws))) return mine;
+  return sql`(${mine} or not exists (select 1 from ${taskAssignees} where ${taskAssignees.taskId} = ${tasks.id} and ${taskAssignees.workspaceId} = ${ws.id}))`;
 }
 
 /** The public id of the project a task (or subtask) lives in, when the member can open that project; else null. */

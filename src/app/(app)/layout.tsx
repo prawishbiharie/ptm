@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppShell } from "@/features/shell/app-shell";
 import { PageSkeleton } from "@/features/shell/page-skeleton";
+import { ShellSkeleton } from "@/features/shell/shell-skeleton";
 import { requireUser } from "@/server/auth/session";
 import { getActiveWorkspace } from "@/server/workspaces/context";
 
@@ -12,7 +13,7 @@ export const instant = false;
  * The signed-in app: the sidebar, search, quick-add and the rest of the shell live here, once, so
  * moving between pages only swaps the page area (the old page stays until the new one is ready; see the boundary below)
  * and the sidebar stays put. The shell is dynamic (who you are, which Workspace), hence the
- * boundary; its fallback is a plain page-colored screen so the first load never flashes.
+ * boundary; its fallback is a skeleton of the sidebar and page, in the page colors, so the first load is never blank.
  */
 async function Shell({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -29,7 +30,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="h-dvh w-screen bg-s1" />}>
+    <Suspense fallback={<ShellSkeleton />}>
       <Shell>{children}</Shell>
     </Suspense>
   );

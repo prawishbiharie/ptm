@@ -94,7 +94,8 @@ export function QuickAddProvider({
   const pathname = usePathname();
   const defaultProjectUuid = /^\/projects\/([0-9a-f-]{36})$/i.exec(pathname)?.[1] ?? null;
   // A task added from My Tasks is meant for yourself; unassigned, it would not show up there.
-  const assignToMe = pathname === "/my-tasks";
+  // Alone in the Workspace, every task is yours, wherever you add it.
+  const assignToMe = pathname === "/my-tasks" || people.length === 1;
   const [isOpen, setIsOpen] = useState(false);
   const [today, setToday] = useState("");
   const [target, setTarget] = useState<QuickAddTarget | null>(null);
