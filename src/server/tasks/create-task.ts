@@ -23,6 +23,8 @@ export type NewTask = {
   statusId?: number;
   /** Internal id of one of the project's sections; the caller has checked it. Top-level tasks only. */
   sectionId?: number | null;
+  /** Internal id of one of the project's phases; the caller has checked it. Top-level tasks only. */
+  phaseId?: number | null;
   /** Internal id of the parent task, making this a subtask. The caller has checked it is a live top-level task of the project. */
   parentTaskId?: number;
 };
@@ -72,6 +74,7 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
         number: project.number,
         parentTaskId: input.parentTaskId ?? null,
         sectionId: input.parentTaskId ? null : (input.sectionId ?? null),
+        phaseId: input.parentTaskId ? null : (input.phaseId ?? null),
         statusId: status.id,
         completedAt: status.category === "done" ? new Date() : null,
         title: input.title,

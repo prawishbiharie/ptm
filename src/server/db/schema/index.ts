@@ -4,6 +4,7 @@ export * from "./users";
 export * from "./auth";
 export * from "./workspaces";
 export * from "./projects";
+export * from "./phases";
 export * from "./sections";
 export * from "./statuses";
 export * from "./tasks";

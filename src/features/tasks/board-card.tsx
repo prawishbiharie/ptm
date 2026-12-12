@@ -4,6 +4,7 @@ import { RepeatMark } from "./repeat-mark";
 import { DueChip } from "@/components/ui/due-chip";
 import { LabelChips } from "@/components/ui/label-chip";
 import { PriorityFlag } from "@/components/ui/priority-flag";
+import { PhaseTag } from "@/features/phases/phase-meta";
 import { cn } from "@/lib/cn";
 import type { StatusCategory } from "@/lib/task-fields";
 import type { TaskRow } from "@/server/tasks/queries";
@@ -15,12 +16,15 @@ import type { TaskRow } from "@/server/tasks/queries";
  */
 export function BoardCard({
   task,
+  phaseName,
   category,
   today,
   selected = false,
   className,
 }: {
   task: TaskRow;
+  /** The task's phase, shown under its labels. */
+  phaseName?: string;
   category: StatusCategory;
   today: string;
   selected?: boolean;
@@ -39,6 +43,7 @@ export function BoardCard({
         {task.title}
       </p>
       <LabelChips labels={task.labels} max={3} className="mt-2 flex-wrap" />
+      {phaseName && <PhaseTag name={phaseName} className="mt-2 flex" />}
       {/* Wraps instead of overflowing: on a crowded card the due date and people drop to their own line, right-aligned. */}
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2">
         <span className="flex-none whitespace-nowrap font-mono text-xs text-fg-3">{task.key}</span>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { sections, statuses, tasks } from "@/server/db/schema";
+import { phases, sections, statuses, tasks } from "@/server/db/schema";
 import { requireUser } from "@/server/auth/session";
 import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
 import { findProjectForUser, listProjectOptions } from "@/server/projects/queries";
@@ -31,6 +31,7 @@ const newTaskSchema = z.object({
   statusUuid: z.uuid().nullable().default(null),
   labelUuids: z.array(z.uuid()).max(20).default([]),
   sectionUuid: z.uuid().nullable().default(null),
+  phaseUuid: z.uuid().nullable().default(null),
 });
 
 export type CreateTaskResult = { ok: true; key: string; uuid: string } | { ok: false; error: string };
@@ -39,7 +40,7 @@ export type CreateTaskResult = { ok: true; key: string; uuid: string } | { ok: f
 export async function createTaskAction(input: z.input<typeof newTaskSchema>): Promise<CreateTaskResult> {
   const parsed = newTaskSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Enter a task title." };
-  const { projectUuid, title, priority, dueDate, recurrence, assigneeUuids, statusUuid, labelUuids, sectionUuid } = parsed.data;
+  const { projectUuid, title, priority, dueDate, recurrence, assigneeUuids, statusUuid, labelUuids, sectionUuid, phaseUuid } = parsed.data;
 
   const user = await requireUser();
   const found = await findProjectForUser(user, projectUuid);
@@ -69,7 +70,17 @@ export async function createTaskAction(input: z.input<typeof newTaskSchema>): Pr
     sectionId = section.id;
   }
 
-  const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, recurrence: dueDate ? recurrence : null, assigneeMemberIds, statusId, sectionId });
+  let phaseId: number | undefined;
+  if (phaseUuid) {
+    const [phase] = await db
+      .select({ id: phases.id })
+      .from(phases)
+      .where(and(eq(phases.uuid, phaseUuid), eq(phases.projectId, found.project.id), eq(phases.workspaceId, found.workspace.id)));
+    if (!phase) return { ok: false, error: "That phase is not in this project." };
+    phaseId = phase.id;
+  }
+
+  const task = await createTask(found.workspace, { projectId: found.project.id, title, priority, dueDate, recurrence: dueDate ? recurrence : null, assigneeMemberIds, statusId, sectionId, phaseId });
   // A label that was removed a moment ago is simply not attached; the task is made either way.
   if (labelUuids.length > 0 && found.workspace.role !== "guest") await setTaskLabels(found.workspace, found.project.id, task.uuid, labelUuids);
   revalidatePath("/", "layout");

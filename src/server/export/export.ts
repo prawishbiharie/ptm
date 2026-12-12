@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/server/db";
-import { comments, labels, projects, sections, statuses, taskAssignees, taskLabels, tasks, users, workspaceMembers, workspaces } from "@/server/db/schema";
+import { comments, labels, phases, projects, sections, statuses, taskAssignees, taskLabels, tasks, users, workspaceMembers, workspaces } from "@/server/db/schema";
 import { canEditWorkspace } from "@/lib/roles";
 import { plainText, type RichText } from "@/lib/rich-text";
 import { recordWorkspaceActivity } from "@/server/activity/log";
@@ -16,7 +16,7 @@ const iso = (date: Date | null) => (date ? date.toISOString() : null);
 
 /**
  * Everything in the Workspace that is still live, as one plain object: people, labels, and for every
- * project (archived ones included) its statuses, sections, tasks, subtasks and comments. Things in the
+ * project (archived ones included) its statuses, sections, phases, tasks, subtasks and comments. Things in the
  * Trash are left out. Ids are the public ids; names and keys are written out beside them so the file
  * reads on its own. Passwords, sessions, email settings and the history log are never included.
  */
@@ -27,7 +27,7 @@ async function collect(ws: WorkspaceContext) {
     .where(and(eq(workspaces.id, ws.id), isNull(workspaces.deletedAt)));
   if (!workspace) throw new Error("That Workspace is not available.");
 
-  const [memberRows, labelRows, projectRows, statusRows, sectionRows, taskRows, taskLabelRows, commentRows, assigneeRows] = await Promise.all([
+  const [memberRows, labelRows, projectRows, statusRows, sectionRows, phaseRows, taskRows, taskLabelRows, commentRows, assigneeRows] = await Promise.all([
     db
       .select({
         id: workspaceMembers.id,
@@ -46,6 +46,7 @@ async function collect(ws: WorkspaceContext) {
     db.select().from(projects).where(and(eq(projects.workspaceId, ws.id), isNull(projects.deletedAt))).orderBy(asc(projects.id)),
     db.select().from(statuses).where(eq(statuses.workspaceId, ws.id)).orderBy(asc(statuses.position), asc(statuses.id)),
     db.select().from(sections).where(eq(sections.workspaceId, ws.id)).orderBy(asc(sections.position), asc(sections.id)),
+    db.select().from(phases).where(eq(phases.workspaceId, ws.id)).orderBy(asc(phases.position), asc(phases.id)),
     db.select().from(tasks).where(and(eq(tasks.workspaceId, ws.id), isNull(tasks.deletedAt))).orderBy(asc(tasks.number)),
     db.select().from(taskLabels).where(eq(taskLabels.workspaceId, ws.id)),
     db.select().from(comments).where(and(eq(comments.workspaceId, ws.id), isNull(comments.deletedAt))).orderBy(asc(comments.createdAt), asc(comments.id)),
@@ -57,6 +58,7 @@ async function collect(ws: WorkspaceContext) {
   const labelById = new Map(labelRows.map((l) => [l.id, l]));
   const statusById = new Map(statusRows.map((s) => [s.id, s]));
   const sectionById = new Map(sectionRows.map((s) => [s.id, s]));
+  const phaseById = new Map(phaseRows.map((s) => [s.id, s]));
   const projectById = new Map(projectRows.map((p) => [p.id, p]));
   const taskById = new Map(taskRows.map((t) => [t.id, t]));
 
@@ -88,6 +90,7 @@ async function collect(ws: WorkspaceContext) {
         description: t.description as RichText | null,
         status: statusById.get(t.statusId)?.name ?? null,
         section: t.sectionId === null ? null : (sectionById.get(t.sectionId)?.name ?? null),
+        phase: t.phaseId === null ? null : (phaseById.get(t.phaseId)?.name ?? null),
         priority: t.priority,
         assignees: assigneesByTask.get(t.id) ?? [],
         dueAt: iso(t.dueAt),
@@ -133,6 +136,9 @@ async function collect(ws: WorkspaceContext) {
         .filter((s) => s.projectId === p.id)
         .map((s) => ({ id: s.uuid, name: s.name, category: s.category, isDefault: s.isDefault })),
       sections: sectionRows.filter((s) => s.projectId === p.id).map((s) => ({ id: s.uuid, name: s.name })),
+      phases: phaseRows
+        .filter((s) => s.projectId === p.id)
+        .map((s) => ({ id: s.uuid, name: s.name, startDate: s.startDate, targetDate: s.targetDate, completedAt: iso(s.completedAt) })),
       tasks: exportedTasks.filter((t) => t.projectId === p.uuid),
     })),
   };
@@ -153,7 +159,7 @@ function cell(value: string | number | null): string {
 /** The tasks as a spreadsheet: one row per task or subtask, descriptions as plain text. */
 function toCsv(data: WorkspaceData): string {
   const people = new Map(data.members.map((m) => [m.id, m.name]));
-  const header = ["Key", "Project", "Parent", "Title", "Status", "Section", "Priority", "Assignees", "Due", "Completed", "Labels", "Created", "Created by", "Comments", "Description"];
+  const header = ["Key", "Project", "Parent", "Title", "Status", "Section", "Phase", "Priority", "Assignees", "Due", "Completed", "Labels", "Created", "Created by", "Comments", "Description"];
   const lines = [header.map(cell).join(",")];
   for (const project of data.projects) {
     for (const t of project.tasks) {
@@ -165,6 +171,7 @@ function toCsv(data: WorkspaceData): string {
           t.title,
           t.status,
           t.section,
+          t.phase,
           t.priority === "none" ? "" : t.priority,
           t.assignees.map((id) => people.get(id) ?? "").filter(Boolean).join("; "),
           t.dueAt ? (t.dueHasTime ? t.dueAt : t.dueAt.slice(0, 10)) : "",

@@ -11,6 +11,7 @@ export type ActivityAction =
   | "task.due_changed"
   | "task.priority_changed"
   | "task.section_changed"
+  | "task.phase_changed"
   | "task.label_added"
   | "task.label_removed"
   | "task.description_changed"
@@ -58,6 +59,10 @@ export function describeActivity(action: string, changes: ActivityChanges | null
       if (!c.from && c.to) return `moved this to the section ${quote(c.to)}`;
       if (c.from && !c.to) return `removed this from the section ${quote(c.from)}`;
       return `moved this from the section ${quote(c.from ?? undefined)} to ${quote(c.to ?? undefined)}`;
+    case "task.phase_changed":
+      if (!c.from && c.to) return `moved this to the phase ${quote(c.to)}`;
+      if (c.from && !c.to) return `removed this from the phase ${quote(c.from)}`;
+      return `moved this from the phase ${quote(c.from ?? undefined)} to ${quote(c.to ?? undefined)}`;
     case "task.label_added":
       return `added the label ${quote(c.to ?? undefined)}`;
     case "task.label_removed":

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import type { LabelSummary } from "@/lib/labels";
+import type { PhaseSummary } from "@/lib/phases";
 import type { SectionSummary } from "@/lib/sections";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority } from "@/lib/task-fields";
@@ -16,6 +17,7 @@ import type { ActivityRow } from "@/server/activity/log";
 import type { CommentRow } from "@/server/comments/queries";
 import type { StatusSummary, TaskDescription, TaskRow } from "@/server/tasks/queries";
 import { createLabelAction, setTaskLabelsAction } from "@/features/labels/actions";
+import { setTaskPhaseAction } from "@/features/phases/actions";
 import { setTaskSectionAction } from "@/features/sections/actions";
 import { restoreTaskAction } from "@/features/trash/actions";
 import { useToast } from "@/features/shell/toast";
@@ -27,7 +29,7 @@ import { addToMyDayAction, removeFromMyDayAction } from "./my-day-actions";
 import { clearReminderAction, setReminderAction } from "./reminder-actions";
 import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { SubtasksSection } from "./subtasks-section";
-import { AssigneePicker, DuePicker, LabelPicker, MyDayPill, PriorityPicker, ReminderPicker, RepeatPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
+import { AssigneePicker, DuePicker, LabelPicker, MyDayPill, PhasePicker, PriorityPicker, ReminderPicker, RepeatPicker, SectionPicker, StatusPicker, type Person } from "./task-property-pills";
 import { useKeyboardLift } from "./use-keyboard-lift";
 import { useToday } from "./use-today";
 import { isCallFailure, safe } from "@/lib/safe-action";
@@ -42,7 +44,7 @@ function EditorPlaceholder() {
   return <div aria-hidden="true" className="h-20 rounded-control bg-hover motion-safe:animate-pulse" />;
 }
 
-type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignees" | "labels" | "sectionUuid" | "recurrence">>;
+type Patch = Partial<Pick<TaskRow, "title" | "priority" | "dueDate" | "statusUuid" | "assignees" | "labels" | "sectionUuid" | "phaseUuid" | "recurrence">>;
 
 const iconButtonClass =
   "inline-flex size-8 flex-none items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-hover hover:text-fg";
@@ -66,6 +68,7 @@ export function TaskPanel({
   people,
   labels,
   sections,
+  phases,
   serverToday,
   myDayDate,
   reminder,
@@ -92,6 +95,8 @@ export function TaskPanel({
   labels: LabelSummary[];
   /** The project's sections, for the section picker (hidden when there are none). */
   sections: SectionSummary[];
+  /** The project's phases, for the phase picker (hidden when there are none). */
+  phases: PhaseSummary[];
   serverToday: string;
   /** The day this task is planned for on the member's private My Day list, or null. */
   myDayDate: string | null;
@@ -167,6 +172,16 @@ export function TaskPanel({
     startTransition(async () => {
       applyPatch({ sectionUuid });
       const result = await safe(setTaskSectionAction)(projectUuid, task.uuid, sectionUuid);
+      if (!result.ok) setError(result.error);
+    });
+  }
+
+  /** Puts the task in a phase (or none). */
+  function changePhase(phaseUuid: string | null) {
+    setError(null);
+    startTransition(async () => {
+      applyPatch({ phaseUuid });
+      const result = await safe(setTaskPhaseAction)(projectUuid, task.uuid, phaseUuid);
       if (!result.ok) setError(result.error);
     });
   }
@@ -354,6 +369,7 @@ export function TaskPanel({
             />
             <PriorityPicker value={shown.priority} onChange={(priority: Priority) => change({ priority }, { priority })} />
             {!parent && sections.length > 0 && <SectionPicker sections={sections} value={shown.sectionUuid} onChange={changeSection} />}
+            {!parent && phases.length > 0 && <PhasePicker phases={phases} value={shown.phaseUuid} onChange={changePhase} />}
             {(
               <MyDayPill
                 planned={planned}

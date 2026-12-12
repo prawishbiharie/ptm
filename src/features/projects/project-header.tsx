@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Settings } from "lucide-react";
+import { Flag, Settings } from "lucide-react";
 import { AvatarStack } from "@/components/ui/avatar";
 import { ProjectIcon } from "@/components/ui/project-icon";
 import type { LabelSummary } from "@/lib/labels";
+import type { PhaseSummary } from "@/lib/phases";
 import type { SectionSummary } from "@/lib/sections";
 import type { WorkspaceRole } from "@/lib/roles";
 import { InviteButton } from "@/features/members/invite-dialog";
@@ -22,6 +23,7 @@ export function ProjectHeader({
   statuses,
   labels,
   sections,
+  phases,
 }: {
   project: { uuid: string; name: string; description?: string | null };
   isFavorite: boolean;
@@ -39,6 +41,8 @@ export function ProjectHeader({
   labels: LabelSummary[];
   /** The project's sections, for the Filter menu. */
   sections: SectionSummary[];
+  /** The project's phases, for the Filter and Group by menus. */
+  phases: PhaseSummary[];
 }) {
   const people = members.map((m) => ({ id: m.id, name: m.name }));
   return (
@@ -59,6 +63,15 @@ export function ProjectHeader({
             <AvatarStack people={members} />
           </span>
           {inviteRoles.length > 0 && <InviteButton roles={inviteRoles} iconOnly />}
+          <Link
+            href={`/projects/${project.uuid}/phases`}
+            aria-label="Phases"
+            title={phases.length > 0 ? "Phases" : "Add phases to split this project into stages"}
+            className="inline-flex h-8 flex-none items-center gap-1.5 rounded-lg px-2 text-[13px] text-fg-3 transition-colors hover:bg-hover hover:text-fg"
+          >
+            <Flag size={15} strokeWidth={1.75} aria-hidden="true" />
+            {phases.length > 0 && <span className="@max-[600px]:hidden">Phases</span>}
+          </Link>
           {canEditProject && (
             <Link
               href={`/projects/${project.uuid}/settings`}
@@ -86,9 +99,9 @@ export function ProjectHeader({
             <OverdueChip count={overdueCount} />
           </span>
         )}
-        <ViewControls view={view} people={people} statuses={statuses} labels={labels} sections={sections} />
+        <ViewControls view={view} people={people} statuses={statuses} labels={labels} sections={sections} phases={phases} />
       </div>
-      <ActiveFilters people={people} statuses={statuses} labels={labels} sections={sections} />
+      <ActiveFilters people={people} statuses={statuses} labels={labels} sections={sections} phases={phases} />
     </header>
   );
 }

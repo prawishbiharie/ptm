@@ -13,6 +13,7 @@ import { requireUser } from "@/server/auth/session";
 import { listTaskActivity } from "@/server/activity/log";
 import { listTaskComments } from "@/server/comments/queries";
 import { listLabels } from "@/server/labels/labels";
+import { listPhases } from "@/server/phases/phases";
 import { listSections } from "@/server/sections/sections";
 import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
 import { getMyDayDate } from "@/server/my-day/my-day";
@@ -60,10 +61,11 @@ export default async function ProjectPage({
 
   // The description is only needed for the task whose panel is open.
   const openTaskUuid = z.uuid().safeParse(taskParam);
-  const [members, labels, sections, statuses, tasks, subtasks, description, comments, activity] = await Promise.all([
+  const [members, labels, sections, phases, statuses, tasks, subtasks, description, comments, activity] = await Promise.all([
     listWorkspaceMembers(found.workspace),
     listLabels(found.workspace),
     listSections(found.workspace, found.project.id),
+    listPhases(found.workspace, found.project.id),
     listProjectStatuses(found.workspace, found.project.id),
     listProjectTasks(found.workspace, found.project),
     listProjectSubtasks(found.workspace, found.project),
@@ -97,11 +99,13 @@ export default async function ProjectPage({
               statuses={statuses}
               labels={labels}
               sections={sections}
+              phases={phases}
             />
             {view === "board" ? (
               <TaskBoard
                 projectUuid={found.project.uuid}
                 statuses={statuses}
+                phases={phases}
                 tasks={tasks}
                 serverToday={today}
                 selectedTaskUuid={selectedTask?.uuid ?? null}
@@ -117,6 +121,7 @@ export default async function ProjectPage({
                 projectUuid={found.project.uuid}
                 statuses={statuses}
                 sections={sections}
+                phases={phases}
                 tasks={tasks}
                 subtasks={subtasks}
                 serverToday={today}
@@ -142,6 +147,7 @@ export default async function ProjectPage({
               people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
               labels={labels}
               sections={sections}
+              phases={phases}
               serverToday={today}
               myDayDate={await getMyDayDate(found.workspace, selectedTask.uuid)}
           reminder={await getReminder(found.workspace, selectedTask.uuid)}

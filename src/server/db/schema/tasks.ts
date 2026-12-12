@@ -17,6 +17,7 @@ import {
 import { archivable, idColumn, publicId, softDelete, timestamps, tsvector } from "../columns";
 import { taskPriorityEnum } from "./enums";
 import { projects } from "./projects";
+import { phases } from "./phases";
 import { sections } from "./sections";
 import { statuses } from "./statuses";
 import { workspaceIdColumn, workspaceMembers } from "./workspaces";
@@ -37,6 +38,7 @@ export const tasks = pgTable(
     number: integer().notNull(),
     parentTaskId: bigint({ mode: "number" }),
     sectionId: bigint({ mode: "number" }),
+    phaseId: bigint({ mode: "number" }),
     statusId: bigint({ mode: "number" }).notNull(),
     title: text().notNull(),
     // Rich-text document (Tiptap JSON).
@@ -80,6 +82,11 @@ export const tasks = pgTable(
       foreignColumns: [sections.id, sections.projectId],
     }),
     foreignKey({
+      name: "tasks_phase_fk",
+      columns: [t.phaseId, t.projectId],
+      foreignColumns: [phases.id, phases.projectId],
+    }),
+    foreignKey({
       name: "tasks_status_fk",
       columns: [t.statusId, t.projectId],
       foreignColumns: [statuses.id, statuses.projectId],
@@ -91,6 +98,8 @@ export const tasks = pgTable(
     }),
     // Subtasks have no section (it belongs to the top-level task's place in the list).
     check("tasks_subtask_no_section", sql`${t.parentTaskId} is null or ${t.sectionId} is null`),
+    // Subtasks have no phase either: they count with their parent.
+    check("tasks_subtask_no_phase", sql`${t.parentTaskId} is null or ${t.phaseId} is null`),
     // A date-only due date is stored as UTC midnight (see the task model).
     check("tasks_date_only_due_at_midnight", sql`${t.dueHasTime} or ${t.dueAt} is null or (${t.dueAt} at time zone 'UTC')::time = '00:00'`),
     // NaN and infinity would break ordering; the comparison is false for both.
@@ -109,6 +118,7 @@ export const tasks = pgTable(
     index("tasks_project_status_idx").on(t.workspaceId, t.projectId, t.statusId),
     index("tasks_parent_idx").on(t.parentTaskId),
     index("tasks_section_idx").on(t.sectionId),
+    index("tasks_phase_idx").on(t.phaseId),
     // Foreign-key lookups when a status is deleted or members are erased.
     index("tasks_status_idx").on(t.statusId),
     index("tasks_created_by_idx").on(t.createdByMemberId),

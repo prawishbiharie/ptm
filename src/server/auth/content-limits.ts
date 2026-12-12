@@ -28,6 +28,10 @@ const budgets = {
     { max: 60, windowMs: HOUR },
     { max: 300, windowMs: DAY },
   ],
+  phase: [
+    { max: 60, windowMs: HOUR },
+    { max: 300, windowMs: DAY },
+  ],
   label: [
     { max: 60, windowMs: HOUR },
     { max: 300, windowMs: DAY },
