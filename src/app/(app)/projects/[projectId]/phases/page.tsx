@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { PhasesManager } from "@/features/phases/phases-manager";
+import { NewPhaseButton, PhasesManager } from "@/features/phases/phases-manager";
 import { canEditProject } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import { listPhaseProgress } from "@/server/phases/phases";
@@ -33,9 +33,12 @@ export default async function PhasesPage({ params }: { params: Promise<{ project
       <PageTitle
         icon={Flag}
         actions={
-          <Link href={`/projects/${found.project.uuid}`} className="touch-target text-[13px] text-accent-text hover:underline">
-            Back to project
-          </Link>
+          <>
+            <Link href={`/projects/${found.project.uuid}`} className="touch-target text-[13px] text-accent-text hover:underline">
+              Back to project
+            </Link>
+            {canEditProject(found.workspace.role) && <NewPhaseButton projectUuid={found.project.uuid} />}
+          </>
         }
       >
         {found.project.name} phases
