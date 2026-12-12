@@ -217,7 +217,7 @@ function LabelRow({ label, canEdit }: { label: LabelWithUsage; canEdit: boolean 
 /** The Labels page body: add a label, then every label with how many tasks use it. Guests only read (v2). */
 export function LabelsManager({ labels, canEdit }: { labels: LabelWithUsage[]; canEdit: boolean }) {
   return (
-    <div className="max-w-2xl">
+    <div>
       <AddLabel nextColor={labelColors[labels.length % labelColors.length]} canEdit={canEdit} existingNames={labels.map((l) => l.name)} />
       {labels.length === 0 ? (
         <EmptyState icon={<Tag size={20} strokeWidth={1.75} aria-hidden="true" />} title="No labels yet" description="Labels group tasks across every project. Add one above, or type @name when you add a task." />

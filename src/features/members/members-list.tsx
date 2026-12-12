@@ -53,7 +53,7 @@ export function MembersList({
   }
 
   return (
-    <div className="max-w-[900px]">
+    <div>
       <p role="alert" className="mb-3 text-[13px] text-danger-text empty:hidden">
         {error}
       </p>

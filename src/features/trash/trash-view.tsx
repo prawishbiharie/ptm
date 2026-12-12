@@ -156,7 +156,7 @@ export function TrashView({
   }
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <div className="-mt-1 mb-4 flex justify-end">
         <Button variant="danger" onClick={() => setEmptying(true)}>
           <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />

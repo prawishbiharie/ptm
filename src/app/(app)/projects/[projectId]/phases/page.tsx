@@ -2,13 +2,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { PhasesManager } from "@/features/phases/phases-manager";
-import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { canEditProject } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
 import { listPhaseProgress } from "@/server/phases/phases";
 import { findProjectForUser } from "@/server/projects/queries";
 import { getToday } from "@/server/time/today";
 import { getActiveWorkspace } from "@/server/workspaces/context";
+import { PageTitle } from "@/features/shell/page-title";
+import { Flag } from "lucide-react";
 
 export const metadata = { title: "Phases · PTM" };
 
@@ -29,13 +30,16 @@ export default async function PhasesPage({ params }: { params: Promise<{ project
 
   return (
     <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
-      <div className="mb-6 flex items-center gap-3">
-        <SidebarToggle className="-ml-2" />
-        <h1 className="min-w-0 truncate text-xl font-medium text-fg">{found.project.name} phases</h1>
-        <Link href={`/projects/${found.project.uuid}`} className="touch-target ml-auto flex-none text-[13px] text-accent-text hover:underline">
-          Back to project
-        </Link>
-      </div>
+      <PageTitle
+        icon={Flag}
+        actions={
+          <Link href={`/projects/${found.project.uuid}`} className="touch-target text-[13px] text-accent-text hover:underline">
+            Back to project
+          </Link>
+        }
+      >
+        {found.project.name} phases
+      </PageTitle>
       <PhasesManager projectUuid={found.project.uuid} phases={phases} canEdit={canEditProject(found.workspace.role)} serverToday={today} />
     </div>
   );

@@ -85,7 +85,7 @@ export function Inbox({ workspaceUuid, initial }: { workspaceUuid: string; initi
   const loading = loadingTab === tab;
 
   return (
-    <div className="max-w-2xl">
+    <div>
       <div className="flex items-center border-b border-line">
         <Tabs value={tab} onValueChange={(value) => openTab(value as TabId)}>
           <TabsList>

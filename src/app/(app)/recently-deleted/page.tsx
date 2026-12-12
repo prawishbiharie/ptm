@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { RestoreWorkspaceButton } from "@/features/shell/restore-workspace-button";
-import { SidebarToggle } from "@/features/shell/sidebar-toggle";
 import { requireUser } from "@/server/auth/session";
 import { RESTORE_WINDOW_DAYS, listRecentlyDeleted } from "@/server/workspaces/delete-workspace";
+import { PageTitle } from "@/features/shell/page-title";
+import { ArchiveRestore } from "lucide-react";
 
 export const metadata = { title: "Recently deleted Workspaces · PTM" };
 
@@ -14,12 +16,13 @@ export default async function RecentlyDeleted() {
 
   return (
     <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
-      <div className="mb-2 flex items-center gap-3">
-        <SidebarToggle className="-ml-2" />
-        <h1 className="text-xl font-medium text-fg">Recently deleted Workspaces</h1>
-      </div>
+      <PageTitle icon={ArchiveRestore} className="mb-2">Recently deleted Workspaces</PageTitle>
       <p className="mb-6 mt-0 max-w-xl text-[13px] text-fg-3">
-        A Workspace you delete can be restored for {RESTORE_WINDOW_DAYS} days, with everything in it and everyone who was in it. After that it is erased for good.
+        A Workspace you delete can be restored for {RESTORE_WINDOW_DAYS} days, with everything in it and everyone who was in it. After that it is erased for good. Deleted tasks and projects are in the{" "}
+        <Link href="/trash" className="text-accent-text hover:underline">
+          Trash
+        </Link>
+        .
       </p>
       {deleted.length === 0 ? (
         <p className="text-[13px] text-fg-2">No Workspaces were deleted in the last {RESTORE_WINDOW_DAYS} days.</p>

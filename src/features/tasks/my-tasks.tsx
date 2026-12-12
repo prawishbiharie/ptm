@@ -158,7 +158,7 @@ export function MyTasks({ tasks, serverToday, selectedTaskUuid, startPlanning = 
       </div>
 
       {(["myday", "today", "upcoming", "overdue"] as const).map((id) => (
-        <TabsPanel key={id} value={id} className="w-full max-w-[1000px] flex-1 px-8 pt-4 pb-16 @max-[600px]:px-3">
+        <TabsPanel key={id} value={id} className="w-full flex-1 px-8 pt-4 pb-16 @max-[600px]:px-3">
           {id === "myday" && dayTotal > 0 && (
             <p className="m-0 mb-2 px-2 text-[13px] text-fg-3">
               {dayDone} of {dayTotal} done

@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { CalendarDays, CheckSquare, Folder, FolderPlus, Inbox, Plus, Search, Sun, Tag, Trash2, UserCog, Users } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { ArchiveRestore, CalendarDays, CheckSquare, Download, FileStack, Flag, Folder, FolderPlus, Inbox, KeyRound, Bell, Plus, Search, Settings, Sun, Tag, Trash2, UserCog, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -30,7 +30,16 @@ type RecentProject = { uuid: string; name: string; key: string };
  * Holds the command palette for the whole shell: Cmd or Ctrl+K (or the search icon) opens it.
  * `recentProjects` is what it offers before anything is typed.
  */
-export function CommandPaletteProvider({ recentProjects, children }: { recentProjects: RecentProject[]; children: React.ReactNode }) {
+export function CommandPaletteProvider({
+  recentProjects,
+  canEditWorkspace = false,
+  children,
+}: {
+  recentProjects: RecentProject[];
+  /** Owners and Admins: the Workspace settings destinations are offered only to them. */
+  canEditWorkspace?: boolean;
+  children: React.ReactNode;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   // Every opening gets a fresh palette, so it always starts empty.
   const [session, setSession] = useState(0);
@@ -64,7 +73,7 @@ export function CommandPaletteProvider({ recentProjects, children }: { recentPro
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent placement="top" className="max-w-[584px] overflow-hidden">
           <DialogTitle className="sr-only">Command palette</DialogTitle>
-          <Palette key={session} recentProjects={recentProjects} close={() => setIsOpen(false)} />
+          <Palette key={session} recentProjects={recentProjects} canEditWorkspace={canEditWorkspace} close={() => setIsOpen(false)} />
         </DialogContent>
       </Dialog>
     </PaletteContext.Provider>
@@ -94,8 +103,11 @@ type Entry = {
 
 const SEARCH_DELAY_MS = 120;
 
-function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; close: () => void }) {
+function Palette({ recentProjects, canEditWorkspace, close }: { recentProjects: RecentProject[]; canEditWorkspace: boolean; close: () => void }) {
   const router = useRouter();
+  const pathname = usePathname();
+  // The project whose page is open, for its own destinations.
+  const projectUuid = /^\/projects\/([0-9a-f-]{36})/.exec(pathname)?.[1] ?? null;
   const quickAdd = useQuickAdd();
   const newProject = useNewProject();
   const [query, setQuery] = useState("");
@@ -151,11 +163,12 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
     };
     const actions: Entry[] = [
       createTask,
-      { id: "action-my-tasks", group: "Actions", label: "Go to My Tasks", icon: <CheckSquare size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/my-tasks") },
-      { id: "action-calendar", group: "Actions", label: "Go to Calendar", icon: <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/calendar") },
+      { id: "action-my-tasks", group: "Actions", label: "Go to My Tasks", icon: <CheckSquare size={16} strokeWidth={1.75} aria-hidden="true" />, hint: <Kbd>M</Kbd>, run: go("/my-tasks") },
+      { id: "action-calendar", group: "Actions", label: "Go to Calendar", icon: <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" />, hint: <Kbd>L</Kbd>, run: go("/calendar") },
       { id: "action-plan-day", group: "Actions", label: "Plan my day", icon: <Sun size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/my-tasks?plan=1") },
-      { id: "action-inbox", group: "Actions", label: "Go to Inbox", icon: <Inbox size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/inbox") },
-      { id: "action-projects", group: "Actions", label: "Browse all projects", icon: <Folder size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/projects") },
+      { id: "action-inbox", group: "Actions", label: "Go to Inbox", icon: <Inbox size={16} strokeWidth={1.75} aria-hidden="true" />, hint: <Kbd>I</Kbd>, run: go("/inbox") },
+      { id: "action-projects", group: "Actions", label: "Browse all projects", icon: <Folder size={16} strokeWidth={1.75} aria-hidden="true" />, hint: <Kbd>P</Kbd>, run: go("/projects") },
+      { id: "action-search", group: "Actions", label: "Search all tasks", icon: <Search size={16} strokeWidth={1.75} aria-hidden="true" />, hint: <Kbd>/</Kbd>, run: go("/search") },
       { id: "action-trash", group: "Actions", label: "Go to Trash", icon: <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/trash") },
     ];
     // Found by typing only, so the list shown on opening stays short.
@@ -173,6 +186,23 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       { id: "action-members", group: "Actions", label: "Go to Members", icon: <Users size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/members") },
       { id: "action-labels", group: "Actions", label: "Go to Labels", icon: <Tag size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/labels") },
       { id: "action-account", group: "Actions", label: "Account settings", icon: <UserCog size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/account") },
+      { id: "action-account-security", group: "Actions", label: "Account security (password, two-factor, devices)", icon: <KeyRound size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/account/security") },
+      { id: "action-account-notifications", group: "Actions", label: "Email notification settings", icon: <Bell size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/account/notifications") },
+      { id: "action-templates", group: "Actions", label: "Project templates", icon: <FileStack size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/settings/templates") },
+      { id: "action-recently-deleted", group: "Actions", label: "Recently deleted Workspaces", icon: <ArchiveRestore size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/recently-deleted") },
+      ...(canEditWorkspace
+        ? [
+            { id: "action-workspace-settings", group: "Actions", label: "Workspace settings", icon: <Settings size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/settings") },
+            { id: "action-export", group: "Actions", label: "Export and import data", icon: <Download size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/settings/export") },
+          ]
+        : []),
+      // On a project's page, its own pages are one step away too.
+      ...(projectUuid
+        ? [
+            { id: "action-project-phases", group: "Actions", label: "Phases of this project", icon: <Flag size={16} strokeWidth={1.75} aria-hidden="true" />, run: go(`/projects/${projectUuid}/phases`) },
+            { id: "action-project-settings", group: "Actions", label: "Settings of this project", icon: <Settings size={16} strokeWidth={1.75} aria-hidden="true" />, run: go(`/projects/${projectUuid}/settings`) },
+          ]
+        : []),
     ];
     const projectEntry = (p: RecentProject, group: string): Entry => ({
       id: `project-${p.uuid}`,
@@ -229,7 +259,7 @@ function Palette({ recentProjects, close }: { recentProjects: RecentProject[]; c
       ];
     }
     return [...list, seeAll];
-  }, [text, found, recentProjects, close, router, quickAdd, newProject]);
+  }, [text, found, recentProjects, canEditWorkspace, projectUuid, close, router, quickAdd, newProject]);
 
   const nothingFound = !!text && found?.text === text && entries[0]?.id === "action-create-from-text";
   const active = Math.min(activeIndex, Math.max(entries.length - 1, 0));
