@@ -1,16 +1,18 @@
 import { z } from "zod";
 import { daysBetween } from "@/lib/dates";
 import { NO_LABEL } from "@/lib/labels";
+import { NO_PHASE } from "@/lib/phases";
 import { NO_SECTION } from "@/lib/sections";
 import { priorities, type Priority, type StatusCategory } from "@/lib/task-fields";
 
 /** How the List groups its tasks. The Board always has one column per status. */
-export const groupings = ["status", "section", "assignee", "priority", "none"] as const;
+export const groupings = ["status", "section", "phase", "assignee", "priority", "none"] as const;
 export type Grouping = (typeof groupings)[number];
 
 export const groupingLabel: Record<Grouping, string> = {
   status: "Status",
   section: "Section",
+  phase: "Phase",
   assignee: "Assignee",
   priority: "Priority",
   none: "No grouping",
@@ -65,6 +67,8 @@ export const viewPrefsSchema = z.object({
   labels: z.array(id).max(100),
   /** Section ids of the project, or `NO_SECTION`. Empty means no section filter. */
   sections: z.array(id).max(100),
+  /** Phase ids of the project, or `NO_PHASE`. Empty means no phase filter. */
+  phases: z.array(id).max(100),
   due: z.array(z.enum(dueBuckets)).max(dueBuckets.length),
   /** When off, Done and Canceled tasks are left out of both views. */
   showClosed: z.boolean(),
@@ -84,6 +88,7 @@ export const defaultViewPrefs: ViewPrefs = {
   priorities: [],
   labels: [],
   sections: [],
+  phases: [],
   due: [],
   showClosed: true,
   expandSubtasks: false,
@@ -102,11 +107,11 @@ export function parseViewPrefs(raw: unknown): ViewPrefs {
 }
 
 /** Every filter off; spread into an update to clear them all. */
-export const clearedFilters = { assignees: [], statuses: [], priorities: [], labels: [], sections: [], due: [] } satisfies Partial<ViewPrefs>;
+export const clearedFilters = { assignees: [], statuses: [], priorities: [], labels: [], sections: [], phases: [], due: [] } satisfies Partial<ViewPrefs>;
 
 /** How many filters are on: one per picked value. */
 export function filterCount(prefs: ViewPrefs) {
-  return prefs.assignees.length + prefs.statuses.length + prefs.priorities.length + prefs.labels.length + prefs.sections.length + prefs.due.length;
+  return prefs.assignees.length + prefs.statuses.length + prefs.priorities.length + prefs.labels.length + prefs.sections.length + prefs.phases.length + prefs.due.length;
 }
 
 export function dueBucketOf(dueDate: string | null, today: string): DueBucket {
@@ -123,6 +128,7 @@ type Filterable = {
   priority: Priority;
   labels: { uuid: string }[];
   sectionUuid: string | null;
+  phaseUuid: string | null;
   dueDate: string | null;
 };
 
@@ -151,6 +157,7 @@ export function visibleTasks<T extends Filterable>(
       if (!prefs.labels.some((id) => mine.includes(id))) return false;
     }
     if (prefs.sections.length > 0 && !prefs.sections.includes(t.sectionUuid ?? NO_SECTION)) return false;
+    if (prefs.phases.length > 0 && !prefs.phases.includes(t.phaseUuid ?? NO_PHASE)) return false;
     if (prefs.due.length > 0) {
       // A finished task is never overdue, whatever its date.
       const bucket = dueBucketOf(t.dueDate, today);

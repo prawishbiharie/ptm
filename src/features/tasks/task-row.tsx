@@ -8,6 +8,7 @@ import { DueChip } from "@/components/ui/due-chip";
 import { LabelChips } from "@/components/ui/label-chip";
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { StatusGlyph } from "@/components/ui/status-glyph";
+import { PhaseTag } from "@/features/phases/phase-meta";
 import { SwipeRow } from "@/components/ui/swipe-row";
 import { cn } from "@/lib/cn";
 import type { StatusCategory } from "@/lib/task-fields";
@@ -16,6 +17,7 @@ import type { TaskRow as Task } from "@/server/tasks/queries";
 /** One task in the List view: completion checkbox, key, title, then the quiet details on the right. */
 export function TaskRow({
   task,
+  phaseName,
   category,
   today,
   href,
@@ -26,6 +28,8 @@ export function TaskRow({
   itemProps,
 }: {
   task: Task;
+  /** The task's phase, shown under the title (left out when the List is grouped by phase). */
+  phaseName?: string;
   category: StatusCategory;
   today: string;
   /** Props for the row's `li` (the List adds drag-and-drop here). */
@@ -71,6 +75,7 @@ export function TaskRow({
           {task.title}
         </Link>
         <LabelChips labels={task.labels} max={3} className="mt-0.5 pb-0.5" />
+        {phaseName && <PhaseTag name={phaseName} className="pb-0.5" />}
       </div>
       <div className="flex flex-none items-center gap-3 max-md:gap-2.5 max-md:empty:hidden">
       {task.subtaskTotal > 0 && (

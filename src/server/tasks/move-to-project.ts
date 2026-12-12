@@ -11,7 +11,7 @@ export type MoveToProjectResult = { ok: true; key: string } | { ok: false; error
  * Moves a top-level task, with its subtasks, to another project of the Workspace (the caller has checked the member may use
  * both). The task gets the next numbers of the new project, so its key changes (SUP-6 becomes WEB-120); comments, history, labels
  * (Workspace-wide), reminders and My Day entries stay with it. Each status maps to the status with the same name and category in
- * the new project, else to the first status of its category, so a closed task stays closed. The section is dropped (sections belong
+ * the new project, else to the first status of its category, so a closed task stays closed. The section and phase are dropped (sections belong
  * to a project) and the task goes to the end of the new project's list. In a private project, people who cannot open it are taken
  * off the task. Subtasks cannot be moved on their own.
  */
@@ -70,7 +70,7 @@ export async function moveTaskToProject(ws: WorkspaceContext, fromProjectId: num
     const values = rows.map((r, i) => sql`(${r.id}::bigint, ${target.first + i}::int, ${mapStatus(r.statusId)}::bigint, ${i === 0 ? (last?.position ?? 0) + 1000 : null}::double precision)`);
     await tx.execute(sql`
       update tasks t
-      set project_id = ${toProjectId}, number = v.number, status_id = v.status_id, section_id = null, position = coalesce(v.position, t.position), updated_at = now()
+      set project_id = ${toProjectId}, number = v.number, status_id = v.status_id, section_id = null, phase_id = null, position = coalesce(v.position, t.position), updated_at = now()
       from (values ${sql.join(values, sql`, `)}) as v(id, number, status_id, position)
       where t.id = v.id and t.workspace_id = ${ws.id}
     `);

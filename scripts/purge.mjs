@@ -96,6 +96,7 @@ async function emptyTrash(client) {
         or (entity_type = 'project' and entity_id in (select id from purge_projects))`],
       ["subtasks", `delete from tasks where id in (select id from purge_tasks) and parent_task_id is not null`],
       ["tasks", `delete from tasks where id in (select id from purge_tasks)`],
+      ["phases", `delete from phases where project_id in (select id from purge_projects)`],
       ["sections", `delete from sections where project_id in (select id from purge_projects)`],
       ["statuses", `delete from statuses where project_id in (select id from purge_projects)`],
       ["project_key_aliases", `delete from project_key_aliases where project_id in (select id from purge_projects)`],

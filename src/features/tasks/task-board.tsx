@@ -26,6 +26,7 @@ import {
 } from "@dnd-kit/core";
 import { StatusPill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
+import type { PhaseSummary } from "@/lib/phases";
 import { isClosed, sortTasks, visibleTasks } from "@/lib/view-prefs";
 import { useViewPrefs } from "@/features/projects/view-prefs";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
@@ -123,12 +124,15 @@ const moveOnBoard: KeyboardCoordinateGetter = (event, { active, context: { dropp
 export function TaskBoard({
   projectUuid,
   statuses: allStatuses,
+  phases,
   tasks: allTasks,
   serverToday,
   selectedTaskUuid,
 }: {
   projectUuid: string;
   statuses: StatusSummary[];
+  /** The project's phases, to name a card's phase. */
+  phases: PhaseSummary[];
   tasks: TaskRow[];
   serverToday: string;
   selectedTaskUuid: string | null;
@@ -310,6 +314,7 @@ export function TaskBoard({
                 <DraggableCard
                   key={task.uuid}
                   task={task}
+                  phaseName={phases.find((p) => p.uuid === task.phaseUuid)?.name}
                   category={status.category}
                   today={today}
                   href={`/projects/${projectUuid}?view=board&task=${task.uuid}`}
@@ -339,7 +344,7 @@ export function TaskBoard({
       />
       <DragOverlay dropAnimation={null}>
         {activeTask && (
-          <BoardCard task={activeTask} category={statusOf.get(activeTask.statusUuid)?.category ?? "not_started"} today={today} className="rotate-1 shadow-lg shadow-black/15" />
+          <BoardCard task={activeTask} phaseName={phases.find((p) => p.uuid === activeTask.phaseUuid)?.name} category={statusOf.get(activeTask.statusUuid)?.category ?? "not_started"} today={today} className="rotate-1 shadow-lg shadow-black/15" />
         )}
       </DragOverlay>
     </DndContext>
@@ -402,6 +407,7 @@ function Column({
 
 function DraggableCard({
   task,
+  phaseName,
   category,
   today,
   href,
@@ -409,6 +415,7 @@ function DraggableCard({
   line,
 }: {
   task: TaskRow;
+  phaseName?: string;
   category: StatusSummary["category"];
   today: string;
   href: string;
@@ -440,7 +447,7 @@ function DraggableCard({
         line === "below" && "after:-bottom-[5px]",
       )}
     >
-      <BoardCard task={task} category={category} today={today} selected={selected} />
+      <BoardCard task={task} phaseName={phaseName} category={category} today={today} selected={selected} />
     </div>
   );
 }

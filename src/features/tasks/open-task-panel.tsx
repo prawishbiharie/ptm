@@ -5,6 +5,7 @@ import { listTaskActivity } from "@/server/activity/log";
 import { listTaskComments } from "@/server/comments/queries";
 import { listLabels } from "@/server/labels/labels";
 import { findProjectForUser, listWorkspaceMembers } from "@/server/projects/queries";
+import { listPhases } from "@/server/phases/phases";
 import { listSections } from "@/server/sections/sections";
 import { findTaskProjectUuid } from "@/server/tasks/my-tasks";
 import { getTaskDescription, listProjectStatuses, listProjectSubtasks, listProjectTasks } from "@/server/tasks/queries";
@@ -38,10 +39,11 @@ export async function openTaskPanel({
   const found = projectUuid ? await findProjectForUser(user, projectUuid) : null;
   if (!found) return { panel: null, taskUuid: null };
 
-  const [members, labels, sections, statuses, projectTasks, subtasks, description, comments, activity] = await Promise.all([
+  const [members, labels, sections, phases, statuses, projectTasks, subtasks, description, comments, activity] = await Promise.all([
     listWorkspaceMembers(found.workspace),
     listLabels(found.workspace),
     listSections(found.workspace, found.project.id),
+    listPhases(found.workspace, found.project.id),
     listProjectStatuses(found.workspace, found.project.id),
     listProjectTasks(found.workspace, found.project),
     listProjectSubtasks(found.workspace, found.project),
@@ -71,6 +73,7 @@ export async function openTaskPanel({
         people={members.map((m) => ({ uuid: m.uuid, name: m.name }))}
         labels={labels}
         sections={sections}
+        phases={phases}
         serverToday={serverToday}
         myDayDate={await getMyDayDate(workspace, selected.uuid)}
         reminder={await getReminder(workspace, selected.uuid)}

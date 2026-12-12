@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, Calendar, Check, Folder, Plus, Repeat, Sun, Tag } from "lucide-react";
+import { Bell, Calendar, Check, Flag, Folder, Plus, Repeat, Sun, Tag } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { LabelChip, LabelChips } from "@/components/ui/label-chip";
@@ -14,6 +14,7 @@ import { addDays, formatDayHeading, formatDue, formatShortDate, weekdayOf } from
 import { parseDateText } from "@/lib/quick-add";
 import { describeRecurrence, ordinal, type Recurrence } from "@/lib/recurrence";
 import { MAX_LABEL_NAME_LENGTH, cleanLabelName, type LabelSummary } from "@/lib/labels";
+import type { PhaseSummary } from "@/lib/phases";
 import type { SectionSummary } from "@/lib/sections";
 import { MAX_ASSIGNEES, priorityLabel, statusProgress, type Priority } from "@/lib/task-fields";
 import type { StatusSummary } from "@/server/tasks/queries";
@@ -378,6 +379,41 @@ export function SectionPicker({
           {sections.map((section) => (
             <MenuRadioItem key={section.uuid} value={section.uuid}>
               <span className="truncate">{section.name}</span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+const NO_PHASE_VALUE = "no-phase";
+
+/** The phase of a top-level task: a pill that opens a list of the project's phases (plus "No phase"). */
+export function PhasePicker({
+  phases,
+  value,
+  onChange,
+}: {
+  phases: PhaseSummary[];
+  value: string | null;
+  onChange: (phaseUuid: string | null) => void;
+}) {
+  const current = phases.find((p) => p.uuid === value);
+  return (
+    <Menu>
+      <MenuTrigger className={pillClass} aria-label={`Phase: ${current?.name ?? "none"}`}>
+        <Flag size={14} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
+        <span className="truncate">{current?.name ?? "Phase"}</span>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuLabel>Phase</MenuLabel>
+        <MenuRadioGroup value={value ?? NO_PHASE_VALUE} onValueChange={(next) => onChange(next === NO_PHASE_VALUE ? null : next)}>
+          <MenuRadioItem value={NO_PHASE_VALUE}>No phase</MenuRadioItem>
+          {phases.map((phase) => (
+            <MenuRadioItem key={phase.uuid} value={phase.uuid}>
+              <span className="truncate">{phase.name}</span>
+              {phase.completed && <span className="ml-auto flex-none pl-2 text-xs text-fg-3">Completed</span>}
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>

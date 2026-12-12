@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
-import { sections, statuses, tasks } from "@/server/db/schema";
+import { phases, sections, statuses, tasks } from "@/server/db/schema";
 import type { LabelSummary } from "@/lib/labels";
 import type { RichText } from "@/lib/rich-text";
 import type { Priority, StatusCategory } from "@/lib/task-fields";
@@ -35,6 +35,8 @@ export type TaskRow = {
   labels: LabelSummary[];
   /** The section the task is in, or null. Only top-level tasks have one. */
   sectionUuid: string | null;
+  /** The phase the task is in, or null. Only top-level tasks have one. */
+  phaseUuid: string | null;
   /** The parent task's id when this is a subtask, else null. */
   parentUuid: string | null;
   subtaskTotal: number;
@@ -70,11 +72,13 @@ async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: 
       statusUuid: statuses.uuid,
       parentUuid: parentTask.uuid,
       sectionUuid: sections.uuid,
+      phaseUuid: phases.uuid,
     })
     .from(tasks)
     .innerJoin(statuses, and(eq(statuses.id, tasks.statusId), eq(statuses.projectId, tasks.projectId)))
     .leftJoin(parentTask, eq(parentTask.id, tasks.parentTaskId))
     .leftJoin(sections, and(eq(sections.id, tasks.sectionId), eq(sections.projectId, tasks.projectId)))
+    .leftJoin(phases, and(eq(phases.id, tasks.phaseId), eq(phases.projectId, tasks.projectId)))
     .where(and(eq(tasks.workspaceId, ws.id), eq(tasks.projectId, project.id), isNull(tasks.deletedAt), isNull(tasks.archivedAt), scope))
     .orderBy(asc(tasks.position), asc(tasks.id));
 
@@ -104,6 +108,7 @@ async function selectTaskRows(ws: WorkspaceContext, project: { id: number; key: 
     assignees: assigneeMap.get(r.id) ?? [],
     labels: taskLabelMap.get(r.id) ?? [],
     sectionUuid: r.sectionUuid,
+    phaseUuid: r.phaseUuid,
     parentUuid: r.parentUuid,
     subtaskTotal: subtaskCounts.get(r.id)?.total ?? 0,
     subtaskDone: subtaskCounts.get(r.id)?.done ?? 0,

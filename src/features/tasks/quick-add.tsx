@@ -15,7 +15,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { PriorityFlag } from "@/components/ui/priority-flag";
 import { ProjectIcon } from "@/components/ui/project-icon";
 import { localToday } from "@/lib/dates";
-import { parseQuickAdd, type QuickAddLabel, type QuickAddPerson, type QuickAddProject, type QuickAddSection } from "@/lib/quick-add";
+import { parseQuickAdd, type QuickAddLabel, type QuickAddPerson, type QuickAddPhase, type QuickAddProject, type QuickAddSection } from "@/lib/quick-add";
 import { priorityLabel } from "@/lib/task-fields";
 import { createTaskAction } from "./actions";
 import { safe } from "@/lib/safe-action";
@@ -27,6 +27,8 @@ export type QuickAddTarget = {
   statusName?: string;
   sectionUuid?: string;
   sectionName?: string;
+  phaseUuid?: string;
+  phaseName?: string;
 };
 
 /** What to open the box with: a column's project and status, and/or some text already typed. */
@@ -57,6 +59,7 @@ export function QuickAddProvider({
   meUuid,
   labels,
   sections,
+  phases,
   children,
 }: {
   projects: QuickAddProject[];
@@ -65,6 +68,7 @@ export function QuickAddProvider({
   meUuid: string;
   labels: QuickAddLabel[];
   sections: QuickAddSection[];
+  phases: QuickAddPhase[];
   children: React.ReactNode;
 }) {
   // The project on screen (`/projects/<uuid>`), if any.
@@ -117,6 +121,7 @@ export function QuickAddProvider({
         meUuid={meUuid}
         labels={labels}
         sections={sections}
+        phases={phases}
         defaultProjectUuid={defaultProjectUuid}
         assignToMe={assignToMe}
         today={today}
@@ -158,6 +163,7 @@ function QuickAddDialog({
   meUuid,
   labels,
   sections,
+  phases,
   defaultProjectUuid,
   assignToMe,
   today,
@@ -171,6 +177,7 @@ function QuickAddDialog({
   meUuid: string;
   labels: QuickAddLabel[];
   sections: QuickAddSection[];
+  phases: QuickAddPhase[];
   defaultProjectUuid: string | null;
   assignToMe: boolean;
   today: string;
@@ -185,8 +192,8 @@ function QuickAddDialog({
 
   const fallback = projects.find((p) => p.uuid === target?.projectUuid) ?? projects.find((p) => p.uuid === defaultProjectUuid) ?? projects.find((p) => p.key === "GEN") ?? projects[0];
   const parsed = useMemo(
-    () => parseQuickAdd(text, { projects, people, meUuid, labels, sections, defaultProjectUuid: fallback?.uuid ?? null, today: today || "1970-01-01" }),
-    [text, projects, people, meUuid, labels, sections, fallback?.uuid, today],
+    () => parseQuickAdd(text, { projects, people, meUuid, labels, sections, phases, defaultProjectUuid: fallback?.uuid ?? null, today: today || "1970-01-01" }),
+    [text, projects, people, meUuid, labels, sections, phases, fallback?.uuid, today],
   );
   const project = parsed.project ?? fallback;
   const me = assignToMe ? people.find((p) => p.uuid === meUuid) : undefined;
@@ -196,6 +203,9 @@ function QuickAddDialog({
   const status = sameProject?.statusUuid ? { uuid: sameProject.statusUuid, name: sameProject.statusName ?? "" } : null;
   // A `/section` typed in the line wins over the one the box was opened for.
   const section = parsed.section ?? (sameProject?.sectionUuid ? { uuid: sameProject.sectionUuid, name: sameProject.sectionName ?? "" } : null);
+
+  // Likewise a `^phase` typed in the line wins over the phase the box was opened for.
+  const phase = parsed.phase ?? (sameProject?.phaseUuid ? { uuid: sameProject.phaseUuid, name: sameProject.phaseName ?? "" } : null);
 
   function submit(keepOpen: boolean) {
     if (pending) return;
@@ -213,6 +223,7 @@ function QuickAddDialog({
         labelUuids: parsed.labels.map((l) => l.uuid),
         statusUuid: status?.uuid ?? null,
         sectionUuid: section?.uuid ?? null,
+        phaseUuid: phase?.uuid ?? null,
       });
       if (!result.ok) return setMessage({ kind: "error", text: result.error });
       setText("");
@@ -276,6 +287,7 @@ function QuickAddDialog({
               )}
               {status && <Chip>{status.name}</Chip>}
               {section && <Chip>{section.name}</Chip>}
+              {phase && <Chip>{phase.name}</Chip>}
               {parsed.priority && (
                 <Chip>
                   <PriorityFlag priority={parsed.priority} variant="full" />
@@ -293,18 +305,18 @@ function QuickAddDialog({
               {parsed.labels.map((label) => (
                 <LabelChip key={label.uuid} label={label} className="h-7 px-2 text-[13px]" />
               ))}
-              {!parsed.dueDate && assignees.length === 0 && !parsed.priority && parsed.labels.length === 0 && !section && (
+              {!parsed.dueDate && assignees.length === 0 && !parsed.priority && parsed.labels.length === 0 && !section && !phase && (
                 <span className="flex items-center gap-1.5 text-xs text-fg-3">
                   <Calendar size={12} strokeWidth={1.75} aria-hidden="true" />
                   <User size={12} strokeWidth={1.75} aria-hidden="true" />
-                  Add <code className="font-mono">#project</code> <code className="font-mono">+person</code> <code className="font-mono">@label</code> <code className="font-mono">/section</code>{" "}
+                  Add <code className="font-mono">#project</code> <code className="font-mono">+person</code> <code className="font-mono">@label</code> <code className="font-mono">/section</code> <code className="font-mono">^phase</code>{" "}
                   <code className="font-mono">p1</code> or a date like <code className="font-mono">tomorrow</code>
                 </span>
               )}
             </div>
             {parsed.unmatched.length > 0 && (
               <p className="mt-2 text-xs text-fg-3">
-                {parsed.unmatched.map((u) => `No ${u.kind === "person" ? "person" : u.kind} “${u.name}”${u.kind === "section" ? " in this project" : ""}`).join(". ")}. {parsed.unmatched.length === 1 ? "It stays" : "They stay"} in the title.
+                {parsed.unmatched.map((u) => `No ${u.kind === "person" ? "person" : u.kind} “${u.name}”${u.kind === "section" || u.kind === "phase" ? " in this project" : ""}`).join(". ")}. {parsed.unmatched.length === 1 ? "It stays" : "They stay"} in the title.
               </p>
             )}
             <p role="status" className={`mt-2 min-h-4 text-xs ${message?.kind === "error" ? "text-danger-text" : "text-success-text"}`}>

@@ -9,6 +9,7 @@ import { PriorityFlag } from "@/components/ui/priority-flag";
 import { LabelChip } from "@/components/ui/label-chip";
 import { cn } from "@/lib/cn";
 import { NO_LABEL, type LabelSummary } from "@/lib/labels";
+import { NO_PHASE, type PhaseSummary } from "@/lib/phases";
 import { NO_SECTION, type SectionSummary } from "@/lib/sections";
 import { priorityLabel, statusProgress, type StatusCategory } from "@/lib/task-fields";
 import {
@@ -69,12 +70,14 @@ export function ViewControls({
   statuses,
   labels,
   sections,
+  phases,
 }: {
   view: "list" | "board";
   people: ControlPerson[];
   statuses: ControlStatus[];
   labels: LabelSummary[];
   sections: SectionSummary[];
+  phases: PhaseSummary[];
 }) {
   const { prefs, update } = useViewPrefs();
   const count = filterCount(prefs);
@@ -164,6 +167,24 @@ export function ViewControls({
               ))}
             </>
           )}
+          {phases.length > 0 && (
+            <>
+              <MenuSeparator />
+              <MenuLabel>Phase</MenuLabel>
+              <MenuCheckboxItem checked={prefs.phases.includes(NO_PHASE)} onCheckedChange={() => update({ phases: toggled(prefs.phases, NO_PHASE) })}>
+                No phase
+              </MenuCheckboxItem>
+              {phases.map((phase) => (
+                <MenuCheckboxItem
+                  key={phase.uuid}
+                  checked={prefs.phases.includes(phase.uuid)}
+                  onCheckedChange={() => update({ phases: toggled(prefs.phases, phase.uuid) })}
+                >
+                  <span className="truncate">{phase.name}</span>
+                </MenuCheckboxItem>
+              ))}
+            </>
+          )}
           {labels.length > 0 && (
             <>
               <MenuSeparator />
@@ -209,7 +230,8 @@ export function ViewControls({
           <MenuContent align="end">
             <MenuLabel>Group by</MenuLabel>
             <MenuRadioGroup value={prefs.group} onValueChange={(group) => update({ group })}>
-              {groupings.map((grouping) => (
+              {/* "Phase" is offered once the project has a phase (or while it is the saved choice). */}
+              {groupings.filter((g) => g !== "phase" || phases.length > 0 || prefs.group === "phase").map((grouping) => (
                 <MenuRadioItem key={grouping} value={grouping}>
                   {groupingLabel[grouping]}
                 </MenuRadioItem>
@@ -255,11 +277,13 @@ export function ActiveFilters({
   statuses,
   labels,
   sections,
+  phases,
 }: {
   people: ControlPerson[];
   statuses: ControlStatus[];
   labels: LabelSummary[];
   sections: SectionSummary[];
+  phases: PhaseSummary[];
 }) {
   const { prefs, update } = useViewPrefs();
   if (filterCount(prefs) === 0) return null;
@@ -284,6 +308,11 @@ export function ActiveFilters({
       key: `section:${id}`,
       label: `Section: ${id === NO_SECTION ? "None" : (sections.find((s) => s.uuid === id)?.name ?? "Removed section")}`,
       remove: () => update({ sections: prefs.sections.filter((v) => v !== id) }),
+    })),
+    ...prefs.phases.map((id) => ({
+      key: `phase:${id}`,
+      label: `Phase: ${id === NO_PHASE ? "None" : (phases.find((p) => p.uuid === id)?.name ?? "Removed phase")}`,
+      remove: () => update({ phases: prefs.phases.filter((v) => v !== id) }),
     })),
     ...prefs.labels.map((id) => ({
       key: `label:${id}`,

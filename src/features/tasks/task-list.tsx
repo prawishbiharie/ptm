@@ -21,10 +21,12 @@ import { Button, IconButton } from "@/components/ui/button";
 import { useReportDragging } from "@/lib/drag-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/cn";
+import { NO_PHASE, type PhaseSummary } from "@/lib/phases";
 import { NO_SECTION, type SectionSummary } from "@/lib/sections";
 import { priorityLabel, type StatusCategory } from "@/lib/task-fields";
 import { clearedFilters, filterCount, isClosed, priorityOrder, sortTasks, visibleTasks } from "@/lib/view-prefs";
 import { AddSection } from "@/features/sections/add-section";
+import { setTaskPhaseAction } from "@/features/phases/actions";
 import { setTaskSectionAction } from "@/features/sections/actions";
 import { SectionActions } from "@/features/sections/section-actions";
 import { useViewPrefs } from "@/features/projects/view-prefs";
@@ -36,6 +38,7 @@ import { OpenSubtasksDialog } from "./open-subtasks-dialog";
 import { useQuickAdd } from "./quick-add";
 import { SubtaskRow, TaskRow } from "./task-row";
 import { useToday } from "./use-today";
+import { PhaseMeta } from "@/features/phases/phase-meta";
 import { isCallFailure, safe } from "@/lib/safe-action";
 
 type Change = { taskUuid: string; statusUuid: string };
@@ -84,7 +87,7 @@ const GROUP_PAGE = 100;
 const GROUP_MORE = 200;
 
 /** One heading of the List and the tasks under it. */
-type Group = { key: string; label: string; tasks: Task[]; /** Set on a real section: it gets a menu and stays visible while empty. */ section?: SectionSummary };
+type Group = { key: string; label: string; tasks: Task[]; /** Set on a real section: it gets a menu and stays visible while empty. */ section?: SectionSummary; /** Set on a real phase: it stays visible while empty and shows its dates and progress. */ phase?: PhaseSummary };
 
 /**
  * The List view: tasks grouped as the member chose (status in workflow order by default, or
@@ -96,6 +99,7 @@ export function TaskList({
   projectUuid,
   statuses,
   sections,
+  phases,
   tasks,
   subtasks,
   serverToday,
@@ -105,6 +109,8 @@ export function TaskList({
   statuses: StatusSummary[];
   /** The project's sections, in order. */
   sections: SectionSummary[];
+  /** The project's phases, in display order. */
+  phases: PhaseSummary[];
   tasks: Task[];
   /** Every subtask of the project; shown under their parent when it is expanded. */
   subtasks: Task[];
@@ -231,6 +237,10 @@ export function TaskList({
       const sectionUuid = target.groupKey === NO_SECTION ? null : target.groupKey;
       patch = { sectionUuid };
       save = () => safe(setTaskSectionAction)(projectUuid, task.uuid, sectionUuid, { beforeTaskUuid: target.beforeUuid });
+    } else if (prefs.group === "phase") {
+      const phaseUuid = target.groupKey === NO_PHASE ? null : target.groupKey;
+      patch = { phaseUuid };
+      save = () => safe(setTaskPhaseAction)(projectUuid, task.uuid, phaseUuid, { beforeTaskUuid: target.beforeUuid });
     } else if (prefs.group === "status") {
       patch = { statusUuid: target.groupKey };
       save = () => safe(moveTaskAction)(projectUuid, task.uuid, { statusUuid: target.groupKey, beforeTaskUuid: target.beforeUuid }, confirmOpenSubtasks);
@@ -293,6 +303,13 @@ export function TaskList({
           tasks: visible.filter((t) => !t.sectionUuid || !known.has(t.sectionUuid)),
         },
         ...sections.map((s) => ({ key: s.uuid, label: s.name, tasks: visible.filter((t) => t.sectionUuid === s.uuid), section: s })),
+      ];
+    }
+    if (prefs.group === "phase") {
+      const known = new Set(phases.map((p) => p.uuid));
+      return [
+        ...phases.map((p) => ({ key: p.uuid, label: p.name, tasks: visible.filter((t) => t.phaseUuid === p.uuid), phase: p })),
+        { key: NO_PHASE, label: "No phase", tasks: visible.filter((t) => !t.phaseUuid || !known.has(t.phaseUuid)) },
       ];
     }
     if (prefs.group === "assignee") {
@@ -392,7 +409,7 @@ export function TaskList({
       )}
       {groups.map((group) => {
         // An empty group is only shown while dragging, as a place to drop (status and priority groups; sections always show).
-        if (group.tasks.length === 0 && !group.section && !(activeUuid && canDropInEmpty(group.key))) return null;
+        if (group.tasks.length === 0 && !group.section && !group.phase && !(activeUuid && canDropInEmpty(group.key))) return null;
         const isCollapsed = prefs.group !== "none" && collapsed.has(group.key);
         const Chevron = isCollapsed ? ChevronRight : ChevronDown;
         const limit = limits[group.key] ?? GROUP_PAGE;
@@ -414,8 +431,20 @@ export function TaskList({
                     <Chevron size={14} strokeWidth={1.75} className="flex-none text-fg-3" aria-hidden="true" />
                     <span className="truncate">{group.label}</span>
                     <span className="font-normal text-fg-3">{group.tasks.length}</span>
+                    {group.phase && <PhaseMeta phase={group.phase} tasks={shown} categoryOf={categoryOf} today={today} />}
                   </button>
                 </h2>
+                {group.phase && (
+                  <IconButton
+                    label={`Add task to ${group.phase.name}`}
+                    onClick={() => {
+                      const phase = group.phase;
+                      if (phase) openQuickAdd({ target: { projectUuid, phaseUuid: phase.uuid, phaseName: phase.name } });
+                    }}
+                  >
+                    <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+                  </IconButton>
+                )}
                 {group.section && (
                   <IconButton
                     label={`Add task to ${group.section.name}`}
@@ -438,7 +467,7 @@ export function TaskList({
               </div>
             )}
             {!isCollapsed && group.tasks.length === 0 && (
-              <p className="m-0 px-9 py-2 text-[13px] text-fg-3">{group.section ? "No tasks in this section." : "Drop a task here"}</p>
+              <p className="m-0 px-9 py-2 text-[13px] text-fg-3">{group.section ? "No tasks in this section." : group.phase ? "No tasks in this phase." : "Drop a task here"}</p>
             )}
             {!isCollapsed && (
               <ul className="m-0 list-none p-0">
@@ -458,6 +487,7 @@ export function TaskList({
                         dragId={dragId(group.key, task.uuid)}
                         line={line}
                         task={task}
+                        phaseName={prefs.group === "phase" ? undefined : phases.find((p) => p.uuid === task.phaseUuid)?.name}
                         category={categoryOf.get(task.statusUuid) ?? "not_started"}
                         today={today}
                         href={`/projects/${projectUuid}?view=list&task=${task.uuid}`}

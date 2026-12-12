@@ -15,6 +15,7 @@ type Source = {
   dueAt: Date | null;
   dueHasTime: boolean;
   sectionId: number | null;
+  phaseId: number | null;
   parentTaskId: number | null;
 };
 
@@ -33,6 +34,7 @@ async function copyOne(ws: WorkspaceContext, projectId: number, source: Source, 
     dueDate: source.dueAt ? source.dueAt.toISOString().slice(0, 10) : null,
     assigneeMemberIds: assignees.map((a) => a.memberId),
     sectionId: parentTaskId ? null : source.sectionId,
+    phaseId: parentTaskId ? null : source.phaseId,
     parentTaskId,
   });
 
@@ -72,6 +74,7 @@ export async function duplicateTask(ws: WorkspaceContext, projectId: number, tas
     dueAt: tasks.dueAt,
     dueHasTime: tasks.dueHasTime,
     sectionId: tasks.sectionId,
+    phaseId: tasks.phaseId,
     parentTaskId: tasks.parentTaskId,
   };
   const [source] = await db

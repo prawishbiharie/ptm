@@ -6,6 +6,7 @@ import { MAX_ASSIGNEES, type Priority } from "@/lib/task-fields";
 export type QuickAddProject = { uuid: string; name: string; key: string };
 export type QuickAddPerson = { uuid: string; name: string };
 export type QuickAddSection = { uuid: string; name: string; projectUuid: string };
+export type QuickAddPhase = { uuid: string; name: string; projectUuid: string };
 export type QuickAddLabel = { uuid: string; name: string; color: Tone };
 
 export type QuickAddResult = {
@@ -23,8 +24,10 @@ export type QuickAddResult = {
   labels: QuickAddLabel[];
   /** The section named with `/section`, one of the sections of the task's project. */
   section: QuickAddSection | null;
+  /** The phase named with `^phase`, one of the open phases of the task's project. */
+  phase: QuickAddPhase | null;
   /** Words that look like `#project`, `+person`, `@label` or `/section` but name nothing known: they stay in the title, and the box says so. */
-  unmatched: Array<{ kind: "project" | "person" | "label" | "section"; name: string }>;
+  unmatched: Array<{ kind: "project" | "person" | "label" | "section" | "phase"; name: string }>;
 };
 
 /** A lookup table without prototype keys, so a title word like "constructor" is never mistaken for a hit. */
@@ -317,6 +320,7 @@ function noteUnmatched(result: QuickAddResult, kind: QuickAddResult["unmatched"]
  * weekdays, "next week", "in 2 weeks", "end of month", "Dec 10", "10th of March", "2026-12-10"; "on", "by" or "due" in front is taken along). Anything not recognized stays in the
  * title as plain text; an ambiguous or unknown name is never guessed. Pure: `today` is passed in.
  * `/section` names a section of the task's project (the one named with `#project`, else `defaultProjectUuid`); only the first one that resolves is used.
+ * `^phase` names an open phase of that same project, the way `/section` names a section.
  * `@label` names a Workspace label (any number; an unknown or ambiguous name stays in the title, a label is never made here). Times are not read; they stay in the title.
  */
 const REPEAT_UNITS = dict<Recurrence["freq"]>({ day: "day", days: "day", week: "week", weeks: "week", month: "month", months: "month", year: "year", years: "year" });
@@ -347,19 +351,21 @@ export function parseQuickAdd(
     people: QuickAddPerson[];
     labels?: QuickAddLabel[];
     sections?: QuickAddSection[];
+    phases?: QuickAddPhase[];
     defaultProjectUuid?: string | null;
     /** The member typing; `+me` assigns to them. */
     meUuid?: string | null;
     today: string;
   },
 ): QuickAddResult {
-  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, recurrence: null, assignees: [], labels: [], section: null, unmatched: [] };
+  const result: QuickAddResult = { title: "", project: null, priority: null, dueDate: null, recurrence: null, assignees: [], labels: [], section: null, phase: null, unmatched: [] };
   const tokens = text.split(/\s+/).filter(Boolean);
   // Matching ignores case and punctuation at the end of a word ("Friday," or "+Dana."), but the title keeps the words as typed.
   const words = tokens.map((t) => t.toLowerCase().replace(/[.,;:!?)\]]+$/, ""));
   const kept: string[] = [];
   // Words like "/QA" can only be checked once the whole line is read, because `#project` may come after them.
   const slashed: Array<{ token: string; at: number }> = [];
+  const careted: Array<{ token: string; at: number }> = [];
 
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
@@ -408,6 +414,7 @@ export function parseQuickAdd(
       }
     }
     if (token.length > 1 && token.startsWith("/")) slashed.push({ token, at: kept.length });
+    if (token.length > 1 && token.startsWith("^")) careted.push({ token, at: kept.length });
     kept.push(token);
   }
 
@@ -421,6 +428,18 @@ export function parseQuickAdd(
       break;
     }
     noteUnmatched(result, "section", token.replace(/[.,;:!?)\]]+$/, ""));
+  }
+
+  // `^phase`, like `/section`, names one of the task's project; "^2.3.1" finds "Version 2.3.1" (the name without its first word also matches).
+  const phasesOfProject = projectUuid ? (context.phases ?? []).filter((s) => s.projectUuid === projectUuid) : [];
+  for (const { token, at } of careted) {
+    const phase = resolveName(token.slice(1), phasesOfProject, (p) => [p.name.split(/\s+/).slice(1).join(" ")]);
+    if (phase) {
+      result.phase = phase;
+      kept.splice(at, 1);
+      break;
+    }
+    noteUnmatched(result, "phase", token.replace(/[.,;:!?)\]]+$/, ""));
   }
 
   if (result.recurrence) {
