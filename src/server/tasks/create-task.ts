@@ -1,11 +1,11 @@
 import "server-only";
 import { and, eq, isNull, max, sql } from "drizzle-orm";
 import { db } from "@/server/db";
-import { projects, statuses, tasks } from "@/server/db/schema";
+import { phases, projects, sections, statuses, tasks } from "@/server/db/schema";
 import { recordTaskActivity } from "@/server/activity/log";
 import { changeTaskAssignees } from "./assignees";
 import { queueNotificationEmails } from "@/server/notifications/email";
-import type { Recurrence } from "@/lib/recurrence";
+import { describeRecurrence, type Recurrence } from "@/lib/recurrence";
 import type { Priority } from "@/lib/task-fields";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -88,6 +88,22 @@ export async function createTask(ws: WorkspaceContext, input: NewTask) {
       .returning({ id: tasks.id, uuid: tasks.uuid, number: tasks.number });
 
     await recordTaskActivity(tx, ws, task.id, "task.created");
+    // What was chosen while creating it is in the history too, in the same words as a later change.
+    if (input.dueDate) {
+      await recordTaskActivity(tx, ws, task.id, "task.due_changed", { from: null, to: input.dueDate });
+      if (input.recurrence) await recordTaskActivity(tx, ws, task.id, "task.repeat_changed", { to: describeRecurrence(input.recurrence, input.dueDate) });
+    }
+    if (input.priority && input.priority !== "none") {
+      await recordTaskActivity(tx, ws, task.id, "task.priority_changed", { from: "none", to: input.priority });
+    }
+    if (!input.parentTaskId && input.sectionId) {
+      const [section] = await tx.select({ name: sections.name }).from(sections).where(and(eq(sections.id, input.sectionId), eq(sections.workspaceId, ws.id)));
+      if (section) await recordTaskActivity(tx, ws, task.id, "task.section_changed", { from: null, to: section.name });
+    }
+    if (!input.parentTaskId && input.phaseId) {
+      const [phase] = await tx.select({ name: phases.name }).from(phases).where(and(eq(phases.id, input.phaseId), eq(phases.workspaceId, ws.id)));
+      if (phase) await recordTaskActivity(tx, ws, task.id, "task.phase_changed", { from: null, to: phase.name });
+    }
     const assigned = input.assigneeMemberIds?.length
       ? await changeTaskAssignees(tx, ws, { id: task.id, projectId: input.projectId }, { add: input.assigneeMemberIds, remove: [] })
       : false;
