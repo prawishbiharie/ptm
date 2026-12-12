@@ -36,6 +36,7 @@ import { BoardCard } from "./board-card";
 import { useQuickAdd } from "./quick-add";
 import { useToday } from "./use-today";
 import { safe } from "@/lib/safe-action";
+import { statusProgress } from "@/lib/task-fields";
 
 /** A task moves into a status column, right above `beforeUuid` or at the end when that is null. */
 type Change = { taskUuid: string; statusUuid: string; beforeUuid: string | null };
@@ -304,7 +305,7 @@ export function TaskBoard({
           const landing = drop?.statusUuid === status.uuid ? drop : null;
           const lineAfter = landing && (landing.beforeUuid === null || landing.beforeUuid === firstHidden) ? (others.at(-1)?.uuid ?? null) : null;
           return (
-            <Column key={status.uuid} projectUuid={projectUuid} status={status} count={inColumn.length} firstHidden={firstHidden}>
+            <Column key={status.uuid} projectUuid={projectUuid} status={status} progress={statusProgress(allStatuses, status.uuid)} count={inColumn.length} firstHidden={firstHidden}>
               {rendered.map((task) => (
                 <DraggableCard
                   key={task.uuid}
@@ -348,12 +349,15 @@ export function TaskBoard({
 function Column({
   projectUuid,
   status,
+  progress,
   count,
   firstHidden,
   children,
 }: {
   projectUuid: string;
   status: StatusSummary;
+  /** See `statusProgress`. */
+  progress?: number;
   count: number;
   /** The first card a column's "Show more" is still hiding: a card dropped below the last one shown goes before it. */
   firstHidden?: string;
@@ -370,7 +374,7 @@ function Column({
       className={cn("flex w-[272px] flex-none snap-start flex-col gap-2 rounded-card bg-s0 p-3 transition-shadow max-md:w-[300px]", isOver && "ring-2 ring-accent")}
     >
       <h2 className="m-0 flex min-h-8 items-center gap-2 px-1 pb-1 text-xs font-normal text-fg-3 max-md:min-h-11">
-        <StatusPill category={status.category} name={status.name} />
+        <StatusPill category={status.category} name={status.name} progress={progress} />
         {count}
         {/* Canceled is not a place to start work, so it has no add button. */}
         {status.category !== "canceled" && (

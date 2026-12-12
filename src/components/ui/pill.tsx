@@ -28,10 +28,10 @@ export function Pill({
 }
 
 /** A status as a pill: glyph plus the status name. Canceled is struck through. */
-export function StatusPill({ category, name }: { category: StatusCategory; name: string }) {
+export function StatusPill({ category, name, progress }: { category: StatusCategory; name: string; progress?: number }) {
   return (
     <Pill tone={categoryTone[category]} className="pl-2">
-      <StatusGlyph category={category} size={13} />
+      <StatusGlyph category={category} progress={progress} size={13} />
       <span className={category === "canceled" ? "line-through" : undefined}>{name}</span>
     </Pill>
   );

@@ -10,7 +10,7 @@ import { LabelChip } from "@/components/ui/label-chip";
 import { cn } from "@/lib/cn";
 import { NO_LABEL, type LabelSummary } from "@/lib/labels";
 import { NO_SECTION, type SectionSummary } from "@/lib/sections";
-import { priorityLabel, type StatusCategory } from "@/lib/task-fields";
+import { priorityLabel, statusProgress, type StatusCategory } from "@/lib/task-fields";
 import {
   UNASSIGNED,
   clearedFilters,
@@ -123,7 +123,7 @@ export function ViewControls({
               checked={prefs.statuses.includes(status.uuid)}
               onCheckedChange={() => update({ statuses: toggled(prefs.statuses, status.uuid) })}
             >
-              <StatusGlyph category={status.category} size={14} />
+              <StatusGlyph category={status.category} progress={statusProgress(statuses, status.uuid)} size={14} />
               <span className="truncate">{status.name}</span>
             </MenuCheckboxItem>
           ))}
