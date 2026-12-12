@@ -1,10 +1,10 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/server/db";
 import { activityLog, projects, tasks, users, workspaceMembers } from "@/server/db/schema";
 import { canDeleteProject, canEditProject } from "@/lib/roles";
-import { recordProjectActivity, recordTaskActivity } from "@/server/activity/log";
+import { recordProjectActivity, recordTaskActivity, recordWorkspaceActivity } from "@/server/activity/log";
 import { visibleProjects } from "@/server/projects/queries";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
@@ -165,5 +165,112 @@ export async function restoreProject(ws: WorkspaceContext, projectUuid: string):
     await tx.update(projects).set({ deletedAt: null, updatedAt: new Date() }).where(eq(projects.id, project.id));
     await recordProjectActivity(tx, ws, project.id, "project.restored", { project: project.name });
     return { ok: true } as const;
+  });
+}
+
+export type PurgeResult = { ok: true; tasks: number; projects: number } | { ok: false; error: string };
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Erases the given tasks (with their comments, labels, assignees, reminders, My Day entries, notifications and history)
+ * and projects (with their phases, sections, statuses and members) for good. The same steps as `scripts/purge.mjs`, which
+ * does it for items older than 30 days; keep the two in step. Subtasks of an erased task go with it. Returns how many
+ * tasks (subtasks included) were erased.
+ */
+async function eraseRows(tx: Tx, ws: WorkspaceContext, taskIds: number[], projectIds: number[]): Promise<number> {
+  // Everything in an erased project goes, and every subtask of an erased task.
+  if (projectIds.length > 0) {
+    const inProjects = await tx.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, ws.id), inArray(tasks.projectId, projectIds)));
+    taskIds = [...taskIds, ...inProjects.map((t) => t.id)];
+  }
+  if (taskIds.length > 0) {
+    const subtasks = await tx.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.workspaceId, ws.id), inArray(tasks.parentTaskId, taskIds)));
+    taskIds = [...taskIds, ...subtasks.map((t) => t.id)];
+  }
+  taskIds = [...new Set(taskIds)];
+  const list = (ids: number[]) => sql.join(ids.map((id) => sql`${id}`), sql`, `);
+  const w = ws.id;
+
+  if (taskIds.length > 0) {
+    const t = list(taskIds);
+    await tx.execute(sql`delete from notifications where workspace_id = ${w} and (task_id in (${t}) or comment_id in (select id from comments where task_id in (${t})))`);
+    await tx.execute(sql`delete from comments where workspace_id = ${w} and task_id in (${t})`);
+    await tx.execute(sql`delete from task_labels where workspace_id = ${w} and task_id in (${t})`);
+    await tx.execute(sql`delete from task_assignees where workspace_id = ${w} and task_id in (${t})`);
+    await tx.execute(sql`delete from task_reminders where workspace_id = ${w} and task_id in (${t})`);
+    await tx.execute(sql`delete from my_day where workspace_id = ${w} and task_id in (${t})`);
+    await tx.execute(sql`delete from task_key_aliases where workspace_id = ${w} and task_id in (${t})`);
+    await tx.execute(sql`delete from activity_log where workspace_id = ${w} and entity_type = 'task' and entity_id in (${t})`);
+    await tx.execute(sql`delete from tasks where workspace_id = ${w} and id in (${t}) and parent_task_id is not null`);
+    await tx.execute(sql`delete from tasks where workspace_id = ${w} and id in (${t})`);
+  }
+  if (projectIds.length > 0) {
+    const p = list(projectIds);
+    await tx.execute(sql`delete from activity_log where workspace_id = ${w} and entity_type = 'project' and entity_id in (${p})`);
+    await tx.execute(sql`delete from phases where workspace_id = ${w} and project_id in (${p})`);
+    await tx.execute(sql`delete from sections where workspace_id = ${w} and project_id in (${p})`);
+    await tx.execute(sql`delete from statuses where workspace_id = ${w} and project_id in (${p})`);
+    await tx.execute(sql`delete from project_key_aliases where workspace_id = ${w} and project_id in (${p})`);
+    await tx.execute(sql`delete from project_members where workspace_id = ${w} and project_id in (${p})`);
+    await tx.execute(sql`delete from project_user_state where workspace_id = ${w} and project_id in (${p})`);
+    await tx.execute(sql`delete from projects where workspace_id = ${w} and id in (${p})`);
+  }
+  return taskIds.length;
+}
+
+/** Erases one task from the Trash for good, with the subtasks under it. It cannot be undone. */
+export async function deleteTaskForever(ws: WorkspaceContext, taskUuid: string): Promise<PurgeResult> {
+  if (!canEditProject(ws.role)) return { ok: false, error: "You do not have access to delete tasks." };
+  return db.transaction(async (tx) => {
+    const [task] = await tx
+      .select({ id: tasks.id, title: tasks.title, number: tasks.number, projectKey: projects.key })
+      .from(tasks)
+      .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, tasks.workspaceId), visibleProjects(ws, { archived: true })))
+      .where(and(eq(tasks.uuid, taskUuid), eq(tasks.workspaceId, ws.id), isNotNull(tasks.deletedAt)))
+      .for("update", { of: tasks });
+    if (!task) return { ok: false, error: "That task is not in the Trash." } as const;
+    const count = await eraseRows(tx, ws, [task.id], []);
+    await recordWorkspaceActivity(tx, ws, "trash.item_deleted", { kind: "task", name: `${task.projectKey}-${task.number} ${task.title}`.slice(0, 200) });
+    return { ok: true, tasks: count, projects: 0 } as const;
+  });
+}
+
+/** Erases one deleted project from the Trash for good, with everything in it (Owner and Admin only). It cannot be undone. */
+export async function deleteProjectForever(ws: WorkspaceContext, projectUuid: string): Promise<PurgeResult> {
+  if (!canDeleteProject(ws.role)) return { ok: false, error: "Only an Owner or Admin can delete a project for good." };
+  return db.transaction(async (tx) => {
+    const [project] = await tx
+      .select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(and(eq(projects.uuid, projectUuid), eq(projects.workspaceId, ws.id), isNotNull(projects.deletedAt)))
+      .for("update");
+    if (!project) return { ok: false, error: "That project is not in the Trash." } as const;
+    const count = await eraseRows(tx, ws, [], [project.id]);
+    await recordWorkspaceActivity(tx, ws, "trash.item_deleted", { kind: "project", name: project.name });
+    return { ok: true, tasks: count, projects: 1 } as const;
+  });
+}
+
+/**
+ * Erases everything the member can see in the Trash for good: every deleted task, and (Owners and Admins) every deleted
+ * project with its tasks. Not limited to the 200 the page lists. It cannot be undone.
+ */
+export async function emptyTrash(ws: WorkspaceContext): Promise<PurgeResult> {
+  if (!canEditProject(ws.role)) return { ok: false, error: "You do not have access to the Trash." };
+  return db.transaction(async (tx) => {
+    const taskRows = await tx
+      .select({ id: tasks.id })
+      .from(tasks)
+      .innerJoin(projects, and(eq(projects.id, tasks.projectId), eq(projects.workspaceId, tasks.workspaceId), visibleProjects(ws, { archived: true })))
+      .where(and(eq(tasks.workspaceId, ws.id), isNotNull(tasks.deletedAt)))
+      .for("update", { of: tasks });
+    const projectRows = canDeleteProject(ws.role)
+      ? await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.workspaceId, ws.id), isNotNull(projects.deletedAt))).for("update")
+      : [];
+    if (taskRows.length === 0 && projectRows.length === 0) return { ok: true, tasks: 0, projects: 0 } as const;
+    const count = await eraseRows(tx, ws, taskRows.map((t) => t.id), projectRows.map((p) => p.id));
+    await recordWorkspaceActivity(tx, ws, "trash.emptied", { tasks: count, projects: projectRows.length });
+    return { ok: true, tasks: count, projects: projectRows.length } as const;
   });
 }
