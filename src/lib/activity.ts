@@ -4,6 +4,7 @@ import { priorityLabel, type Priority } from "./task-fields";
 /** What happened to a task. The values are what the history stores in `activity_log.action`. */
 export type ActivityAction =
   | "task.created"
+  | "task.moved"
   | "task.title_changed"
   | "task.status_changed"
   | "task.assignee_changed"
@@ -21,7 +22,7 @@ export type ActivityAction =
   | "task.repeat_changed";
 
 /** The stored details of one entry: before and after for a change, or a few labels for the rest. */
-export type ActivityChanges = { from?: string | null; to?: string | null; title?: string; key?: string; author?: string };
+export type ActivityChanges = { from?: string | null; to?: string | null; title?: string; key?: string; author?: string; fromProject?: string; toProject?: string };
 
 const quote = (text: string | undefined) => `“${text ?? ""}”`;
 
@@ -73,6 +74,8 @@ export function describeActivity(action: string, changes: ActivityChanges | null
       return `completed this and moved the due date to ${day(c.to ?? "")}`;
     case "task.repeat_changed":
       return c.to ? `set this to repeat: ${c.to.toLowerCase()}` : "stopped this from repeating";
+    case "task.moved":
+      return `moved this from ${c.fromProject ?? "another project"} (${c.from ?? ""}) to ${c.toProject ?? "another project"} (${c.to ?? ""})`;
     case "task.restored":
       return "restored this task from the Trash";
     default:

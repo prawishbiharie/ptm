@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, MoreHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import type { LabelSummary } from "@/lib/labels";
 import type { SectionSummary } from "@/lib/sections";
 import type { RichText } from "@/lib/rich-text";
@@ -19,7 +19,8 @@ import { createLabelAction, setTaskLabelsAction } from "@/features/labels/action
 import { setTaskSectionAction } from "@/features/sections/actions";
 import { restoreTaskAction } from "@/features/trash/actions";
 import { useToast } from "@/features/shell/toast";
-import { deleteTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
+import { deleteTaskAction, duplicateTaskAction, setTaskDoneAction, updateTaskAction } from "./actions";
+import { MoveToProjectDialog } from "./move-to-project-dialog";
 import { ActivitySection } from "./activity-section";
 import type { DescriptionSaveResult } from "./description-field";
 import { addToMyDayAction, removeFromMyDayAction } from "./my-day-actions";
@@ -119,6 +120,7 @@ export function TaskPanel({
     a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
   );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [moving, setMoving] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   // The box at the bottom where a phone shows the comment bar, and how much an open keyboard covers of the panel.
   const [dock, setDock] = useState<HTMLElement | null>(null);
@@ -219,6 +221,29 @@ export function TaskPanel({
     return { ok: false };
   }
 
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/projects/${projectUuid}?task=${task.uuid}`);
+      showToast({ message: "Link copied" });
+    } catch {
+      setError("Could not copy the link. Copy it from the address bar instead.");
+    }
+  }
+
+  function duplicate() {
+    startTransition(async () => {
+      const result = await safe(duplicateTaskAction)(projectUuid, task.uuid);
+      if (!result.ok) return setError(result.error);
+      showToast({
+        message: `Created ${result.key} as a copy`,
+        actionLabel: "Open",
+        onAction: () => {
+          router.push(`/projects/${projectUuid}?task=${result.uuid}`, { scroll: false });
+        },
+      });
+    });
+  }
+
   function remove() {
     startDelete(async () => {
       const result = await safe(deleteTaskAction)(projectUuid, task.uuid);
@@ -269,6 +294,10 @@ export function TaskPanel({
                 <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
               </MenuTrigger>
               <MenuContent align="end">
+                <MenuItem onClick={copyLink}>Copy link</MenuItem>
+                <MenuItem onClick={duplicate}>Duplicate task</MenuItem>
+                {!parent && <MenuItem onClick={() => setMoving(true)}>Move to project…</MenuItem>}
+                <MenuSeparator />
                 <MenuItem destructive onClick={() => setConfirmingDelete(true)}>
                   Delete task
                 </MenuItem>
@@ -399,6 +428,24 @@ export function TaskPanel({
         onResolve={(confirmed) => {
           if (confirmed && confirmDoneStatus) change({ statusUuid: confirmDoneStatus }, { statusUuid: confirmDoneStatus }, true);
           setConfirmDoneStatus(null);
+        }}
+      />
+
+      <MoveToProjectDialog
+        open={moving}
+        onOpenChange={setMoving}
+        projectUuid={projectUuid}
+        taskUuid={task.uuid}
+        title={shown.title}
+        onMoved={(result) => {
+          router.push(closeHref, { scroll: false });
+          showToast({
+            message: `Moved to ${result.projectName} as ${result.key}`,
+            actionLabel: "Open",
+            onAction: () => {
+              router.push(`/projects/${result.projectUuid}?task=${task.uuid}`, { scroll: false });
+            },
+          });
         }}
       />
 

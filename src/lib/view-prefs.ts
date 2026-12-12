@@ -16,6 +16,17 @@ export const groupingLabel: Record<Grouping, string> = {
   none: "No grouping",
 };
 
+/** How tasks are ordered inside a List group or a Board column. "manual" is the dragged order; the others are computed. */
+export const sorts = ["manual", "due", "priority", "title"] as const;
+export type Sort = (typeof sorts)[number];
+
+export const sortLabel: Record<Sort, string> = {
+  manual: "Manual",
+  due: "Due date",
+  priority: "Priority",
+  title: "Title",
+};
+
 /** Due-date buckets a filter can pick. "week" means the next 7 days, after today. */
 export const dueBuckets = ["overdue", "today", "week", "later", "none"] as const;
 export type DueBucket = (typeof dueBuckets)[number];
@@ -59,6 +70,8 @@ export const viewPrefsSchema = z.object({
   showClosed: z.boolean(),
   /** When on, subtasks start expanded under their parent in the List. */
   expandSubtasks: z.boolean(),
+  /** The order inside each group or column. */
+  sort: z.enum(sorts),
 });
 
 export type ViewPrefs = z.infer<typeof viewPrefsSchema>;
@@ -74,6 +87,7 @@ export const defaultViewPrefs: ViewPrefs = {
   due: [],
   showClosed: true,
   expandSubtasks: false,
+  sort: "manual",
 };
 
 /** Reads stored preferences key by key, so one bad value does not throw away the rest. */
@@ -144,6 +158,19 @@ export function visibleTasks<T extends Filterable>(
     }
     return true;
   });
+}
+
+/**
+ * Puts tasks in the chosen order (the dragged order stays as it is for "manual", and breaks ties for the others, since the sort is
+ * stable). Due date: soonest first, no date last. Priority: Urgent first, none last. Title: A to Z, ignoring case.
+ */
+export function sortTasks<T extends { dueDate: string | null; priority: Priority; title: string }>(tasks: T[], sort: Sort): T[] {
+  if (sort === "manual") return tasks;
+  const copy = [...tasks];
+  if (sort === "due") copy.sort((a, b) => (a.dueDate ?? "9999-12-31").localeCompare(b.dueDate ?? "9999-12-31"));
+  else if (sort === "priority") copy.sort((a, b) => priorityOrder.indexOf(a.priority) - priorityOrder.indexOf(b.priority));
+  else copy.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+  return copy;
 }
 
 export function isClosed(category: StatusCategory | undefined) {
