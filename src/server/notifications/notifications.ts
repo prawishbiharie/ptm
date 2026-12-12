@@ -35,8 +35,10 @@ export async function notifyMentions(
   const people = await tx
     .select({ id: workspaceMembers.id })
     .from(workspaceMembers)
+    .innerJoin(users, eq(users.id, workspaceMembers.userId))
     .where(
       and(
+        eq(users.inAppMentions, true),
         eq(workspaceMembers.workspaceId, ws.id),
         inArray(workspaceMembers.uuid, uuids),
         isNull(workspaceMembers.removedAt),
@@ -75,8 +77,10 @@ export async function notifyAssignment(
   const [person] = await tx
     .select({ id: workspaceMembers.id })
     .from(workspaceMembers)
+    .innerJoin(users, eq(users.id, workspaceMembers.userId))
     .where(
       and(
+        eq(users.inAppAssignments, true),
         eq(workspaceMembers.workspaceId, ws.id),
         eq(workspaceMembers.id, target.assigneeMemberId),
         isNull(workspaceMembers.removedAt),

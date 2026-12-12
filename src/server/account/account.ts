@@ -66,10 +66,32 @@ export async function requestEmailChange(user: CurrentUser, rawNewEmail: string,
   return user.emailVerified ? { ok: true, step: "approve-from-current", sentTo: user.email } : { ok: true, step: "confirm-at-new", sentTo: newEmail };
 }
 
-/** Whether the person is emailed about @mentions and assignments (when a Workspace has email set up). */
-export async function getEmailNotifications(user: CurrentUser): Promise<boolean> {
-  const [row] = await db.select({ on: users.emailNotifications }).from(users).where(eq(users.id, user.id));
-  return row?.on ?? true;
+/** What a person chooses to be told about: the master email switch, email per kind, and the inbox per kind. */
+export type NotificationPreferences = {
+  email: boolean;
+  emailMentions: boolean;
+  emailAssignments: boolean;
+  emailReminders: boolean;
+  inAppMentions: boolean;
+  inAppAssignments: boolean;
+};
+
+export const notificationPreferenceKeys = ["email", "emailMentions", "emailAssignments", "emailReminders", "inAppMentions", "inAppAssignments"] as const;
+export type NotificationPreferenceKey = (typeof notificationPreferenceKeys)[number];
+
+const preferenceColumns = {
+  email: users.emailNotifications,
+  emailMentions: users.emailMentions,
+  emailAssignments: users.emailAssignments,
+  emailReminders: users.emailReminders,
+  inAppMentions: users.inAppMentions,
+  inAppAssignments: users.inAppAssignments,
+} as const;
+
+/** The person's notification choices (when a Workspace has no email set up, the email ones simply have no effect). */
+export async function getNotificationPreferences(user: CurrentUser): Promise<NotificationPreferences> {
+  const [row] = await db.select(preferenceColumns).from(users).where(eq(users.id, user.id));
+  return row ?? { email: true, emailMentions: true, emailAssignments: true, emailReminders: true, inAppMentions: true, inAppAssignments: true };
 }
 
 /** Whether sign-in asks this person for an authenticator code (two-factor authentication). */
@@ -78,9 +100,10 @@ export async function getTwoFactorEnabled(user: CurrentUser): Promise<boolean> {
   return row?.on ?? false;
 }
 
-/** Turns emails about @mentions and assignments on or off for this person, in every Workspace. In-app notifications are not affected. */
-export async function setEmailNotifications(user: CurrentUser, on: boolean): Promise<AccountResult> {
-  await db.update(users).set({ emailNotifications: on, updatedAt: new Date() }).where(eq(users.id, user.id));
+/** Changes one notification choice for this person, in every Workspace. */
+export async function setNotificationPreference(user: CurrentUser, key: NotificationPreferenceKey, on: boolean): Promise<AccountResult> {
+  const column = { email: "emailNotifications", emailMentions: "emailMentions", emailAssignments: "emailAssignments", emailReminders: "emailReminders", inAppMentions: "inAppMentions", inAppAssignments: "inAppAssignments" }[key];
+  await db.update(users).set({ [column]: on, updatedAt: new Date() }).where(eq(users.id, user.id));
   return { ok: true };
 }
 

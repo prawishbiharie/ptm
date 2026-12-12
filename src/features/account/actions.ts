@@ -12,7 +12,9 @@ import {
   getTwoFactorEnabled,
   requestEmailChange,
   requestVerification,
-  setEmailNotifications,
+  notificationPreferenceKeys,
+  setNotificationPreference,
+  type NotificationPreferenceKey,
   signOutDevice,
   signOutOtherDevices,
   updateName,
@@ -46,10 +48,10 @@ export async function changeEmailAction(newEmail: string, password: string): Pro
   return requestEmailChange(await requireUser(), newEmail, password);
 }
 
-/** Turns emails about mentions and assignments on or off for the signed-in person. */
-export async function setEmailNotificationsAction(on: boolean): Promise<AccountResult> {
-  if (typeof on !== "boolean") return { ok: false, error: "That setting is not valid." };
-  const result = await setEmailNotifications(await requireUser(), on);
+/** Changes one notification choice (an email or inbox switch) for the signed-in person. */
+export async function setNotificationPreferenceAction(key: NotificationPreferenceKey, on: boolean): Promise<AccountResult> {
+  if (typeof on !== "boolean" || !notificationPreferenceKeys.includes(key)) return { ok: false, error: "That setting is not valid." };
+  const result = await setNotificationPreference(await requireUser(), key, on);
   if (result.ok) revalidatePath("/account", "layout");
   return result;
 }
