@@ -99,6 +99,10 @@ export function describeWorkspaceActivity(action: string, changes: Record<string
       return `renamed the Workspace from ${quote(text(c.from))} to ${quote(text(c.to))}`;
     case "workspace.email_settings_changed":
       return c.enabled === false ? "turned off sending email" : `updated the email (SMTP) settings${text(c.host) ? ` for ${text(c.host)}` : ""}`;
+    case "workspace.imported": {
+      const n = typeof c.projects === "number" ? c.projects : 0;
+      return `imported ${n} project${n === 1 ? "" : "s"} from an export file${typeof c.tasks === "number" ? ` (${c.tasks} tasks)` : ""}`;
+    }
     case "workspace.exported":
       return `exported the Workspace data${text(c.format) ? ` (${text(c.format).toUpperCase()})` : ""}`;
     case "trash.item_deleted":
@@ -129,6 +133,8 @@ export function describeWorkspaceActivity(action: string, changes: Record<string
       return "left the Workspace";
     case "project.created":
       return `created the project ${quote(text(c.project))}`;
+    case "project.imported":
+      return `imported the project ${quote(text(c.project))} from an export file`;
     case "project.duplicated":
       return `duplicated the project ${quote(text(c.from))} as ${quote(text(c.project))}`;
     case "project.created_from_template":
