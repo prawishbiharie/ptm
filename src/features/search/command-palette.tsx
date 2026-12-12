@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArchiveRestore, CalendarDays, CheckSquare, Download, FileStack, Flag, Folder, FolderPlus, Inbox, KeyRound, Bell, Plus, Search, Settings, Sun, Tag, Trash2, UserCog, Users } from "lucide-react";
+import { ArchiveRestore, CalendarDays, CheckSquare, Download, Flag, Folder, FolderPlus, Inbox, KeyRound, LayoutTemplate, Bell, Plus, Search, Settings, Sun, Tag, Trash2, UserCog, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -188,7 +188,7 @@ function Palette({ recentProjects, canEditWorkspace, close }: { recentProjects: 
       { id: "action-account", group: "Actions", label: "Account settings", icon: <UserCog size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/account") },
       { id: "action-account-security", group: "Actions", label: "Account security (password, two-factor, devices)", icon: <KeyRound size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/account/security") },
       { id: "action-account-notifications", group: "Actions", label: "Email notification settings", icon: <Bell size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/account/notifications") },
-      { id: "action-templates", group: "Actions", label: "Project templates", icon: <FileStack size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/settings/templates") },
+      { id: "action-templates", group: "Actions", label: "Go to Templates", icon: <LayoutTemplate size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/templates") },
       { id: "action-recently-deleted", group: "Actions", label: "Recently deleted Workspaces", icon: <ArchiveRestore size={16} strokeWidth={1.75} aria-hidden="true" />, run: go("/recently-deleted") },
       ...(canEditWorkspace
         ? [

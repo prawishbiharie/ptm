@@ -7,14 +7,18 @@ import { cn } from "@/lib/cn";
 /** A sidebar row that links somewhere and highlights when that page is open. */
 export function NavLink({
   href,
+  prefix = false,
   className,
   children,
 }: {
   href: string;
+  /** Also highlight on pages below `href` (a list and its detail pages). */
+  prefix?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
-  const active = usePathname() === href;
+  const pathname = usePathname();
+  const active = pathname === href || (prefix && pathname.startsWith(`${href}/`));
   return (
     <Link
       href={href}

@@ -10,7 +10,7 @@ import { viewPrefsSchema } from "@/lib/view-prefs";
 import { MAX_PROJECT_DESCRIPTION_LENGTH, tidyDescription } from "@/lib/project-settings";
 import { canEditWorkspace } from "@/lib/roles";
 import { createProject, type CreateProjectResult } from "@/server/projects/create-project";
-import { createFromTemplate, deleteTemplate, duplicateProject, saveTemplate } from "@/server/projects/templates";
+import { createFromTemplate, duplicateProject, saveTemplate } from "@/server/projects/templates";
 import { findProjectForUser, saveSidebarOrder, saveViewPrefs, setProjectFavorite } from "@/server/projects/queries";
 import { getActiveWorkspace, listUserWorkspaces } from "@/server/workspaces/context";
 
@@ -105,7 +105,7 @@ export async function duplicateProjectAction(input: z.input<typeof copySchema>):
 }
 
 /** Saves a project's statuses, sections and (when asked) open tasks as a Workspace template. Owners and Admins only. */
-export async function saveTemplateAction(projectUuidValue: string, name: string, includeTasks: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function saveTemplateAction(projectUuidValue: string, name: string, includeTasks: boolean): Promise<{ ok: true; uuid: string } | { ok: false; error: string }> {
   const parsed = z.object({ uuid: z.uuid(), name: z.string().trim().min(1, "Enter a template name.").max(80, "Use 80 characters or fewer.") }).safeParse({ uuid: projectUuidValue, name });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const user = await requireUser();
@@ -116,16 +116,4 @@ export async function saveTemplateAction(projectUuidValue: string, name: string,
   const result = await saveTemplate(found.workspace, found.project.id, parsed.data.name, includeTasks === true);
   if (result.ok) revalidatePath("/", "layout");
   return result;
-}
-
-/** Deletes a template. Projects already made from it are not touched. Owners and Admins only. */
-export async function deleteTemplateAction(uuid: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const parsed = projectUuid.safeParse(uuid);
-  if (!parsed.success) return { ok: false, error: "That template is not valid." };
-  const user = await requireUser();
-  const workspace = await getActiveWorkspace(user);
-  if (!canEditWorkspace(workspace.role)) return { ok: false, error: "Only Owners and Admins can delete templates." };
-  await deleteTemplate(workspace, parsed.data);
-  revalidatePath("/", "layout");
-  return { ok: true };
 }

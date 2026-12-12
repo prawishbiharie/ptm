@@ -1,0 +1,2 @@
+ALTER TABLE "project_templates" ADD COLUMN "description" text DEFAULT '' NOT NULL;--> statement-breakpoint
+ALTER TABLE "project_templates" ADD CONSTRAINT "project_templates_description_length" CHECK (char_length("project_templates"."description") <= 300);

@@ -1,9 +1,9 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db";
-import { labels, projects, projectTemplates, sections, statuses, taskLabels, tasks } from "@/server/db/schema";
+import { labels, phases, projects, projectTemplates, sections, statuses, taskLabels, tasks } from "@/server/db/schema";
 import { addDays } from "@/lib/dates";
-import { MAX_TEMPLATES, MAX_TEMPLATE_SUBTASKS, MAX_TEMPLATE_TASKS, templateSnapshotSchema, type TemplateSnapshot } from "@/lib/project-template";
+import { MAX_TEMPLATES, MAX_TEMPLATE_SUBTASKS, MAX_TEMPLATE_TASKS, templateProblem, templateSnapshotSchema, type TemplateSnapshot } from "@/lib/project-template";
 import { findStandardTemplate, standardTemplates } from "@/lib/standard-templates";
 import { recordProjectActivity, recordWorkspaceActivity } from "@/server/activity/log";
 import { keyTaken } from "./create-project";
@@ -11,13 +11,26 @@ import type { WorkspaceContext } from "@/server/workspaces/context";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** `uuid` is the template's id: a uuid for a saved one, `std:…` for one that ships with PTM (see `src/lib/standard-templates.ts`). */
-export type TemplateSummary = { uuid: string; name: string; taskCount: number; builtIn: boolean };
+export type TemplateOption = { uuid: string; name: string; builtIn: boolean };
+export type TemplateSummary = {
+  uuid: string;
+  name: string;
+  description: string;
+  builtIn: boolean;
+  updatedAt: string;
+  statusCount: number;
+  sectionCount: number;
+  phaseCount: number;
+  /** Top-level tasks; `subtaskCount` counts the ones under them. */
+  taskCount: number;
+  subtaskCount: number;
+};
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 
 /**
- * Copies what a new project needs from an existing one: its statuses and sections and, when asked, its open tasks
+ * Copies what a new project needs from an existing one: its statuses, sections and open phases and, when asked, its open tasks
  * (not done or canceled; none deleted or archived) with their open subtasks. People, comments and activity stay behind.
  * Due dates become days after the earliest due date, so they can be moved to any start date.
  */
@@ -33,18 +46,31 @@ async function snapshotProject(ws: WorkspaceContext, projectId: number, includeT
     .where(and(eq(sections.workspaceId, ws.id), eq(sections.projectId, projectId)))
     .orderBy(asc(sections.position), asc(sections.id));
 
+  // Open phases only: a finished stage is history, not a plan.
+  const phaseRows = await db
+    .select({ id: phases.id, name: phases.name, startDate: phases.startDate, targetDate: phases.targetDate })
+    .from(phases)
+    .where(and(eq(phases.workspaceId, ws.id), eq(phases.projectId, projectId), isNull(phases.completedAt)))
+    .orderBy(asc(phases.position), asc(phases.id));
+  const phaseDays = phaseRows.flatMap((p) => [p.startDate, p.targetDate]).filter((d): d is string => d !== null);
+  const earliestPhaseDay = phaseDays.length ? [...phaseDays].sort()[0] : null;
+  const daysFrom = (base: string | null, day: string | null) => (base && day ? Math.max(0, Math.round((Date.parse(day) - Date.parse(base)) / 86_400_000)) : null);
+  const withPhases = (base: string | null) => phaseRows.map((p) => ({ name: p.name, startOffset: daysFrom(base, p.startDate), targetOffset: daysFrom(base, p.targetDate) }));
+
   const snapshot: TemplateSnapshot = {
     statuses: statusRows.map((s) => ({ name: s.name, category: s.category, isDefault: s.isDefault })),
     sections: sectionRows.map((s) => s.name),
+    phases: withPhases(earliestPhaseDay),
     tasks: [],
   };
-  if (!includeTasks) return { ok: true, snapshot, firstDue: null };
+  if (!includeTasks) return { ok: true, snapshot, firstDue: earliestPhaseDay };
 
   const rows = await db
     .select({
       id: tasks.id,
       parentId: tasks.parentTaskId,
       sectionId: tasks.sectionId,
+      phaseId: tasks.phaseId,
       statusId: tasks.statusId,
       title: tasks.title,
       priority: tasks.priority,
@@ -75,8 +101,9 @@ async function snapshotProject(ws: WorkspaceContext, projectId: number, includeT
     : [];
   const labelsOf = (id: number) => labelRows.filter((l) => l.taskId === id).map((l) => l.name);
 
-  const dues = rows.filter((r) => r.dueAt).map((r) => dayOf(r.dueAt!));
+  const dues = [...rows.filter((r) => r.dueAt).map((r) => dayOf(r.dueAt!)), ...phaseDays];
   const first = dues.length ? dues.sort()[0] : null;
+  snapshot.phases = withPhases(first);
   const offset = (due: Date | null) => (due && first ? Math.round((Date.parse(dayOf(due)) - Date.parse(first)) / 86_400_000) : null);
   const statusIndex = (id: number) => Math.max(0, statusRows.findIndex((s) => s.id === id));
 
@@ -89,6 +116,7 @@ async function snapshotProject(ws: WorkspaceContext, projectId: number, includeT
       labels: labelsOf(t.id),
       dueOffset: offset(t.dueAt),
       description: t.description ?? null,
+      phaseIndex: t.phaseId === null ? null : (phaseRows.findIndex((p) => p.id === t.phaseId) >= 0 ? phaseRows.findIndex((p) => p.id === t.phaseId) : null),
       sectionIndex: t.sectionId === null ? null : (sectionRows.findIndex((s) => s.id === t.sectionId) >= 0 ? sectionRows.findIndex((s) => s.id === t.sectionId) : null),
       subtasks: subs.map((s) => ({
         title: s.title,
@@ -130,6 +158,24 @@ async function insertFromSnapshot(
       ).sort((a, b) => a.position - b.position)
     : [];
 
+  const phaseRows = snapshot.phases.length
+    ? (
+        await tx
+          .insert(phases)
+          .values(
+            snapshot.phases.map((p, i) => ({
+              workspaceId: ws.id,
+              projectId: project.id,
+              name: p.name,
+              startDate: p.startOffset === null ? null : addDays(input.startDate, p.startOffset),
+              targetDate: p.targetOffset === null ? null : addDays(input.startDate, p.targetOffset),
+              position: (i + 1) * 1000,
+            })),
+          )
+          .returning({ id: phases.id, position: phases.position })
+      ).sort((a, b) => a.position - b.position)
+    : [];
+
   const wanted = [...new Set(snapshot.tasks.flatMap((t) => [...t.labels, ...t.subtasks.flatMap((s) => s.labels)]).map((n) => n.toLowerCase()))];
   const labelRows = wanted.length
     ? await tx
@@ -148,6 +194,7 @@ async function insertFromSnapshot(
     projectId: project.id,
     number: number++,
     sectionId: t.sectionIndex === null ? null : (sectionRows[t.sectionIndex]?.id ?? null),
+    phaseId: t.phaseIndex === null ? null : (phaseRows[t.phaseIndex]?.id ?? null),
     statusId: statusId(t.statusIndex),
     title: t.title,
     description: t.description as never,
@@ -240,41 +287,164 @@ export async function duplicateProject(
   );
 }
 
-/** Saves a project's setup as a template (Owners and Admins; the caller has checked). */
-export async function saveTemplate(ws: WorkspaceContext, projectId: number, name: string, includeTasks: boolean): Promise<Result> {
+const NAME_TAKEN = "A template with that name already exists.";
+const isDuplicate = (error: unknown) => (error as { cause?: { code?: string } }).cause?.code === "23505";
+
+/** What a template card and the editor need. `uuid` is a saved template's uuid, or `std:…` for one that ships with PTM. */
+export type TemplateDetail = {
+  uuid: string;
+  name: string;
+  description: string;
+  builtIn: boolean;
+  /** ISO time of the last change; the editor sends it back so a change made elsewhere in between is noticed. */
+  updatedAt: string;
+  snapshot: TemplateSnapshot;
+};
+
+/** A snapshot with one of each status category and nothing else: where a template made from scratch starts. */
+export const blankSnapshot = (): TemplateSnapshot => ({
+  statuses: [
+    { name: "To do", category: "not_started", isDefault: true },
+    { name: "In progress", category: "active", isDefault: false },
+    { name: "Done", category: "done", isDefault: false },
+    { name: "Canceled", category: "canceled", isDefault: false },
+  ],
+  sections: [],
+  phases: [],
+  tasks: [],
+});
+
+async function checkRoom(ws: WorkspaceContext): Promise<Result> {
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(projectTemplates).where(eq(projectTemplates.workspaceId, ws.id));
-  if (n >= MAX_TEMPLATES) return { ok: false, error: `A Workspace keeps at most ${MAX_TEMPLATES} templates.` };
+  return n >= MAX_TEMPLATES ? { ok: false, error: `A Workspace keeps at most ${MAX_TEMPLATES} templates.` } : { ok: true };
+}
+
+async function insertTemplate(ws: WorkspaceContext, input: { name: string; description: string; snapshot: TemplateSnapshot }, activity: Record<string, string>, action: string): Promise<Result<{ uuid: string }>> {
+  const room = await checkRoom(ws);
+  if (!room.ok) return room;
+  try {
+    const uuid = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(projectTemplates)
+        .values({ workspaceId: ws.id, name: input.name, description: input.description, data: input.snapshot, createdByMemberId: ws.memberId })
+        .returning({ uuid: projectTemplates.uuid });
+      await recordWorkspaceActivity(tx, ws, action, { template: input.name, ...activity });
+      return row.uuid;
+    });
+    return { ok: true, uuid };
+  } catch (error) {
+    if (isDuplicate(error)) return { ok: false, error: NAME_TAKEN };
+    throw error;
+  }
+}
+
+/** Saves a project's setup as a template (Owners and Admins; the caller has checked). */
+export async function saveTemplate(ws: WorkspaceContext, projectId: number, name: string, includeTasks: boolean, description = ""): Promise<Result<{ uuid: string }>> {
   const snap = await snapshotProject(ws, projectId, includeTasks);
   if (!snap.ok) return snap;
   const valid = templateSnapshotSchema.safeParse(snap.snapshot);
-  if (!valid.success) return { ok: false, error: "This project has too many statuses or sections for a template." };
+  if (!valid.success) return { ok: false, error: "This project has too many statuses, sections or phases for a template." };
+  const [source] = await db.select({ name: projects.name }).from(projects).where(and(eq(projects.workspaceId, ws.id), eq(projects.id, projectId)));
+  return insertTemplate(ws, { name, description, snapshot: valid.data }, { project: source?.name ?? "a project" }, "template.saved");
+}
+
+/** A new, empty template (statuses only), or a copy of an existing one when `copyOf` is given. */
+export async function createTemplate(ws: WorkspaceContext, input: { name: string; description: string; copyOf?: string }): Promise<Result<{ uuid: string }>> {
+  let snapshot = blankSnapshot();
+  if (input.copyOf) {
+    const source = await getTemplate(ws, input.copyOf);
+    if (!source) return { ok: false, error: "That template no longer exists." };
+    snapshot = source.snapshot;
+  }
+  return insertTemplate(ws, { name: input.name, description: input.description, snapshot }, input.copyOf ? { from: input.copyOf } : {}, "template.created");
+}
+
+/** A copy of a template (saved or standard) under a free name, "Name copy", "Name copy 2"… */
+export async function duplicateTemplate(ws: WorkspaceContext, uuid: string): Promise<Result<{ uuid: string }>> {
+  const source = await getTemplate(ws, uuid);
+  if (!source) return { ok: false, error: "That template no longer exists." };
+  const taken = new Set((await db.select({ name: projectTemplates.name }).from(projectTemplates).where(eq(projectTemplates.workspaceId, ws.id))).map((r) => r.name.toLowerCase()));
+  const base = source.name.slice(0, 70);
+  let name = `${base} copy`;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} copy ${n}`;
+  const result = await insertTemplate(ws, { name, description: source.description, snapshot: source.snapshot }, { from: source.name }, "template.duplicated");
+  return result;
+}
+
+/** One template by id, or null. */
+export async function getTemplate(ws: WorkspaceContext, uuid: string): Promise<TemplateDetail | null> {
+  const standard = findStandardTemplate(uuid);
+  if (standard) return { uuid: standard.id, name: standard.name, description: standard.summary, builtIn: true, updatedAt: new Date(0).toISOString(), snapshot: standard.snapshot };
+  if (!/^[0-9a-f-]{36}$/i.test(uuid)) return null;
+  const [row] = await db
+    .select({ uuid: projectTemplates.uuid, name: projectTemplates.name, description: projectTemplates.description, data: projectTemplates.data, updatedAt: projectTemplates.updatedAt })
+    .from(projectTemplates)
+    .where(and(eq(projectTemplates.workspaceId, ws.id), eq(projectTemplates.uuid, uuid)));
+  if (!row) return null;
+  const parsed = templateSnapshotSchema.safeParse(row.data);
+  return { uuid: row.uuid, name: row.name, description: row.description, builtIn: false, updatedAt: row.updatedAt.toISOString(), snapshot: parsed.success ? parsed.data : blankSnapshot() };
+}
+
+/**
+ * Saves the editor's whole template. `expectedUpdatedAt` is the time the editor last saw: when the template has changed since
+ * (someone else saved), nothing is written and the person is told to reload, so one admin never silently overwrites another.
+ */
+export async function updateTemplate(
+  ws: WorkspaceContext,
+  uuid: string,
+  input: { name: string; description: string; snapshot: TemplateSnapshot; expectedUpdatedAt: string },
+): Promise<Result<{ updatedAt: string }>> {
+  const problem = templateProblem(input.snapshot);
+  if (problem) return { ok: false, error: problem };
   try {
-    await db.transaction(async (tx) => {
-      await tx.insert(projectTemplates).values({ workspaceId: ws.id, name, data: snap.snapshot, createdByMemberId: ws.memberId });
-      const [source] = await tx.select({ name: projects.name }).from(projects).where(and(eq(projects.workspaceId, ws.id), eq(projects.id, projectId)));
-      await recordWorkspaceActivity(tx, ws, "template.saved", { template: name, project: source?.name ?? "a project" });
-    });
+    const [row] = await db
+      .update(projectTemplates)
+      .set({ name: input.name, description: input.description, data: input.snapshot })
+      .where(and(eq(projectTemplates.workspaceId, ws.id), eq(projectTemplates.uuid, uuid), // The database keeps microseconds, the browser only milliseconds.
+        sql`date_trunc('milliseconds', ${projectTemplates.updatedAt}) = ${input.expectedUpdatedAt}::timestamptz`))
+      .returning({ updatedAt: projectTemplates.updatedAt });
+    if (row) return { ok: true, updatedAt: row.updatedAt.toISOString() };
   } catch (error) {
-    if ((error as { cause?: { code?: string } }).cause?.code === "23505") return { ok: false, error: "A template with that name already exists." };
+    if (isDuplicate(error)) return { ok: false, error: NAME_TAKEN };
     throw error;
   }
-  return { ok: true };
+  const [exists] = await db.select({ id: projectTemplates.id }).from(projectTemplates).where(and(eq(projectTemplates.workspaceId, ws.id), eq(projectTemplates.uuid, uuid)));
+  return { ok: false, error: exists ? "Someone else changed this template. Reload the page to see their version." : "This template was deleted." };
 }
 
 export async function listTemplates(ws: WorkspaceContext): Promise<TemplateSummary[]> {
   const rows = await db
-    .select({ uuid: projectTemplates.uuid, name: projectTemplates.name, data: projectTemplates.data })
+    .select({ uuid: projectTemplates.uuid, name: projectTemplates.name, description: projectTemplates.description, data: projectTemplates.data, updatedAt: projectTemplates.updatedAt })
     .from(projectTemplates)
     .where(eq(projectTemplates.workspaceId, ws.id))
-    .orderBy(desc(projectTemplates.createdAt));
-  const saved = rows.map((r) => ({
-    uuid: r.uuid,
-    name: r.name,
-    taskCount: Array.isArray((r.data as { tasks?: unknown[] }).tasks) ? (r.data as { tasks: unknown[] }).tasks.length : 0,
-    builtIn: false,
-  }));
+    .orderBy(desc(projectTemplates.updatedAt));
+  const counts = (data: unknown) => {
+    const parsed = templateSnapshotSchema.safeParse(data);
+    return parsed.success ? counted(parsed.data) : { statusCount: 0, sectionCount: 0, phaseCount: 0, taskCount: 0, subtaskCount: 0 };
+  };
+  const saved = rows.map((r) => ({ uuid: r.uuid, name: r.name, description: r.description, builtIn: false, updatedAt: r.updatedAt.toISOString(), ...counts(r.data) }));
   // The Workspace's own first, then the ones that come with PTM.
-  return [...saved, ...standardTemplates.map((t) => ({ uuid: t.id, name: t.name, taskCount: t.snapshot.tasks.length, builtIn: true }))];
+  return [...saved, ...standardTemplates.map((t) => ({ uuid: t.id, name: t.name, description: t.summary, builtIn: true, updatedAt: new Date(0).toISOString(), ...counted(t.snapshot) }))];
+}
+
+/** Just the names, for the New project dialog's "Start from" list (it is loaded with every page, so it stays light). */
+export async function listTemplateOptions(ws: WorkspaceContext): Promise<TemplateOption[]> {
+  const rows = await db
+    .select({ uuid: projectTemplates.uuid, name: projectTemplates.name })
+    .from(projectTemplates)
+    .where(eq(projectTemplates.workspaceId, ws.id))
+    .orderBy(asc(sql`lower(${projectTemplates.name})`));
+  return [...rows.map((r) => ({ ...r, builtIn: false })), ...standardTemplates.map((t) => ({ uuid: t.id, name: t.name, builtIn: true }))];
+}
+
+function counted(snapshot: TemplateSnapshot) {
+  return {
+    statusCount: snapshot.statuses.length,
+    sectionCount: snapshot.sections.length,
+    phaseCount: snapshot.phases.length,
+    taskCount: snapshot.tasks.length,
+    subtaskCount: snapshot.tasks.reduce((n, t) => n + t.subtasks.length, 0),
+  };
 }
 
 export async function deleteTemplate(ws: WorkspaceContext, uuid: string): Promise<void> {

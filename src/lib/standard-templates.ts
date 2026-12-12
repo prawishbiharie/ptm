@@ -17,6 +17,7 @@ const task = (title: string, section: number | null, dueOffset: number | null, s
   priority,
   statusIndex: 0,
   sectionIndex: section,
+  phaseIndex: null,
   labels: [],
   dueOffset,
   description: null,
@@ -32,7 +33,9 @@ const basic = [
 
 export type StandardTemplate = { id: string; name: string; summary: string; snapshot: TemplateSnapshot };
 
-export const standardTemplates: StandardTemplate[] = [
+type RawTemplate = Omit<StandardTemplate, "snapshot"> & { snapshot: Omit<TemplateSnapshot, "phases"> };
+
+const raw: RawTemplate[] = [
   {
     id: "std:software",
     name: "Software project",
@@ -136,6 +139,9 @@ export const standardTemplates: StandardTemplate[] = [
     },
   },
 ];
+
+/** The standard templates, as a snapshot each (none has phases yet). */
+export const standardTemplates: StandardTemplate[] = raw.map((t) => ({ ...t, snapshot: { phases: [], ...t.snapshot } }));
 
 /** A standard template by id, or undefined. */
 export function findStandardTemplate(id: string) {
