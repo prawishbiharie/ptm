@@ -516,7 +516,7 @@ export function TemplateEditor({ template }: Props) {
           : (save.text ?? "Not saved");
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <input

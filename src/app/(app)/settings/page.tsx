@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SettingsSection } from "@/features/settings/settings-section";
 import { WorkspaceNameForm } from "@/features/settings/workspace-name-form";
 import { canEditWorkspace, roleLabel } from "@/lib/roles";
 import { requireUser } from "@/server/auth/session";
@@ -16,13 +17,12 @@ export default async function Settings() {
 
   return (
     <>
-      <WorkspaceNameForm name={workspace.name} canEdit={canEditWorkspace(workspace.role)} />
+      <SettingsSection first id="workspace-name" title="Workspace name" description="Shown in the sidebar and to everyone you invite.">
+        <WorkspaceNameForm name={workspace.name} canEdit={canEditWorkspace(workspace.role)} />
+      </SettingsSection>
 
-      <section aria-labelledby="workspace-overview" className="mt-8 max-w-xl border-t border-line pt-5">
-        <h2 id="workspace-overview" className="m-0 text-[13px] font-medium text-fg">
-          Overview
-        </h2>
-        <dl className="m-0 mt-3 grid grid-cols-[8rem_1fr] gap-y-2 text-[13px]">
+      <SettingsSection id="workspace-overview" title="Overview">
+        <dl className="m-0 grid grid-cols-[8rem_1fr] gap-y-2 text-[13px]">
           <dt className="text-fg-3">Created</dt>
           <dd className="m-0 text-fg-2">{created(overview.createdAt)}</dd>
           <dt className="text-fg-3">Members</dt>
@@ -38,7 +38,7 @@ export default async function Settings() {
           <dt className="text-fg-3">Your role</dt>
           <dd className="m-0 text-fg-2">{roleLabel[workspace.role]}</dd>
         </dl>
-      </section>
+      </SettingsSection>
     </>
   );
 }

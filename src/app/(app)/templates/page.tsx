@@ -24,7 +24,7 @@ export default async function TemplatesPage() {
       >
         Templates
       </PageTitle>
-      <p className="-mt-2 mb-6 max-w-2xl text-[13px] text-fg-3">
+      <p className="-mt-2 mb-6 text-[13px] text-fg-3">
         A template is a ready-made project: its statuses, sections, phases and tasks. Pick one when you create a project, and its dates count from the day you choose.
       </p>
       <TemplateGallery own={ownOnes} standard={templates.filter((t) => t.builtIn)} canEdit={canEdit} canUse={workspace.role !== "guest"} />

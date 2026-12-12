@@ -10,6 +10,7 @@ import { safe } from "@/lib/safe-action";
 import { useCloseWhenArrived } from "@/lib/use-close-when-arrived";
 import { useToast } from "@/features/shell/toast";
 import { duplicateProjectAction, saveTemplateAction } from "./actions";
+import { SettingsSection } from "@/features/settings/settings-section";
 
 /** Duplicate this project, or (Owners and Admins) save its setup as a template, on the project settings page. */
 export function ProjectCopySection({
@@ -25,13 +26,11 @@ export function ProjectCopySection({
 }) {
   const [dialog, setDialog] = useState<"duplicate" | "template" | null>(null);
   return (
-    <section aria-labelledby="project-copy" className="mt-8 max-w-2xl border-t border-line pt-5">
-      <h2 id="project-copy" className="m-0 text-[13px] font-medium text-fg">
-        Copy this project
-      </h2>
-      <p className="mb-3 mt-1 text-[13px] text-fg-3">
-        Start a new project with the same statuses and sections{canSaveTemplate ? ", or keep this setup as a template for everyone in the Workspace" : ""}. People, comments and history are never copied.
-      </p>
+    <SettingsSection
+      id="project-copy"
+      title="Copy this project"
+      description={`Start a new project with the same statuses and sections${canSaveTemplate ? ", or keep this setup as a template for everyone in the Workspace" : ""}. People, comments and history are never copied.`}
+    >
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" onClick={() => setDialog("duplicate")}>
           Duplicate project
@@ -48,7 +47,7 @@ export function ProjectCopySection({
           {dialog === "template" && <TemplateForm projectUuid={projectUuid} name={name} onDone={() => setDialog(null)} />}
         </DialogContent>
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }
 

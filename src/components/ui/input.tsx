@@ -10,12 +10,15 @@ import { cn } from "@/lib/cn";
  */
 export function TextField({
   label,
+  labelHidden,
   error,
   hint,
   className,
   ...props
 }: Omit<React.ComponentProps<typeof BaseInput>, "className"> & {
   label: string;
+  /** Keep the label for screen readers only, when the page already shows it as a heading beside the field. */
+  labelHidden?: boolean;
   error?: string;
   hint?: string;
   className?: string;
@@ -24,7 +27,7 @@ export function TextField({
   const messageId = `${id}-message`;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-[13px] font-medium text-fg">
+      <label htmlFor={id} className={cn("text-[13px] font-medium text-fg", labelHidden && "sr-only")}>
         {label}
       </label>
       <BaseInput

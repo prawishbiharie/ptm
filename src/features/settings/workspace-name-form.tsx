@@ -17,7 +17,6 @@ export function WorkspaceNameForm({ name, canEdit }: { name: string; canEdit: bo
   if (!canEdit) {
     return (
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium text-fg">Workspace name</span>
         <p className="text-sm text-fg">{name}</p>
         <p className="text-xs text-fg-3">Only an Owner or Admin can change this.</p>
       </div>
@@ -45,11 +44,11 @@ export function WorkspaceNameForm({ name, canEdit }: { name: string; canEdit: bo
     <form onSubmit={save} className="flex max-w-md flex-col gap-3">
       <TextField
         label="Workspace name"
+        labelHidden
         value={value}
         maxLength={MAX_WORKSPACE_NAME_LENGTH}
         autoComplete="off"
         error={error}
-        hint="Shown in the sidebar and to everyone you invite."
         onChange={(event) => {
           setValue(event.target.value);
           setError(undefined);

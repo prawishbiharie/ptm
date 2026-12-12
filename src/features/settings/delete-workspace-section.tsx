@@ -6,6 +6,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { TextField } from "@/components/ui/input";
 import { deleteWorkspaceAction } from "./actions";
 import { safe } from "@/lib/safe-action";
+import { SettingsSection } from "@/features/settings/settings-section";
 
 const tidy = (value: string) => value.trim().replace(/\s+/g, " ");
 
@@ -27,11 +28,8 @@ export function DeleteWorkspaceSection({ name, memberCount }: { name: string; me
   }
 
   return (
-    <section aria-labelledby="workspace-delete" className="max-w-xl">
-      <h2 id="workspace-delete" className="m-0 text-[13px] font-medium text-fg">
-        Delete Workspace
-      </h2>
-      <div className="mt-3 flex items-start justify-between gap-4">
+    <SettingsSection first id="workspace-delete" title="Delete Workspace">
+      <div className="flex items-start justify-between gap-4">
         <p className="m-0 text-[13px] text-fg-2">
           Deleting this Workspace hides all its projects, tasks and comments from everyone in it, right away. You can restore it for 30 days from “Recently deleted Workspaces” in the
           Workspace menu; after that it is erased for good.
@@ -82,6 +80,6 @@ export function DeleteWorkspaceSection({ name, memberCount }: { name: string; me
           </form>
         </DialogContent>
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }

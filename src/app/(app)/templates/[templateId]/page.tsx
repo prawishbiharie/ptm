@@ -35,7 +35,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ templ
         <TemplateEditor key={template.uuid} template={{ uuid: template.uuid, name: template.name, description: template.description, updatedAt: template.updatedAt, snapshot: template.snapshot }} />
       ) : (
         <>
-          {template.description && <p className="-mt-2 mb-2 max-w-2xl text-[13px] text-fg-2">{template.description}</p>}
+          {template.description && <p className="-mt-2 mb-2 text-[13px] text-fg-2">{template.description}</p>}
           <TemplatePreview
             snapshot={template.snapshot}
             note={template.builtIn ? (canEdit ? "This one comes with PTM and cannot be changed. Duplicate it to make your own version." : "This one comes with PTM.") : undefined}

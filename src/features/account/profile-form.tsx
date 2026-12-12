@@ -35,11 +35,11 @@ export function ProfileForm({ name }: { name: string }) {
     <form onSubmit={save} className="flex max-w-md flex-col gap-4">
       <TextField
         label="Name"
+        labelHidden
         value={value}
         maxLength={MAX_NAME_LENGTH}
         autoComplete="name"
         error={error}
-        hint="Shown to the people in your Workspaces: on tasks, comments and the Members page."
         onChange={(event) => {
           setValue(event.target.value);
           setError(undefined);

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { SettingsSection } from "@/features/settings/settings-section";
 
 type Preview = {
   workspaceName: string;
@@ -85,15 +86,16 @@ export function ImportSection() {
     });
 
   return (
-    <section aria-labelledby="workspace-import" className="mt-8 max-w-xl border-t border-line pt-5">
-      <h2 id="workspace-import" className="m-0 text-[13px] font-medium text-fg">
-        Import
-      </h2>
-      <p className="mb-3 mt-1 text-xs text-fg-3">
-        Bring projects in from a zip or <code className="font-mono">workspace.json</code> made by Export, to restore a backup or to move work from another Workspace. They are
-        added as new projects; nothing you already have is changed or replaced. People are matched by email address.
-      </p>
-
+    <SettingsSection
+      id="workspace-import"
+      title="Import"
+      description={
+        <>
+          Bring projects in from a zip or <code className="font-mono">workspace.json</code> made by Export, to restore a backup or to move work from another Workspace. They are added as new projects;
+          nothing you already have is changed or replaced. People are matched by email address.
+        </>
+      }
+    >
       <div className="flex flex-wrap items-center gap-3">
         <input
           ref={input}
@@ -169,6 +171,6 @@ export function ImportSection() {
           .
         </div>
       )}
-    </section>
+    </SettingsSection>
   );
 }

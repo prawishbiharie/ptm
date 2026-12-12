@@ -22,7 +22,7 @@ export function Devices({ devices }: { devices: Device[] }) {
   }
 
   return (
-    <div className="max-w-xl">
+    <div>
       <ul className="m-0 list-none p-0">
         {devices.map((device) => (
           <li key={device.handle} className="flex items-center gap-3 border-b border-line px-1 py-2.5 text-sm last:border-b-0">

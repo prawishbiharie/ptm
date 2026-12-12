@@ -24,7 +24,6 @@ export function EmailSection({ email, verified }: { email: string; verified: boo
 
   return (
     <div className="flex max-w-md flex-col gap-1.5">
-      <span className="text-[13px] font-medium text-fg">Email</span>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-fg">{email}</span>
         {verified ? (
@@ -39,7 +38,6 @@ export function EmailSection({ email, verified }: { email: string; verified: boo
           </span>
         )}
       </div>
-      <p className="text-xs text-fg-3">You sign in with this address, and it is where password resets and invitations go.</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         {!verified && (
           <Button type="button" variant="secondary" onClick={sendLink} disabled={pending}>

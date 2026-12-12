@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { SettingsSection } from "@/features/settings/settings-section";
 
 type Format = "zip" | "json" | "csv";
 
@@ -41,14 +42,12 @@ export function ExportSection() {
   }
 
   return (
-    <section aria-labelledby="workspace-export" className="max-w-xl">
-      <h2 id="workspace-export" className="m-0 text-[13px] font-medium text-fg">
-        Export your data
-      </h2>
-      <p className="mb-3 mt-1 text-xs text-fg-3">
-        Download a copy of this Workspace: its people, labels, projects, statuses, sections, phases, tasks, subtasks, comments and change history (not the
-        Trash, passwords or private plans). It includes private projects and everyone&apos;s email address, so keep the file safe.
-      </p>
+    <SettingsSection
+      first
+      id="workspace-export"
+      title="Export your data"
+      description="Download a copy of this Workspace: its people, labels, projects, statuses, sections, phases, tasks, subtasks, comments and change history (not the Trash, passwords or private plans). It includes private projects and everyone's email address, so keep the file safe."
+    >
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="primary" disabled={busy !== null} onClick={() => download("zip")}>
           {busy === "zip" ? "Preparing…" : "Download everything (ZIP)"}
@@ -68,6 +67,6 @@ export function ExportSection() {
           {message?.text ?? ""}
         </p>
       </div>
-    </section>
+    </SettingsSection>
   );
 }
