@@ -277,7 +277,7 @@ export function PhasesManager({ projectUuid, phases, canEdit, serverToday }: { p
   const open = phases.filter((p) => !p.completed);
   const completed = phases.filter((p) => p.completed);
   return (
-    <div className="max-w-2xl">
+    <div>
       {canEdit && <AddPhase projectUuid={projectUuid} />}
       {phases.length === 0 ? (
         <EmptyState

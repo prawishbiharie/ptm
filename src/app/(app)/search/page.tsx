@@ -36,7 +36,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const results = q.trim() ? await fullSearch(workspace, q, await getToday()) : null;
 
   return (
-    <div className="mx-auto max-w-3xl px-8 pb-10 pt-6 @max-[600px]:px-5">
+    <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
       <div className="mb-5 flex items-center gap-3">
         <SidebarToggle className="-ml-2" />
         <h1 className="text-xl font-medium text-fg">Search</h1>
