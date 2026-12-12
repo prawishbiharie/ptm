@@ -1,7 +1,7 @@
 "use client";
 
 import { Menu as BaseMenu } from "@base-ui/react/menu";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { menuRowClass, surfaceClass } from "./surface";
 
@@ -14,17 +14,20 @@ export function MenuTrigger({ className, ...props }: React.ComponentProps<typeof
 export function MenuContent({
   align = "start",
   side = "bottom",
+  anchor,
   className,
   children,
 }: {
   align?: "start" | "center" | "end";
   side?: "top" | "bottom" | "left" | "right";
+  /** Where to open instead of at the trigger: a point, for a menu opened by a right-click. */
+  anchor?: { getBoundingClientRect: () => DOMRect };
   className?: string;
   children: React.ReactNode;
 }) {
   return (
     <BaseMenu.Portal>
-      <BaseMenu.Positioner side={side} align={align} sideOffset={6} className="z-50">
+      <BaseMenu.Positioner side={side} align={align} sideOffset={6} anchor={anchor} className="z-50">
         <BaseMenu.Popup className={cn(surfaceClass, "min-w-52", className)}>{children}</BaseMenu.Popup>
       </BaseMenu.Positioner>
     </BaseMenu.Portal>
@@ -117,5 +120,27 @@ export function MenuCheckboxItem({
         </BaseMenu.CheckboxItemIndicator>
       </span>
     </BaseMenu.CheckboxItem>
+  );
+}
+
+/** A menu inside a menu: `MenuSub` holds a `MenuSubTrigger` row and the `MenuSubContent` it opens to the side. */
+export const MenuSub = BaseMenu.SubmenuRoot;
+
+export function MenuSubTrigger({ children }: { children: React.ReactNode }) {
+  return (
+    <BaseMenu.SubmenuTrigger className={menuRowClass}>
+      {children}
+      <ChevronRight size={14} strokeWidth={1.75} className="ml-auto text-fg-3" aria-hidden="true" />
+    </BaseMenu.SubmenuTrigger>
+  );
+}
+
+export function MenuSubContent({ children }: { children: React.ReactNode }) {
+  return (
+    <BaseMenu.Portal>
+      <BaseMenu.Positioner side="right" align="start" sideOffset={4} className="z-50">
+        <BaseMenu.Popup className={cn(surfaceClass, "min-w-44")}>{children}</BaseMenu.Popup>
+      </BaseMenu.Positioner>
+    </BaseMenu.Portal>
   );
 }

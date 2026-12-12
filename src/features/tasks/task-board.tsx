@@ -1,5 +1,6 @@
 "use client";
 
+import { TaskContextMenu } from "./task-context-menu";
 import { markPanelPending } from "@/features/tasks/panel-pending";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -348,6 +349,7 @@ export function TaskBoard({
           <BoardCard task={activeTask} phaseName={phases.find((p) => p.uuid === activeTask.phaseUuid)?.name} category={statusOf.get(activeTask.statusUuid)?.category ?? "not_started"} today={today} className="rotate-1 shadow-lg shadow-black/15" />
         )}
       </DragOverlay>
+      <TaskContextMenu projectUuid={projectUuid} tasks={allTasks} today={today} hrefBase={`/projects/${projectUuid}?view=board&task=`} />
     </DndContext>
   );
 }

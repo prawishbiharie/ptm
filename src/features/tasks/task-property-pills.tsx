@@ -154,7 +154,7 @@ export function AssigneePicker({
 const toneText = { overdue: "text-danger-text", today: "text-warning-text", neutral: "text-fg" } as const;
 
 /** "Next week": the next Monday, or the one after when that is already tomorrow (so it never repeats "Tomorrow"). */
-function nextWeek(today: string) {
+export function nextWeek(today: string) {
   const untilMonday = ((8 - weekdayOf(today)) % 7) || 7;
   return addDays(today, untilMonday === 1 ? 8 : untilMonday);
 }
