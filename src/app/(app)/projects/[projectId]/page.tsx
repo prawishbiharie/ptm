@@ -124,8 +124,8 @@ export default async function ProjectPage({
               />
             )}
           </div>
-          {selectedTask && (
-            <TaskPanelSlot>
+          <TaskPanelSlot>
+            {selectedTask && (
             <TaskPanel
               key={selectedTask.uuid}
               projectUuid={found.project.uuid}
@@ -147,8 +147,8 @@ export default async function ProjectPage({
           reminder={await getReminder(found.workspace, selectedTask.uuid)}
               closeHref={`/projects/${found.project.uuid}?view=${view}`}
             />
-            </TaskPanelSlot>
-          )}
+            )}
+          </TaskPanelSlot>
         </div>
       </ViewPrefsProvider>
     </>
