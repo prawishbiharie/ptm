@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
 import type { RichText } from "@/lib/rich-text";
 import { Button } from "@/components/ui/button";
 
@@ -20,7 +21,7 @@ const MAX_RETRIES = 12;
 
 /**
  * The task description: rich text typed in place, with Markdown shortcuts (`# ` heading, `- ` list,
- * `1. ` numbered list, `> ` quote, `**bold**`, `_italic_`, backticks for code). It saves by itself
+ * `1. ` numbered list, `[ ] ` checklist, `> ` quote, `**bold**`, `_italic_`, backticks for code). It saves by itself
  * once typing pauses, when focus leaves, and when the panel closes. Escape leaves the field first
  * (a second Escape closes the panel). Links open with Ctrl or Cmd+click, since a plain click edits.
  *
@@ -80,6 +81,8 @@ export function DescriptionField({
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false, autolink: true } }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: "Add a description" }),
     ],
     // The stored document is Tiptap's own JSON; anything it does not understand is dropped on load.
@@ -93,7 +96,9 @@ export function DescriptionField({
       },
     },
     onUpdate: ({ editor: current }) => {
-      latest.current = current.isEmpty ? null : (current.getJSON() as RichText);
+      // Copied through JSON: the editor's attribute objects have no prototype, and a server action drops those (a heading's level,
+      // a link's address, a checked box would all be lost on the way).
+      latest.current = current.isEmpty ? null : (JSON.parse(JSON.stringify(current.getJSON())) as RichText);
       dirty.current = true;
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(flush, SAVE_DELAY_MS);
