@@ -1,5 +1,5 @@
 import { UnreadProvider } from "@/features/notifications/unread";
-import { listTemplates } from "@/server/projects/templates";
+import { listTemplateOptions } from "@/server/projects/templates";
 import { NewProjectProvider } from "@/features/projects/new-project";
 import { CommandPaletteProvider } from "@/features/search/command-palette";
 import { NewTaskButton, QuickAddProvider } from "@/features/tasks/quick-add";
@@ -44,7 +44,7 @@ export async function AppShell({
     listLabels(workspace),
     listWorkspaceSections(workspace),
     listWorkspacePhases(workspace),
-    workspace.role === "guest" ? [] : listTemplates(workspace),
+    workspace.role === "guest" ? [] : listTemplateOptions(workspace),
   ]);
   const projectUuids = new Set(projects.map((p) => p.uuid));
   // The palette offers the projects the sidebar leads with: favorites first, then the rest in the member's order.

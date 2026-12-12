@@ -5,13 +5,12 @@ import { getActiveWorkspace } from "@/server/workspaces/context";
 import { PageTitle } from "@/features/shell/page-title";
 import { Settings } from "lucide-react";
 
-/** Workspace settings, one page per section: General and Templates for everyone, the rest by role. */
+/** Workspace settings, one page per section: General for everyone, the rest by role. */
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const workspace = await getActiveWorkspace(await requireUser());
   const canEdit = canEditWorkspace(workspace.role);
   const items = [
     { href: "/settings", label: "General" },
-    { href: "/settings/templates", label: "Templates" },
     ...(canEdit ? [{ href: "/settings/export", label: "Export and import" }, { href: "/settings/activity", label: "Activity" }] : []),
     ...(workspace.role === "owner" ? [{ href: "/settings/delete", label: "Delete Workspace", danger: true }] : []),
   ];

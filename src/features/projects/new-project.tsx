@@ -10,10 +10,11 @@ import { localToday } from "@/lib/dates";
 import { useCloseWhenArrived } from "@/lib/use-close-when-arrived";
 import { normalizeProjectKey, suggestProjectKey } from "@/lib/project-key";
 import { MAX_PROJECT_DESCRIPTION_LENGTH } from "@/lib/project-settings";
+import type { TemplateOption } from "@/server/projects/templates";
 import { createProjectAction } from "./actions";
 import { safe } from "@/lib/safe-action";
 
-const NewProjectContext = createContext<{ open: () => void } | null>(null);
+const NewProjectContext = createContext<{ open: () => void; openFromTemplate: (templateUuid: string) => void } | null>(null);
 
 /** Opens the New project dialog from anywhere inside the app shell. */
 export function useNewProject() {
@@ -32,11 +33,25 @@ export function NewProjectProvider({
   workspaceUuid: string;
   takenKeys: string[];
   /** Saved project templates to start from. */
-  templates: Array<{ uuid: string; name: string; taskCount: number; builtIn: boolean }>;
+  templates: TemplateOption[];
   children: React.ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const value = useMemo(() => ({ open: () => setIsOpen(true) }), []);
+  // The template the dialog opens with chosen (from a template's "Use template"), or none.
+  const [startTemplate, setStartTemplate] = useState("");
+  const value = useMemo(
+    () => ({
+      open: () => {
+        setStartTemplate("");
+        setIsOpen(true);
+      },
+      openFromTemplate: (templateUuid: string) => {
+        setStartTemplate(templateUuid);
+        setIsOpen(true);
+      },
+    }),
+    [],
+  );
 
   return (
     <NewProjectContext.Provider value={value}>
@@ -44,7 +59,7 @@ export function NewProjectProvider({
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent className="max-w-md">
           {/* Mounted only while open, so every opening starts with an empty form. */}
-          <NewProjectForm workspaceUuid={workspaceUuid} takenKeys={takenKeys} templates={templates} onDone={() => setIsOpen(false)} />
+          <NewProjectForm workspaceUuid={workspaceUuid} takenKeys={takenKeys} templates={templates} initialTemplate={startTemplate} onDone={() => setIsOpen(false)} />
         </DialogContent>
       </Dialog>
     </NewProjectContext.Provider>
@@ -55,11 +70,13 @@ function NewProjectForm({
   workspaceUuid,
   takenKeys,
   templates,
+  initialTemplate,
   onDone,
 }: {
   workspaceUuid: string;
   takenKeys: string[];
-  templates: Array<{ uuid: string; name: string; taskCount: number; builtIn: boolean }>;
+  templates: TemplateOption[];
+  initialTemplate: string;
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -67,7 +84,9 @@ function NewProjectForm({
   const [description, setDescription] = useState("");
   // Until the user types their own key, it follows the name.
   const [typedKey, setTypedKey] = useState<string | null>(null);
-  const [templateUuid, setTemplateUuid] = useState("");
+  const [templateUuid, setTemplateUuid] = useState(templates.some((t) => t.uuid === initialTemplate) ? initialTemplate : "");
+  // The day a template's dates count from (its first day); today unless chosen otherwise.
+  const [startDate, setStartDate] = useState(() => localToday());
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const arrival = useCloseWhenArrived(onDone);
@@ -78,7 +97,7 @@ function NewProjectForm({
     event.preventDefault();
     if (pending || arrival.arriving) return;
     startTransition(async () => {
-      const result = await safe(createProjectAction)({ workspaceUuid, name, key, description, templateUuid: templateUuid || null, startDate: localToday() });
+      const result = await safe(createProjectAction)({ workspaceUuid, name, key, description, templateUuid: templateUuid || null, startDate: startDate || localToday() });
       if (!result.ok) return setError(result.error);
       // The shell (and this dialog) stays mounted across pages, so it has to close itself, once the new page is showing.
       arrival.go(`/projects/${result.uuid}`, router.push);
@@ -115,7 +134,18 @@ function NewProjectForm({
                 ))}
               </optgroup>
             </select>
-            {templateUuid && <span className="text-fg-3">Statuses, sections and tasks are copied. Due dates count from today.</span>}
+            {templateUuid && <span className="text-fg-3">Statuses, sections, phases and tasks are copied. Dates count from the start date below.</span>}
+          </label>
+        )}
+        {templateUuid && (
+          <label className="flex flex-col gap-1.5 text-[13px] text-fg-2">
+            Start date
+            <input
+              type="date"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+              className="h-9 w-44 rounded-control border border-line bg-s1 px-2 text-sm text-fg outline-none focus-visible:outline-2 focus-visible:outline-accent"
+            />
           </label>
         )}
         <TextField

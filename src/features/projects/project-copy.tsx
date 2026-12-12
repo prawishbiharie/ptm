@@ -124,7 +124,7 @@ function TemplateForm({ projectUuid, name: source, onDone }: { projectUuid: stri
       const result = await safe(saveTemplateAction)(projectUuid, name, includeTasks);
       if (!result.ok) return setError(result.error);
       onDone();
-      showToast({ message: `Saved “${name.trim()}” as a template` });
+      showToast({ message: `Saved “${name.trim()}” as a template`, actionLabel: "Open", onAction: () => router.push(`/templates/${result.uuid}`) });
       router.refresh();
     });
   }
