@@ -3,8 +3,7 @@ import { and, asc, count, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { labels, taskLabels, tasks } from "@/server/db/schema";
 import { recordTaskActivity } from "@/server/activity/log";
-import { cleanLabelName, labelColors, parseLabelColor, type LabelSummary } from "@/lib/labels";
-import type { Tone } from "@/components/ui/tone";
+import { cleanLabelName, labelPresets, parseLabelColor, type LabelColor, type LabelSummary } from "@/lib/labels";
 import type { WorkspaceContext } from "@/server/workspaces/context";
 
 /** Every label of the Workspace, A to Z. */
@@ -36,7 +35,7 @@ export async function listLabelsWithUsage(ws: WorkspaceContext): Promise<LabelWi
 export async function updateLabel(
   ws: WorkspaceContext,
   labelUuid: string,
-  change: { name?: string; color?: Tone },
+  change: { name?: string; color?: LabelColor },
 ): Promise<"ok" | "missing" | "taken"> {
   return db.transaction(async (tx) => {
     const [label] = await tx
@@ -45,7 +44,7 @@ export async function updateLabel(
       .where(and(eq(labels.uuid, labelUuid), eq(labels.workspaceId, ws.id)));
     if (!label) return "missing";
 
-    const set: { name?: string; color?: Tone; updatedAt: Date } = { updatedAt: new Date() };
+    const set: { name?: string; color?: LabelColor; updatedAt: Date } = { updatedAt: new Date() };
     if (change.name !== undefined) {
       const name = cleanLabelName(change.name);
       const [clash] = await tx
@@ -104,7 +103,7 @@ export async function labelsByTask(ws: WorkspaceContext, taskIds: number[]) {
  * Makes a label, or returns the one that already has this name (names are unique per Workspace, ignoring case).
  * New labels take the colors in turn, so neighbors look different.
  */
-export async function createLabel(ws: WorkspaceContext, rawName: string, wantedColor?: Tone): Promise<LabelSummary> {
+export async function createLabel(ws: WorkspaceContext, rawName: string, wantedColor?: LabelColor): Promise<LabelSummary> {
   const name = cleanLabelName(rawName);
   return db.transaction(async (tx) => {
     const [existing] = await tx
@@ -114,7 +113,7 @@ export async function createLabel(ws: WorkspaceContext, rawName: string, wantedC
     if (existing) return { uuid: existing.uuid, name: existing.name, color: parseLabelColor(existing.color) };
 
     const [{ n }] = await tx.select({ n: count() }).from(labels).where(eq(labels.workspaceId, ws.id));
-    const color = wantedColor ?? labelColors[n % labelColors.length];
+    const color = wantedColor ?? labelPresets[n % labelPresets.length].value;
     const [created] = await tx
       .insert(labels)
       .values({ workspaceId: ws.id, name, color })

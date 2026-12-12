@@ -1,0 +1,2 @@
+ALTER TABLE "labels" DROP CONSTRAINT "labels_color_known";--> statement-breakpoint
+ALTER TABLE "labels" ADD CONSTRAINT "labels_color_known" CHECK ("labels"."color" in ('accent', 'success', 'warning', 'danger', 'neutral') or "labels"."color" ~ '^#[0-9a-f]{6}$');

@@ -1,4 +1,4 @@
-import type { Tone } from "@/components/ui/tone";
+import type { LabelColor } from "@/lib/labels";
 import { addDays, weekdayOf } from "@/lib/dates";
 import type { Recurrence } from "@/lib/recurrence";
 import { MAX_ASSIGNEES, type Priority } from "@/lib/task-fields";
@@ -7,7 +7,7 @@ export type QuickAddProject = { uuid: string; name: string; key: string };
 export type QuickAddPerson = { uuid: string; name: string };
 export type QuickAddSection = { uuid: string; name: string; projectUuid: string };
 export type QuickAddPhase = { uuid: string; name: string; projectUuid: string };
-export type QuickAddLabel = { uuid: string; name: string; color: Tone };
+export type QuickAddLabel = { uuid: string; name: string; color: LabelColor };
 
 export type QuickAddResult = {
   /** What is left of the text once recognized parts are taken out. */

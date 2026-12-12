@@ -22,7 +22,7 @@ import {
 import { canEditWorkspace } from "@/lib/roles";
 import { keepOnlyMentionsOf, MAX_COMMENT_LENGTH, MAX_RICH_TEXT_LENGTH, type RichText } from "@/lib/rich-text";
 import { recurrenceSchema } from "@/lib/recurrence";
-import { labelColors } from "@/lib/labels";
+import { parseLabelColor } from "@/lib/labels";
 import { priorities, statusCategories } from "@/lib/task-fields";
 import { recordProjectActivity, recordWorkspaceActivity } from "@/server/activity/log";
 import type { WorkspaceContext } from "@/server/workspaces/context";
@@ -497,7 +497,7 @@ export async function importWorkspace(ws: WorkspaceContext, bytes: Uint8Array, s
     if (missing.length) {
       const made = await db
         .insert(labels)
-        .values(missing.map((l) => ({ workspaceId: ws.id, name: l.name, color: (labelColors as string[]).includes(l.color) ? l.color : "neutral" })))
+        .values(missing.map((l) => ({ workspaceId: ws.id, name: l.name, color: parseLabelColor(l.color) })))
         .onConflictDoNothing()
         .returning({ id: labels.id, name: labels.name });
       for (const l of made) labelIds.set(l.name.toLowerCase(), l.id);
