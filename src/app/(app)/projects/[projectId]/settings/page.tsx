@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { SettingsSection } from "@/features/settings/settings-section";
 import { ProjectDangerZone } from "@/features/projects/project-danger-zone";
 import { ProjectCopySection } from "@/features/projects/project-copy";
 import { ProjectDetailsForm } from "@/features/projects/project-details-form";
@@ -50,36 +51,38 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         {found.project.name} settings
       </PageTitle>
       {archived && (
-        <p role="status" className="mb-6 max-w-xl rounded-card border border-line bg-s1 px-4 py-3 text-[13px] text-fg-2">
+        <p role="status" className="mb-6 rounded-card border border-line bg-s1 px-4 py-3 text-[13px] text-fg-2">
           This project is archived. It is out of the sidebar, lists, My Tasks and search until you restore it (at the bottom of this page).
         </p>
       )}
 
-      <ProjectDetailsForm
-        projectUuid={found.project.uuid}
-        name={found.project.name}
-        projectKey={found.project.key}
-        description={found.project.description ?? ""}
-        oldKeys={settings.oldKeys}
-        canEdit
-      />
+      <SettingsSection first id="project-details" title="Details" description="The name, the key tasks are numbered with, and what the project is for.">
+        <ProjectDetailsForm
+          projectUuid={found.project.uuid}
+          name={found.project.name}
+          projectKey={found.project.key}
+          description={found.project.description ?? ""}
+          oldKeys={settings.oldKeys}
+          canEdit
+        />
+      </SettingsSection>
 
-      <section aria-labelledby="project-statuses" className="mt-8 max-w-2xl border-t border-line pt-5">
-        <h2 id="project-statuses" className="m-0 text-[13px] font-medium text-fg">
-          Statuses
-        </h2>
-        <p className="mb-3 mt-1 text-[13px] text-fg-3">The steps a task moves through here, in order. Each belongs to a category that decides what counts as open or done.</p>
+      <SettingsSection
+        id="project-statuses"
+        title="Statuses"
+        description="The steps a task moves through here, in order. Each belongs to a category that decides what counts as open or done."
+      >
         <StatusManager projectUuid={found.project.uuid} statuses={settings.statuses} canEdit />
-      </section>
+      </SettingsSection>
 
       {!archived && (
-        <section aria-labelledby="project-sections" className="mt-8 max-w-2xl border-t border-line pt-5">
-          <h2 id="project-sections" className="m-0 text-[13px] font-medium text-fg">
-            Sections
-          </h2>
-          <p className="mb-3 mt-1 text-[13px] text-fg-3">Named parts of the project, such as Design or Launch. Tasks are grouped by them when Group by is set to Section.</p>
+        <SettingsSection
+          id="project-sections"
+          title="Sections"
+          description="Named parts of the project, such as Design or Launch. Tasks are grouped by them when Group by is set to Section."
+        >
           <SectionsManager projectUuid={found.project.uuid} sections={sections} />
-        </section>
+        </SettingsSection>
       )}
 
       {!archived && (

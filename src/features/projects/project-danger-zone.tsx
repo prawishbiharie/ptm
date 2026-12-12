@@ -7,6 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { TextField } from "@/components/ui/input";
 import { deleteProjectAction, setProjectArchivedAction } from "./settings-actions";
 import { safe } from "@/lib/safe-action";
+import { SettingsSection } from "@/features/settings/settings-section";
 
 /** Archive (or restore) and delete, at the bottom of the settings page. */
 export function ProjectDangerZone({
@@ -51,12 +52,8 @@ export function ProjectDangerZone({
   }
 
   return (
-    <section aria-labelledby="project-danger" className="mt-8 max-w-xl border-t border-line pt-5">
-      <h2 id="project-danger" className="m-0 text-[13px] font-medium text-fg">
-        Archive and delete
-      </h2>
-
-      <div className="mt-3 flex items-start justify-between gap-4">
+    <SettingsSection id="project-danger" title="Archive and delete">
+      <div className="flex items-start justify-between gap-4">
         <p className="m-0 text-[13px] text-fg-2">
           {archived
             ? "This project is archived: it is out of the sidebar, lists, My Tasks and search. Restore it to use it again."
@@ -128,6 +125,6 @@ export function ProjectDangerZone({
           </form>
         </DialogContent>
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }

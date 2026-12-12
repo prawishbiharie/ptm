@@ -6,6 +6,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { TextField } from "@/components/ui/input";
 import { deleteAccountAction } from "./actions";
 import { safe } from "@/lib/safe-action";
+import { SettingsSection } from "@/features/settings/settings-section";
 
 /** The "Delete account" section: explains what goes, and asks for the password. */
 export function DeleteAccount({ blockers, deletedWithYou, twoFactor = false }: { blockers: string[]; deletedWithYou: string[]; twoFactor?: boolean }) {
@@ -26,11 +27,8 @@ export function DeleteAccount({ blockers, deletedWithYou, twoFactor = false }: {
   }
 
   return (
-    <section aria-labelledby="account-delete" className="max-w-xl">
-      <h2 id="account-delete" className="m-0 text-[13px] font-medium text-fg">
-        Delete account
-      </h2>
-      <div className="mt-3 flex items-start justify-between gap-4">
+    <SettingsSection first id="account-delete" title="Delete account">
+      <div className="flex items-start justify-between gap-4">
         <div className="text-[13px] text-fg-2">
           <p className="m-0">
             Deleting your account signs you out everywhere and removes you from every Workspace. Your tasks stay, unassigned; your comments stay and read “Deleted user”.
@@ -84,6 +82,6 @@ export function DeleteAccount({ blockers, deletedWithYou, twoFactor = false }: {
           </form>
         </DialogContent>
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }

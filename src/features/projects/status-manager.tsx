@@ -259,7 +259,7 @@ function StatusRow({
 /** The project's statuses in workflow order: rename, reorder, choose the default, delete, and add new ones. */
 export function StatusManager({ projectUuid, statuses, canEdit }: { projectUuid: string; statuses: SettingsStatus[]; canEdit: boolean }) {
   return (
-    <div className="max-w-2xl">
+    <div>
       <ul className="m-0 list-none p-0">
         {statuses.map((status, index) => (
           <StatusRow key={status.uuid} projectUuid={projectUuid} status={status} all={statuses} index={index} canEdit={canEdit} />

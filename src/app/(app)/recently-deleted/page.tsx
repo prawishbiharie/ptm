@@ -17,7 +17,7 @@ export default async function RecentlyDeleted() {
   return (
     <div className="px-8 pb-10 pt-6 @max-[600px]:px-5">
       <PageTitle icon={ArchiveRestore} className="mb-2">Recently deleted Workspaces</PageTitle>
-      <p className="mb-6 mt-0 max-w-xl text-[13px] text-fg-3">
+      <p className="mb-6 mt-0 text-[13px] text-fg-3">
         A Workspace you delete can be restored for {RESTORE_WINDOW_DAYS} days, with everything in it and everyone who was in it. After that it is erased for good. Deleted tasks and projects are in the{" "}
         <Link href="/trash" className="text-accent-text hover:underline">
           Trash
@@ -27,7 +27,7 @@ export default async function RecentlyDeleted() {
       {deleted.length === 0 ? (
         <p className="text-[13px] text-fg-2">No Workspaces were deleted in the last {RESTORE_WINDOW_DAYS} days.</p>
       ) : (
-        <ul className="m-0 flex max-w-xl list-none flex-col divide-y divide-line rounded-dialog border border-line bg-s1 p-0">
+        <ul className="m-0 flex list-none flex-col divide-y divide-line rounded-dialog border border-line bg-s1 p-0">
           {deleted.map((workspace) => (
             <li key={workspace.uuid} className="flex items-center justify-between gap-4 px-4 py-3">
               <div className="min-w-0">

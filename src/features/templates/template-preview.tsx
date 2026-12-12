@@ -18,7 +18,7 @@ export function TemplatePreview({ snapshot, note }: { snapshot: TemplateSnapshot
   const { statuses, sections, phases, tasks } = snapshot;
   const groups = [{ name: sections.length > 0 ? "No section" : null, index: null as number | null }, ...sections.map((name, index) => ({ name, index }))];
   return (
-    <div className="max-w-3xl">
+    <div>
       {note && <p className="m-0 text-[13px] text-fg-3">{note}</p>}
       <Block title="Statuses">
         <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
