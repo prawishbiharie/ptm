@@ -12,13 +12,13 @@ export function LabelChip({ label, className }: { label: Pick<LabelSummary, "nam
 }
 
 /** The first few labels as chips, then "+N" for the rest (the full list is in the tooltip). Renders nothing without labels. */
-export function LabelChips({ labels, max = 2, className }: { labels: LabelSummary[]; max?: number; className?: string }) {
+export function LabelChips({ labels, max = 2, className, chipClassName }: { labels: LabelSummary[]; max?: number; className?: string; chipClassName?: string }) {
   if (labels.length === 0) return null;
   const rest = labels.slice(max);
   return (
     <span className={cn("flex min-w-0 items-center gap-1", className)}>
       {labels.slice(0, max).map((label) => (
-        <LabelChip key={label.uuid} label={label} />
+        <LabelChip key={label.uuid} label={label} className={chipClassName} />
       ))}
       {rest.length > 0 && (
         <span

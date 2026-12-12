@@ -47,8 +47,28 @@ export function TaskRow({
   const canceled = category === "canceled";
   const closed = done || canceled;
 
+  const subtaskToggle =
+    task.subtaskTotal > 0 ? (
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-label={`${expanded ? "Hide" : "Show"} subtasks of ${task.title}`}
+        title={`${task.subtaskDone} of ${task.subtaskTotal} subtasks done`}
+        onClick={onToggleExpanded}
+        className="relative z-10 inline-flex flex-none items-center gap-0.5 rounded-md bg-neutral-tint px-1.5 py-0.5 text-xs text-fg-2 hover:text-fg"
+      >
+        {expanded ? <ChevronDown size={12} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={12} strokeWidth={1.75} aria-hidden="true" />}
+        {task.subtaskDone}/{task.subtaskTotal}
+      </button>
+    ) : null;
+
   return (
-    <SwipeRow done={done} onSwipe={() => onToggleDone(!done)} itemProps={itemProps} className={cn("group relative flex min-h-11 items-center gap-3 rounded-control px-2", selected ? "bg-accent-tint" : "hover:bg-hover")}>
+    <SwipeRow
+      done={done}
+      onSwipe={() => onToggleDone(!done)}
+      itemProps={itemProps}
+      className={cn("group relative flex items-center gap-3 rounded-control px-2 md:h-9 max-md:min-h-11", selected ? "bg-accent-tint" : "hover:bg-hover")}
+    >
       <button
         type="button"
         aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
@@ -58,45 +78,49 @@ export function TaskRow({
       >
         <StatusGlyph category={category} size={18} />
       </button>
-      <span className="w-16 flex-none truncate font-mono text-xs text-fg-3 @max-[560px]:hidden">{task.key}</span>
-      {/* On a phone the title sits above its details; from 768 px up they share one line. */}
+      <span className="w-16 flex-none truncate font-mono text-xs text-fg-3 @max-[560px]/list:hidden">{task.key}</span>
+      {/* From 768 px up a row is one line of the same height, whatever it carries: the title truncates and the details sit in
+          fixed columns on the right (labels and the phase drop out as the list narrows; the task panel shows them). On a phone
+          the title sits above its details, which wrap. */}
       <div className="flex min-w-0 flex-1 items-center gap-3 max-md:flex-col max-md:items-start max-md:gap-0.5 max-md:py-1.5">
-      {/* Labels sit under the title, so a narrow list (the task panel is open) never pushes the due date and assignee out of view. */}
-      <div className="flex min-w-0 flex-1 flex-col max-md:max-w-full max-md:flex-none">
-        <Link
-          href={href}
-          scroll={false}
-          onClick={selected ? undefined : markPanelPending}
-          aria-current={selected ? "true" : undefined}
-          className={cn(
-            "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent max-md:max-w-full max-md:flex-none max-md:text-[15px]",
-            closed && "text-fg-3",
-            (done || canceled) && "line-through",
-          )}
-        >
-          {task.title}
-        </Link>
-        <LabelChips labels={task.labels} max={3} className="mt-0.5 pb-0.5" />
-        {phaseName && <PhaseTag name={phaseName} className="pb-0.5" />}
-      </div>
-      <div className="flex flex-none items-center gap-3 max-md:gap-2.5 max-md:empty:hidden">
-      {task.subtaskTotal > 0 && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-label={`${expanded ? "Hide" : "Show"} subtasks of ${task.title}`}
-          title={`${task.subtaskDone} of ${task.subtaskTotal} subtasks done`}
-          onClick={onToggleExpanded}
-          className="relative z-10 inline-flex flex-none items-center gap-0.5 rounded-md bg-neutral-tint px-1.5 py-0.5 text-xs text-fg-2 hover:text-fg"
-        >
-          {expanded ? <ChevronDown size={12} strokeWidth={1.75} aria-hidden="true" /> : <ChevronRight size={12} strokeWidth={1.75} aria-hidden="true" />}
-          {task.subtaskDone}/{task.subtaskTotal}
-        </button>
-      )}
-      <PriorityFlag priority={task.priority} />
-      {!closed && <RepeatMark rule={task.recurrence} due={task.dueDate} />}
-      {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
-      </div>
+        <div className="flex min-w-0 flex-1 flex-col max-md:max-w-full max-md:flex-none">
+          <Link
+            href={href}
+            scroll={false}
+            onClick={selected ? undefined : markPanelPending}
+            aria-current={selected ? "true" : undefined}
+            className={cn(
+              "min-w-0 flex-1 truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent max-md:max-w-full max-md:flex-none max-md:text-[15px]",
+              closed && "text-fg-3",
+              (done || canceled) && "line-through",
+            )}
+          >
+            {task.title}
+          </Link>
+          <LabelChips labels={task.labels} max={3} className="mt-0.5 pb-0.5 md:hidden" />
+          {phaseName && <PhaseTag name={phaseName} className="pb-0.5 md:hidden" />}
+        </div>
+
+        {/* Desktop: fixed columns. */}
+        <div className="flex flex-none items-center gap-3 max-md:hidden">
+          {subtaskToggle}
+          <LabelChips labels={task.labels} max={2} chipClassName="max-w-[6.5rem]" className="@max-[900px]/list:hidden" />
+          <LabelChips labels={task.labels} max={1} chipClassName="max-w-[6.5rem]" className="hidden @max-[900px]/list:flex @max-[640px]/list:hidden" />
+          {phaseName && <PhaseTag name={phaseName} className="max-w-28 @max-[900px]/list:hidden" />}
+          <span className="flex w-4 flex-none justify-center">
+            <PriorityFlag priority={task.priority} />
+          </span>
+          <span className="flex w-4 flex-none justify-center">{!closed && <RepeatMark rule={task.recurrence} due={task.dueDate} />}</span>
+          <span className="flex w-[84px] flex-none justify-end">{task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}</span>
+        </div>
+
+        {/* Phone: the details under the title. */}
+        <div className="flex flex-none items-center gap-2.5 empty:hidden md:hidden">
+          {subtaskToggle}
+          <PriorityFlag priority={task.priority} />
+          {!closed && <RepeatMark rule={task.recurrence} due={task.dueDate} />}
+          {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
+        </div>
       </div>
       <AssigneeAvatars people={task.assignees} size={24} />
     </SwipeRow>
@@ -123,7 +147,7 @@ export function SubtaskRow({
   const closed = done || category === "canceled";
 
   return (
-    <SwipeRow done={done} onSwipe={() => onToggleDone(!done)} className={cn("group relative flex min-h-10 items-center gap-3 rounded-control py-0.5 pr-2 pl-9", selected ? "bg-accent-tint" : "hover:bg-hover")}>
+    <SwipeRow done={done} onSwipe={() => onToggleDone(!done)} className={cn("group relative flex items-center gap-3 rounded-control py-0.5 pr-2 pl-9 md:h-8 max-md:min-h-10", selected ? "bg-accent-tint" : "hover:bg-hover")}>
       <button
         type="button"
         aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
@@ -133,7 +157,7 @@ export function SubtaskRow({
       >
         <StatusGlyph category={category} size={16} />
       </button>
-      <span className="w-16 flex-none truncate font-mono text-xs text-fg-3 @max-[560px]:hidden">{task.key}</span>
+      <span className="w-16 flex-none truncate font-mono text-xs text-fg-3 @max-[560px]/list:hidden">{task.key}</span>
       <Link
         href={href}
         scroll={false}
@@ -146,8 +170,10 @@ export function SubtaskRow({
       >
         {task.title}
       </Link>
-      {!closed && <RepeatMark rule={task.recurrence} due={task.dueDate} />}
-      {task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}
+      {/* The same columns as a task row, so the due dates line up under their parent's. */}
+      <span className="w-4 flex-none max-md:hidden" aria-hidden="true" />
+      <span className="flex w-4 flex-none justify-center">{!closed && <RepeatMark rule={task.recurrence} due={task.dueDate} />}</span>
+      <span className="flex w-[84px] flex-none justify-end max-md:w-auto">{task.dueDate && !closed && <DueChip date={task.dueDate} today={today} />}</span>
       <AssigneeAvatars people={task.assignees} size={24} />
     </SwipeRow>
   );
