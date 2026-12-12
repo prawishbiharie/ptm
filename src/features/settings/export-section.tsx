@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-type Format = "json" | "csv";
+type Format = "zip" | "json" | "csv";
 
 /**
- * Export your data: a full JSON copy of the Workspace or the tasks as a CSV spreadsheet.
+ * Export your data: a zip of everything split by project (with the single JSON inside), the single JSON, or the tasks as a CSV.
  * Owners and Admins only (the page does not render it for anyone else). The file is fetched and saved
  * here so a refusal (too many exports, no longer allowed) shows as a message instead of a broken download.
  */
@@ -46,15 +46,23 @@ export function ExportSection() {
         Export your data
       </h2>
       <p className="mb-3 mt-1 text-xs text-fg-3">
-        Download a copy of this Workspace: its people, labels, projects, statuses, sections, tasks, subtasks and comments (not the Trash, passwords or the
-        history). It includes private projects and everyone&apos;s email address, so keep the file safe.
+        Download a copy of this Workspace: its people, labels, projects, statuses, sections, phases, tasks, subtasks, comments and change history (not the
+        Trash, passwords or private plans). It includes private projects and everyone&apos;s email address, so keep the file safe.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="primary" disabled={busy !== null} onClick={() => download("zip")}>
+          {busy === "zip" ? "Preparing…" : "Download everything (ZIP)"}
+        </Button>
+      </div>
+      <p className="mb-2 mt-3 text-xs text-fg-3">
+        The zip has one folder per project (details, tasks as a spreadsheet and as JSON) and a <code className="font-mono">workspace.json</code> that holds it all. Or take just one file:
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" disabled={busy !== null} onClick={() => download("json")}>
-          {busy === "json" ? "Preparing…" : "Download everything (JSON)"}
+          {busy === "json" ? "Preparing…" : "workspace.json"}
         </Button>
         <Button variant="secondary" disabled={busy !== null} onClick={() => download("csv")}>
-          {busy === "csv" ? "Preparing…" : "Download tasks (CSV)"}
+          {busy === "csv" ? "Preparing…" : "Tasks (CSV)"}
         </Button>
         <p role="status" className={message?.kind === "error" ? "text-xs text-danger-text" : "text-xs text-success-text"}>
           {message?.text ?? ""}

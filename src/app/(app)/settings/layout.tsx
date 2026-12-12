@@ -11,7 +11,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   const items = [
     { href: "/settings", label: "General" },
     { href: "/settings/templates", label: "Templates" },
-    ...(canEdit ? [{ href: "/settings/export", label: "Export" }, { href: "/settings/activity", label: "Activity" }] : []),
+    ...(canEdit ? [{ href: "/settings/export", label: "Export and import" }, { href: "/settings/activity", label: "Activity" }] : []),
     ...(workspace.role === "owner" ? [{ href: "/settings/delete", label: "Delete Workspace", danger: true }] : []),
   ];
   return (
