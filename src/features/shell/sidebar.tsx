@@ -1,4 +1,4 @@
-import { Folder, SquareCheckBig } from "lucide-react";
+import { CalendarDays, Folder, SquareCheckBig } from "lucide-react";
 import { canEditWorkspace } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/session";
 import { getSidebarProjects } from "@/server/projects/queries";
@@ -62,6 +62,10 @@ export async function Sidebar({ user, workspace, newTask }: { user: CurrentUser;
           <SquareCheckBig size={16} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
           <span className="flex-1">My Tasks</span>
           <MyTasksCount dueCounts={dueCounts} serverToday={serverToday} />
+        </NavLink>
+        <NavLink href="/calendar">
+          <CalendarDays size={16} strokeWidth={1.75} className="flex-none" aria-hidden="true" />
+          <span className="flex-1">Calendar</span>
         </NavLink>
 
         {favorites.length > 0 && (

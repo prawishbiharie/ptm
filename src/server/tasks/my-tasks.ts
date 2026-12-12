@@ -134,7 +134,7 @@ export async function listMyTaskDueCounts(ws: WorkspaceContext, today: string): 
 }
 
 /** The task has the signed-in member among its assignees. */
-function assignedToMe(ws: WorkspaceContext) {
+export function assignedToMe(ws: WorkspaceContext) {
   return sql`exists (select 1 from ${taskAssignees} where ${taskAssignees.taskId} = ${tasks.id} and ${taskAssignees.workspaceId} = ${ws.id} and ${taskAssignees.memberId} = ${ws.memberId})`;
 }
 
