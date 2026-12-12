@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Flag, MoreHorizontal } from "lucide-react";
+import { Flag, MoreHorizontal, Plus } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -49,7 +49,26 @@ function DateFields({
   );
 }
 
-function AddPhase({ projectUuid }: { projectUuid: string }) {
+/** "New phase" in the page header: opens a dialog with the name and the optional dates. */
+export function NewPhaseButton({ projectUuid }: { projectUuid: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+        New phase
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md p-5">
+          {/* Mounted only while open, so every opening starts with an empty form. */}
+          {open && <NewPhaseForm projectUuid={projectUuid} onDone={() => setOpen(false)} />}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function NewPhaseForm({ projectUuid, onDone }: { projectUuid: string; onDone: () => void }) {
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
   const [target, setTarget] = useState("");
@@ -59,50 +78,43 @@ function AddPhase({ projectUuid }: { projectUuid: string }) {
   function submit() {
     startTransition(async () => {
       const result = await safe(createPhaseAction)(projectUuid, name, start || null, target || null);
-      if (result.ok) {
-        setName("");
-        setStart("");
-        setTarget("");
-        setError(null);
-      } else {
-        setError(result.error);
-      }
+      if (result.ok) onDone();
+      else setError(result.error);
     });
   }
 
   return (
     <form
-      className="mb-6 rounded-card border border-line bg-s1 p-4"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <label htmlFor="new-phase" className="text-[13px] font-medium text-fg">
-        New phase
-      </label>
-      <div className="mt-2 flex gap-2">
-        <input
-          id="new-phase"
-          value={name}
-          maxLength={MAX_PHASE_NAME_LENGTH}
-          onChange={(event) => {
-            setName(event.target.value);
-            setError(null);
-          }}
-          placeholder="Planning, Launch, Version 2.3.1…"
-          className={inputClass}
-        />
-        <Button variant="primary" size="lg" type="submit" disabled={pending || name.trim() === ""}>
-          Add phase
-        </Button>
-      </div>
+      <DialogTitle>New phase</DialogTitle>
+      <input
+        autoFocus
+        value={name}
+        maxLength={MAX_PHASE_NAME_LENGTH}
+        onChange={(event) => {
+          setName(event.target.value);
+          setError(null);
+        }}
+        aria-label="Phase name"
+        placeholder="Planning, Launch, Version 2.3.1…"
+        className={cn(inputClass, "mt-3")}
+      />
       <div className="mt-3">
         <DateFields start={start} target={target} onStart={setStart} onTarget={setTarget} idPrefix="new-phase" />
       </div>
-      <p role="status" className="mt-1.5 min-h-4 text-xs text-danger-text">
+      <p role="status" className="mt-2 min-h-4 text-xs text-danger-text">
         {error}
       </p>
+      <div className="mt-2 flex justify-end gap-2">
+        <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
+        <Button variant="primary" type="submit" disabled={pending || name.trim() === ""}>
+          {pending ? "Adding…" : "Add phase"}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -271,19 +283,18 @@ function PhaseRow({ projectUuid, phase, others, canEdit, today }: { projectUuid:
   );
 }
 
-/** The Phases page body: add a phase, then the open phases with their progress, then the completed ones. Guests only read. */
+/** The Phases page body: the open phases with their progress, then the completed ones. Guests only read. */
 export function PhasesManager({ projectUuid, phases, canEdit, serverToday }: { projectUuid: string; phases: PhaseProgress[]; canEdit: boolean; serverToday: string }) {
   const today = useToday(serverToday);
   const open = phases.filter((p) => !p.completed);
   const completed = phases.filter((p) => p.completed);
   return (
     <div>
-      {canEdit && <AddPhase projectUuid={projectUuid} />}
       {phases.length === 0 ? (
         <EmptyState
           icon={<Flag size={20} strokeWidth={1.75} aria-hidden="true" />}
           title="No phases yet"
-          description="Phases split a project into stages, such as Planning, Build and Launch, or Version 1.0 and 2.0. Add one above, then put tasks in it from the task panel, or type ^name when you add a task."
+          description="Phases split a project into stages, such as Planning, Build and Launch, or Version 1.0 and 2.0. Use New phase, then put tasks in it from the task panel, or type ^name when you add a task."
         />
       ) : (
         <>
