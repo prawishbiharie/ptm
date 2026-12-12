@@ -149,7 +149,6 @@ export function NewTaskButton() {
     <Button variant="primary" size="lg" onClick={() => open()} className="w-full justify-start">
       <Plus size={16} strokeWidth={2} aria-hidden="true" />
       <span className="flex-1 text-left">New task</span>
-      <kbd className="font-mono text-[11px] opacity-80 max-md:hidden">C</kbd>
     </Button>
   );
 }

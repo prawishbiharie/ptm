@@ -29,6 +29,7 @@ const SECTIONS: Section[] = [
     rows: [
       { label: "New task", ways: [["C"]] },
       { label: "Go to My Tasks", ways: [["M"]] },
+      { label: "Go to the Calendar", ways: [["L"]] },
       { label: "Search and commands", ways: [["mod", "K"]] },
       { label: "Show or hide the sidebar", ways: [["["], ["mod", "B"]] },
       { label: "Move the focused project in the sidebar", ways: [["Alt", "↑"], ["Alt", "↓"]] },
