@@ -115,16 +115,32 @@
   }
 }
 
-/* The task panel opening: beside the list it grows from nothing (max-width, because its width is set by its own classes);
-   over the page it slides in from the right. */
+/* The task panel opening: beside the list its slot grows from nothing (max-width, because its width is set by its own
+   classes) and the panel moves in with its edge, so it slides in from the right; over the page it slides in from the
+   right. Closing is the exact mirror. No fading. */
 @keyframes panel-push {
   from {
     max-width: 0;
-    opacity: 0;
   }
   to {
     max-width: 420px;
-    opacity: 1;
+  }
+}
+/* ...and closing: the same motion in reverse. */
+@keyframes panel-out-push {
+  from {
+    max-width: 420px;
+  }
+  to {
+    max-width: 0;
+  }
+}
+@keyframes panel-out-slide {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(100%);
   }
 }
 /* The page-change bar: moves quickly at first, then crawls, and is removed when the page arrives. */
@@ -138,12 +154,10 @@
 }
 @keyframes panel-slide {
   from {
-    transform: translateX(2rem);
-    opacity: 0;
+    transform: translateX(100%);
   }
   to {
     transform: none;
-    opacity: 1;
   }
 }
 

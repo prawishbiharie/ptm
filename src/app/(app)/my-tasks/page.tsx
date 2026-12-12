@@ -52,7 +52,6 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
     const parent = selected?.parentUuid ? projectTasks.find((t) => t.uuid === selected.parentUuid) : undefined;
     if (selected) {
       panel = (
-        <TaskPanelSlot>
         <TaskPanel
           key={selected.uuid}
           projectUuid={found.project.uuid}
@@ -74,7 +73,6 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
           reminder={await getReminder(workspace, selected.uuid)}
           closeHref="/my-tasks"
         />
-        </TaskPanelSlot>
       );
     }
   }
@@ -89,7 +87,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
         </header>
         <MyTasks tasks={tasks} startPlanning={plan === "1"} serverToday={serverToday} selectedTaskUuid={panel && openTaskUuid.success ? openTaskUuid.data : null} />
       </div>
-      {panel}
+      <TaskPanelSlot>{panel}</TaskPanelSlot>
     </div>
   );
 }
