@@ -33,7 +33,7 @@ export function DeleteWorkspaceSection({ name, memberCount }: { name: string; me
       </h2>
       <div className="mt-3 flex items-start justify-between gap-4">
         <p className="m-0 text-[13px] text-fg-2">
-          Deleting this Workspace hides all its projects, tasks and comments from everyone in it, right away. You can restore it for 30 days from “Recently deleted” in the
+          Deleting this Workspace hides all its projects, tasks and comments from everyone in it, right away. You can restore it for 30 days from “Recently deleted Workspaces” in the
           Workspace menu; after that it is erased for good.
         </p>
         <Button

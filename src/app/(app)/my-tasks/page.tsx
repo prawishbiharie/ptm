@@ -79,7 +79,7 @@ export default async function MyTasksPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+      <div className="@container flex min-w-0 flex-1 flex-col overflow-y-auto">
         <header className="flex flex-none items-center gap-3 px-8 pt-6 @max-[600px]:px-5">
           <SidebarToggle className="-ml-2" />
           <SquareCheckBig size={20} strokeWidth={1.75} className="text-fg-2" aria-hidden="true" />

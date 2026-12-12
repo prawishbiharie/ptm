@@ -7,6 +7,8 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { TextField } from "@/components/ui/input";
 import { normalizeProjectKey, suggestProjectKey } from "@/lib/project-key";
 import { safe } from "@/lib/safe-action";
+import { useCloseWhenArrived } from "@/lib/use-close-when-arrived";
+import { useToast } from "@/features/shell/toast";
 import { duplicateProjectAction, saveTemplateAction } from "./actions";
 
 /** Duplicate this project, or (Owners and Admins) save its setup as a template, on the project settings page. */
@@ -69,16 +71,16 @@ function DuplicateForm({ projectUuid, name: source, takenKeys, onDone }: { proje
   const [includeTasks, setIncludeTasks] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const arrival = useCloseWhenArrived(onDone);
   const key = typedKey ?? suggestProjectKey(name, takenKeys);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || arrival.arriving) return;
     startTransition(async () => {
       const result = await safe(duplicateProjectAction)({ projectUuid, name, key, includeTasks });
       if (!result.ok) return setError(result.error);
-      onDone();
-      router.push(`/projects/${result.uuid}`);
+      arrival.go(`/projects/${result.uuid}`, router.push);
     });
   }
 
@@ -101,7 +103,7 @@ function DuplicateForm({ projectUuid, name: source, takenKeys, onDone }: { proje
       </div>
       <div className="mt-2 flex justify-end gap-2 border-t border-line px-6 py-4">
         <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
-        <Button type="submit" variant="primary" disabled={pending || !name.trim() || key.length < 2}>Duplicate</Button>
+        <Button type="submit" variant="primary" disabled={pending || arrival.arriving || !name.trim() || key.length < 2}>{pending || arrival.arriving ? "Duplicating…" : "Duplicate"}</Button>
       </div>
     </form>
   );
@@ -109,6 +111,7 @@ function DuplicateForm({ projectUuid, name: source, takenKeys, onDone }: { proje
 
 function TemplateForm({ projectUuid, name: source, onDone }: { projectUuid: string; name: string; onDone: () => void }) {
   const router = useRouter();
+  const showToast = useToast();
   const [name, setName] = useState(source);
   const [includeTasks, setIncludeTasks] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +124,7 @@ function TemplateForm({ projectUuid, name: source, onDone }: { projectUuid: stri
       const result = await safe(saveTemplateAction)(projectUuid, name, includeTasks);
       if (!result.ok) return setError(result.error);
       onDone();
+      showToast({ message: `Saved “${name.trim()}” as a template` });
       router.refresh();
     });
   }
