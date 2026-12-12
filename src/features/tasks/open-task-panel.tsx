@@ -39,7 +39,7 @@ export async function openTaskPanel({
   const found = projectUuid ? await findProjectForUser(user, projectUuid) : null;
   if (!found) return { panel: null, taskUuid: null };
 
-  const [members, labels, sections, phases, statuses, projectTasks, subtasks, description, comments, activity] = await Promise.all([
+  const [members, labels, sections, phases, statuses, projectTasks, subtasks, description, comments, activity, myDayDate, reminder] = await Promise.all([
     listWorkspaceMembers(found.workspace),
     listLabels(found.workspace),
     listSections(found.workspace, found.project.id),
@@ -50,6 +50,8 @@ export async function openTaskPanel({
     getTaskDescription(found.workspace, found.project.id, taskUuid.data),
     listTaskComments(found.workspace, found.project.id, taskUuid.data),
     listTaskActivity(found.workspace, found.project.id, taskUuid.data),
+    getMyDayDate(workspace, taskUuid.data),
+    getReminder(workspace, taskUuid.data),
   ]);
   const selected = projectTasks.find((t) => t.uuid === taskUuid.data) ?? subtasks.find((t) => t.uuid === taskUuid.data) ?? null;
   if (!selected) return { panel: null, taskUuid: null };
@@ -75,8 +77,8 @@ export async function openTaskPanel({
         sections={sections}
         phases={phases}
         serverToday={serverToday}
-        myDayDate={await getMyDayDate(workspace, selected.uuid)}
-        reminder={await getReminder(workspace, selected.uuid)}
+        myDayDate={myDayDate}
+        reminder={reminder}
         closeHref={closeHref}
       />
     ),

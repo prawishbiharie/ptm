@@ -61,7 +61,7 @@ export default async function ProjectPage({
 
   // The description is only needed for the task whose panel is open.
   const openTaskUuid = z.uuid().safeParse(taskParam);
-  const [members, labels, sections, phases, statuses, tasks, subtasks, description, comments, activity] = await Promise.all([
+  const [members, labels, sections, phases, statuses, tasks, subtasks, description, comments, activity, myDayDate, reminder] = await Promise.all([
     listWorkspaceMembers(found.workspace),
     listLabels(found.workspace),
     listSections(found.workspace, found.project.id),
@@ -72,6 +72,8 @@ export default async function ProjectPage({
     openTaskUuid.success ? getTaskDescription(found.workspace, found.project.id, openTaskUuid.data) : { doc: null, version: 0 },
     openTaskUuid.success ? listTaskComments(found.workspace, found.project.id, openTaskUuid.data) : [],
     openTaskUuid.success ? listTaskActivity(found.workspace, found.project.id, openTaskUuid.data) : [],
+    openTaskUuid.success ? getMyDayDate(found.workspace, openTaskUuid.data) : null,
+    openTaskUuid.success ? getReminder(found.workspace, openTaskUuid.data) : null,
   ]);
 
   // The date where this person is (from the browser's time zone), so the overdue count agrees with what the list shows.
@@ -149,8 +151,8 @@ export default async function ProjectPage({
               sections={sections}
               phases={phases}
               serverToday={today}
-              myDayDate={await getMyDayDate(found.workspace, selectedTask.uuid)}
-          reminder={await getReminder(found.workspace, selectedTask.uuid)}
+              myDayDate={myDayDate}
+              reminder={reminder}
               closeHref={`/projects/${found.project.uuid}?view=${view}`}
             />
             )}

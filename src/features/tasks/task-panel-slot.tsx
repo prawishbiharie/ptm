@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type AnimationEvent, type ReactNode } from "react";
+import { clearPanelPending, PanelSkeleton, usePanelPending } from "@/features/tasks/panel-pending";
 
 /**
  * Holds the task panel so it eases in and out, the way the sidebar does. The page always renders this slot and puts the
@@ -14,7 +15,12 @@ export function TaskPanelSlot({ children }: { children?: ReactNode }) {
   const [last, setLast] = useState<ReactNode>(children ?? null);
   // Remember the newest panel so it can be shown while closing (adjusting state while rendering, not in an effect).
   if (children && children !== last) setLast(children);
-  const closing = !children && !!last;
+  // A click on a task shows an empty panel at once while the real one loads (see panel-pending.tsx).
+  const pending = usePanelPending();
+  const closing = !children && !!last && !pending;
+  useEffect(() => {
+    clearPanelPending();
+  }, [children]);
 
   // Safety net: if no animation end arrives (the tab is hidden, for example), let go of the closed panel anyway.
   useEffect(() => {
@@ -29,13 +35,13 @@ export function TaskPanelSlot({ children }: { children?: ReactNode }) {
 
   const motion = closing
     ? "md:@min-[761px]:animate-[panel-out-push_180ms_ease-in_forwards] max-md:[&>aside]:animate-[panel-out-slide_180ms_ease-in_forwards] md:@max-[760px]:[&>aside]:animate-[panel-out-slide_180ms_ease-in_forwards]"
-    : children
+    : children || pending
       ? "md:@min-[761px]:animate-[panel-push_220ms_ease-out]"
       : "";
 
   return (
     <div inert={closing} onAnimationEnd={onAnimationEnd} className={`flex flex-none overflow-hidden ${motion}`}>
-      {closing ? last : (children ?? null)}
+      {closing ? last : (children ?? (pending ? <PanelSkeleton /> : null))}
     </div>
   );
 }

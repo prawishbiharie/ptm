@@ -1,5 +1,6 @@
 "use client";
 
+import { markPanelPending } from "@/features/tasks/panel-pending";
 import { useOptimistic, useState, useTransition } from "react";
 import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -360,6 +361,7 @@ function Row({
         <Link
           href={`/my-tasks?task=${task.uuid}`}
           scroll={false}
+          onClick={selected ? undefined : markPanelPending}
           aria-current={selected ? "true" : undefined}
           className={cn(
             "block truncate text-sm text-fg outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-accent @max-[700px]:line-clamp-2 @max-[700px]:whitespace-normal",
