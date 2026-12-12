@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Check, Columns3, List, ListFilter, Rows3, SlidersHorizontal, X } from "lucide-react";
-import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuCheckboxItem, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuSub, MenuSubContent, MenuSubTrigger, MenuTrigger } from "@/components/ui/menu";
 import { StatusGlyph } from "@/components/ui/status-glyph";
 import { Avatar } from "@/components/ui/avatar";
 import { PriorityFlag } from "@/components/ui/priority-flag";
@@ -64,6 +64,16 @@ export function ViewTabs({ projectUuid, view }: { projectUuid: string; view: Vie
 }
 
 /** Filter, Group by (List only) and Display, on the right of the header's view tabs. */
+/** One filter: a row in the Filter menu that opens its choices to the side, with how many are on. */
+function FilterGroup({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  return (
+    <MenuSub>
+      <MenuSubTrigger detail={count > 0 ? count : undefined}>{title}</MenuSubTrigger>
+      <MenuSubContent>{children}</MenuSubContent>
+    </MenuSub>
+  );
+}
+
 export function ViewControls({
   view,
   people,
@@ -101,55 +111,54 @@ export function ViewControls({
               <MenuSeparator />
             </>
           )}
-          <MenuLabel>Assignee</MenuLabel>
-          <MenuCheckboxItem
-            checked={prefs.assignees.includes(UNASSIGNED)}
-            onCheckedChange={() => update({ assignees: toggled(prefs.assignees, UNASSIGNED) })}
-          >
-            Unassigned
-          </MenuCheckboxItem>
-          {people.map((person) => (
+          <FilterGroup title="Assignee" count={prefs.assignees.length}>
             <MenuCheckboxItem
-              key={person.id}
-              checked={prefs.assignees.includes(person.id)}
-              onCheckedChange={() => update({ assignees: toggled(prefs.assignees, person.id) })}
+              checked={prefs.assignees.includes(UNASSIGNED)}
+              onCheckedChange={() => update({ assignees: toggled(prefs.assignees, UNASSIGNED) })}
             >
-              <span aria-hidden="true" className="inline-flex">
-                <Avatar name={person.name} id={person.id} size={16} />
-              </span>
-              <span className="truncate">{person.name}</span>
+              Unassigned
             </MenuCheckboxItem>
-          ))}
-          <MenuSeparator />
-          <MenuLabel>Status</MenuLabel>
-          {statuses.map((status) => (
-            <MenuCheckboxItem
-              key={status.uuid}
-              checked={prefs.statuses.includes(status.uuid)}
-              onCheckedChange={() => update({ statuses: toggled(prefs.statuses, status.uuid) })}
-            >
-              <StatusGlyph category={status.category} progress={statusProgress(statuses, status.uuid)} size={14} />
-              <span className="truncate">{status.name}</span>
-            </MenuCheckboxItem>
-          ))}
-          <MenuSeparator />
-          <MenuLabel>Priority</MenuLabel>
-          {priorityOrder.map((priority) => (
-            <MenuCheckboxItem
-              key={priority}
-              checked={prefs.priorities.includes(priority)}
-              onCheckedChange={() => update({ priorities: toggled(prefs.priorities, priority) })}
-            >
-              <span aria-hidden="true" className="inline-flex w-3.5">
-                <PriorityFlag priority={priority} variant="full" />
-              </span>
-              {priorityLabel[priority]}
-            </MenuCheckboxItem>
-          ))}
+            {people.map((person) => (
+              <MenuCheckboxItem
+                key={person.id}
+                checked={prefs.assignees.includes(person.id)}
+                onCheckedChange={() => update({ assignees: toggled(prefs.assignees, person.id) })}
+              >
+                <span aria-hidden="true" className="inline-flex">
+                  <Avatar name={person.name} id={person.id} size={16} />
+                </span>
+                <span className="truncate">{person.name}</span>
+              </MenuCheckboxItem>
+            ))}
+          </FilterGroup>
+          <FilterGroup title="Status" count={prefs.statuses.length}>
+            {statuses.map((status) => (
+              <MenuCheckboxItem
+                key={status.uuid}
+                checked={prefs.statuses.includes(status.uuid)}
+                onCheckedChange={() => update({ statuses: toggled(prefs.statuses, status.uuid) })}
+              >
+                <StatusGlyph category={status.category} progress={statusProgress(statuses, status.uuid)} size={14} />
+                <span className="truncate">{status.name}</span>
+              </MenuCheckboxItem>
+            ))}
+          </FilterGroup>
+          <FilterGroup title="Priority" count={prefs.priorities.length}>
+            {priorityOrder.map((priority) => (
+              <MenuCheckboxItem
+                key={priority}
+                checked={prefs.priorities.includes(priority)}
+                onCheckedChange={() => update({ priorities: toggled(prefs.priorities, priority) })}
+              >
+                <span aria-hidden="true" className="inline-flex w-3.5">
+                  <PriorityFlag priority={priority} variant="full" />
+                </span>
+                {priorityLabel[priority]}
+              </MenuCheckboxItem>
+            ))}
+          </FilterGroup>
           {sections.length > 0 && (
-            <>
-              <MenuSeparator />
-              <MenuLabel>Section</MenuLabel>
+            <FilterGroup title="Section" count={prefs.sections.length}>
               <MenuCheckboxItem
                 checked={prefs.sections.includes(NO_SECTION)}
                 onCheckedChange={() => update({ sections: toggled(prefs.sections, NO_SECTION) })}
@@ -165,12 +174,10 @@ export function ViewControls({
                   <span className="truncate">{section.name}</span>
                 </MenuCheckboxItem>
               ))}
-            </>
+            </FilterGroup>
           )}
           {phases.length > 0 && (
-            <>
-              <MenuSeparator />
-              <MenuLabel>Phase</MenuLabel>
+            <FilterGroup title="Phase" count={prefs.phases.length}>
               <MenuCheckboxItem checked={prefs.phases.includes(NO_PHASE)} onCheckedChange={() => update({ phases: toggled(prefs.phases, NO_PHASE) })}>
                 No phase
               </MenuCheckboxItem>
@@ -183,12 +190,10 @@ export function ViewControls({
                   <span className="truncate">{phase.name}</span>
                 </MenuCheckboxItem>
               ))}
-            </>
+            </FilterGroup>
           )}
           {labels.length > 0 && (
-            <>
-              <MenuSeparator />
-              <MenuLabel>Label</MenuLabel>
+            <FilterGroup title="Label" count={prefs.labels.length}>
               <MenuCheckboxItem
                 checked={prefs.labels.includes(NO_LABEL)}
                 onCheckedChange={() => update({ labels: toggled(prefs.labels, NO_LABEL) })}
@@ -204,19 +209,19 @@ export function ViewControls({
                   <LabelChip label={label} className="max-w-[11rem]" />
                 </MenuCheckboxItem>
               ))}
-            </>
+            </FilterGroup>
           )}
-          <MenuSeparator />
-          <MenuLabel>Due date</MenuLabel>
-          {dueBuckets.map((bucket) => (
-            <MenuCheckboxItem
-              key={bucket}
-              checked={prefs.due.includes(bucket)}
-              onCheckedChange={() => update({ due: toggled(prefs.due, bucket) })}
-            >
-              {dueBucketLabel[bucket]}
-            </MenuCheckboxItem>
-          ))}
+          <FilterGroup title="Due date" count={prefs.due.length}>
+            {dueBuckets.map((bucket) => (
+              <MenuCheckboxItem
+                key={bucket}
+                checked={prefs.due.includes(bucket)}
+                onCheckedChange={() => update({ due: toggled(prefs.due, bucket) })}
+              >
+                {dueBucketLabel[bucket]}
+              </MenuCheckboxItem>
+            ))}
+          </FilterGroup>
         </MenuContent>
       </Menu>
 

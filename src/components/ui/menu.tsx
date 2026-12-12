@@ -126,11 +126,12 @@ export function MenuCheckboxItem({
 /** A menu inside a menu: `MenuSub` holds a `MenuSubTrigger` row and the `MenuSubContent` it opens to the side. */
 export const MenuSub = BaseMenu.SubmenuRoot;
 
-export function MenuSubTrigger({ children }: { children: React.ReactNode }) {
+export function MenuSubTrigger({ detail, children }: { /** A short note at the right, such as how many choices are on. */ detail?: React.ReactNode; children: React.ReactNode }) {
   return (
     <BaseMenu.SubmenuTrigger className={menuRowClass}>
       {children}
-      <ChevronRight size={14} strokeWidth={1.75} className="ml-auto text-fg-3" aria-hidden="true" />
+      {detail !== undefined && <span className="ml-auto pl-4 text-xs text-accent">{detail}</span>}
+      <ChevronRight size={14} strokeWidth={1.75} className={cn("text-fg-3", detail === undefined ? "ml-auto" : "ml-1.5")} aria-hidden="true" />
     </BaseMenu.SubmenuTrigger>
   );
 }
@@ -139,7 +140,7 @@ export function MenuSubContent({ children }: { children: React.ReactNode }) {
   return (
     <BaseMenu.Portal>
       <BaseMenu.Positioner side="right" align="start" sideOffset={4} className="z-50">
-        <BaseMenu.Popup className={cn(surfaceClass, "min-w-44")}>{children}</BaseMenu.Popup>
+        <BaseMenu.Popup className={cn(surfaceClass, "max-h-80 min-w-44 overflow-y-auto")}>{children}</BaseMenu.Popup>
       </BaseMenu.Positioner>
     </BaseMenu.Portal>
   );
