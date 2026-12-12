@@ -7,10 +7,12 @@ import { db } from "@/server/db";
 import { sections, statuses, tasks } from "@/server/db/schema";
 import { requireUser } from "@/server/auth/session";
 import { TOO_FAST, withinContentLimit } from "@/server/auth/content-limits";
-import { findProjectForUser } from "@/server/projects/queries";
+import { findProjectForUser, listProjectOptions } from "@/server/projects/queries";
 import { setTaskLabels } from "@/server/labels/labels";
 import { memberIdsOf, resolveAssignees, TooManyAssigneesError } from "@/server/tasks/assignees";
 import { createTask } from "@/server/tasks/create-task";
+import { duplicateTask } from "@/server/tasks/duplicate-task";
+import { moveTaskToProject } from "@/server/tasks/move-to-project";
 import { moveTask } from "@/server/tasks/move-task";
 import { OpenSubtasksError } from "@/server/tasks/open-subtasks";
 import { setTaskDone } from "@/server/tasks/set-task-done";
@@ -289,4 +291,49 @@ export async function deleteTaskAction(projectUuid: string, taskUuid: string): P
   if (!(await deleteTask(found.workspace, found.project.id, ids.data.taskUuid))) return { ok: false, error: "That task no longer exists." };
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/** Copies a task (and its subtasks) in its own project: "Copy of …", in the default status. */
+export async function duplicateTaskAction(projectUuid: string, taskUuid: string): Promise<CreateTaskResult> {
+  const ids = z.object({ projectUuid: z.uuid(), taskUuid: z.uuid() }).safeParse({ projectUuid, taskUuid });
+  if (!ids.success) return { ok: false, error: "That task is not valid." };
+  const user = await requireUser();
+  const found = await findProjectForUser(user, ids.data.projectUuid);
+  if (!found) return { ok: false, error: "That project is not available." };
+  if (!(await withinContentLimit("task"))) return { ok: false, error: TOO_FAST };
+  const copy = await duplicateTask(found.workspace, found.project.id, ids.data.taskUuid);
+  if (!copy) return { ok: false, error: "That task no longer exists." };
+  revalidatePath("/", "layout");
+  return { ok: true, key: `${found.project.key}-${copy.number}`, uuid: copy.uuid };
+}
+
+export type MoveTargets = { ok: true; projects: { uuid: string; name: string; key: string }[] } | { ok: false; error: string };
+
+/** The projects a task of this project can be moved to: every other project the member can see. */
+export async function listMoveTargetsAction(projectUuid: string): Promise<MoveTargets> {
+  const id = z.uuid().safeParse(projectUuid);
+  if (!id.success) return { ok: false, error: "That project is not available." };
+  const user = await requireUser();
+  const found = await findProjectForUser(user, id.data);
+  if (!found) return { ok: false, error: "That project is not available." };
+  const all = await listProjectOptions(found.workspace);
+  return { ok: true, projects: all.filter((p) => p.uuid !== found.project.uuid) };
+}
+
+export type MoveToProjectActionResult = { ok: true; key: string; projectUuid: string; projectName: string } | { ok: false; error: string };
+
+/** Moves a task (with its subtasks) to another project the member can use. */
+export async function moveTaskToProjectAction(projectUuid: string, taskUuid: string, targetProjectUuid: string): Promise<MoveToProjectActionResult> {
+  const ids = z.object({ projectUuid: z.uuid(), taskUuid: z.uuid(), targetProjectUuid: z.uuid() }).safeParse({ projectUuid, taskUuid, targetProjectUuid });
+  if (!ids.success) return { ok: false, error: "That task is not valid." };
+  const user = await requireUser();
+  const found = await findProjectForUser(user, ids.data.projectUuid);
+  const target = await findProjectForUser(user, ids.data.targetProjectUuid);
+  if (!found || !target) return { ok: false, error: "That project is not available." };
+  if (found.workspace.role === "guest") return { ok: false, error: "You cannot move tasks." };
+  if (!(await withinContentLimit("edit"))) return { ok: false, error: TOO_FAST };
+  const result = await moveTaskToProject(found.workspace, found.project.id, target.project.id, ids.data.taskUuid);
+  if (!result.ok) return result;
+  revalidatePath("/", "layout");
+  return { ok: true, key: result.key, projectUuid: target.project.uuid, projectName: target.project.name };
 }

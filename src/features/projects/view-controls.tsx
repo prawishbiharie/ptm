@@ -20,6 +20,8 @@ import {
   groupingLabel,
   groupings,
   priorityOrder,
+  sortLabel,
+  sorts,
   toggled,
   type View,
 } from "@/lib/view-prefs";
@@ -227,6 +229,15 @@ export function ViewControls({
           <MenuCheckboxItem checked={prefs.showClosed} onCheckedChange={(showClosed) => update({ showClosed })}>
             Show Done and Canceled
           </MenuCheckboxItem>
+          <MenuSeparator />
+          <MenuLabel>Sort by</MenuLabel>
+          <MenuRadioGroup value={prefs.sort} onValueChange={(sort) => update({ sort })}>
+            {sorts.map((sort) => (
+              <MenuRadioItem key={sort} value={sort}>
+                {sortLabel[sort]}
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
           {view === "list" && (
             <MenuCheckboxItem checked={prefs.expandSubtasks} onCheckedChange={(expandSubtasks) => update({ expandSubtasks })}>
               Expand subtasks

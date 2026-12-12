@@ -26,7 +26,7 @@ import {
 } from "@dnd-kit/core";
 import { StatusPill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
-import { isClosed, visibleTasks } from "@/lib/view-prefs";
+import { isClosed, sortTasks, visibleTasks } from "@/lib/view-prefs";
 import { useViewPrefs } from "@/features/projects/view-prefs";
 import type { StatusSummary, TaskRow } from "@/server/tasks/queries";
 import { moveTaskAction } from "./actions";
@@ -152,7 +152,7 @@ export function TaskBoard({
   const statuses = allStatuses.filter(
     (s) => (prefs.showClosed || !isClosed(s.category)) && (prefs.statuses.length === 0 || prefs.statuses.includes(s.uuid)),
   );
-  const tasks = visibleTasks(allTasks, prefs, today, new Map(allStatuses.map((s) => [s.uuid, s.category])));
+  const tasks = sortTasks(visibleTasks(allTasks, prefs, today, new Map(allStatuses.map((s) => [s.uuid, s.category]))), prefs.sort);
   const [, startTransition] = useTransition();
   const [shown, applyChange] = useOptimistic(tasks, (current, change: Change) => {
     const moved = current.find((t) => t.uuid === change.taskUuid);

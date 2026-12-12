@@ -23,7 +23,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/cn";
 import { NO_SECTION, type SectionSummary } from "@/lib/sections";
 import { priorityLabel, type StatusCategory } from "@/lib/task-fields";
-import { clearedFilters, filterCount, isClosed, priorityOrder, visibleTasks } from "@/lib/view-prefs";
+import { clearedFilters, filterCount, isClosed, priorityOrder, sortTasks, visibleTasks } from "@/lib/view-prefs";
 import { AddSection } from "@/features/sections/add-section";
 import { setTaskSectionAction } from "@/features/sections/actions";
 import { SectionActions } from "@/features/sections/section-actions";
@@ -276,7 +276,7 @@ export function TaskList({
     onDragCancel: ({ active }) => `Cancelled. ${shown.find((t) => t.uuid === taskOfDrag(active.id))?.title ?? "Task"} was not moved.`,
   };
 
-  const visible = visibleTasks(shown, prefs, today, categoryOf);
+  const visible = sortTasks(visibleTasks(shown, prefs, today, categoryOf), prefs.sort);
   const groups = buildGroups();
 
   function buildGroups(): Group[] {
